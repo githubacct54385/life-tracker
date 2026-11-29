@@ -17,17 +17,17 @@
   },
   "devDependencies": {
     "@testcontainers/postgresql": "^12.2.2",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
-    "fast-check": "^4.10.3",
+    "fast-check": "^4.11.0",
     "testcontainers": "^12.2.2",
     "tsx": "^4.23.15",
-    "vitest": "^5.1.1",
-    "wrangler": "^4.165.0"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.168.0"
   },
   "dependencies": {
     "@life-tracker/shared": "workspace:*",
-    "hono": "^4.13.19",
+    "hono": "^4.13.22",
     "jose": "^6.2.18",
     "pg": "^8.23.1"
   }
