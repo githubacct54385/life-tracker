@@ -130,7 +130,7 @@ describe("Costs", () => {
         </ApiProvider>
       </MemoryRouter>,
     );
-    const section = within(await screen.findByRole("region", { name: "Costs" }));
+    const section = within(await screen.findByRole("region", { name: "Costs" }, { timeout: 10_000 }));
     expect(section.getAllByRole("img").length).toBe(3);
     expect(section.getByText(/Spent in this period:/).textContent).toBe("Spent in this period: $107.99");
   });

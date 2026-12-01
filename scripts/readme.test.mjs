@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const readme = readFileSync(path.join(root, "README.md"), "utf8");
+const DEMO_HOST = "life-tracker.lifetrackerappweb.workers.dev";
 const diagrams = [...readme.matchAll(/```mermaid\n([\s\S]*?)```/g)].map((match) => match[1]);
 
 describe("README (OPS-06)", () => {
@@ -43,12 +44,13 @@ describe("README pitch and links (OPS-06)", () => {
     for (const row of rows) expect(row, row).toMatch(/\(DECISIONS\.md#adr-\d{4}-/);
   });
 
-  it("[AC-OPS-06.7] every relative link in the README points at a file, and every ADR anchor exists", () => {
-    const links = [...readme.matchAll(/\]\(([^)#\s]+)(#[^)\s]*)?\)/g)].filter((m) => !/^[a-z]+:/i.test(m[1]));
+  it("[AC-OPS-06.7] every relative link in the README points at a file, and every heading anchor it names exists, in the README itself or in the file it links to", () => {
+    const links = [...readme.matchAll(/\]\(([^)#\s]*)(#[^)\s]*)?\)/g)].filter((m) => !/^[a-z]+:/i.test(m[1]) && (m[1] !== "" || m[2]));
     expect(links.length).toBeGreaterThan(10);
     for (const [, file, hash] of links) {
-      expect(existsSync(path.join(root, file)), file).toBe(true);
-      if (file === "DECISIONS.md" && hash) expect(anchorsOf(file).has(hash.slice(1)), hash).toBe(true);
+      const target = file === "" ? "README.md" : file;
+      expect(existsSync(path.join(root, target)), target).toBe(true);
+      if (hash && target.endsWith(".md")) expect(anchorsOf(target).has(hash.slice(1)), `${target}${hash}`).toBe(true);
     }
   });
 
@@ -63,6 +65,39 @@ describe("README pitch and links (OPS-06)", () => {
     const guide = readFileSync(path.join(root, "docs/local-docker.md"), "utf8");
     expect(guide).not.toMatch(/<\s*db\/setup\/app-role\.sql/);
     expect(guide).toMatch(/-f \/tmp\/setup\/app-role\.sql/);
+  });
+});
+
+describe("README pitch and screenshots (OPS-06)", () => {
+  const afterBadges = readme.split("\n").slice(3).join("\n");
+  const pitch = afterBadges.split("\n\n")[0].replace(/\*\*|\[([^\]]+)\]\([^)]*\)/g, "$1");
+
+  it("[AC-OPS-06.1] the first paragraph says in three sentences or fewer what the app is and who it is for, and links to the demo, which needs no login", () => {
+    expect(pitch).toMatch(/web app/);
+    expect(pitch).toMatch(/invited people/);
+    expect(pitch.split(/(?<=[.!?:])\s+/).length).toBeLessThanOrEqual(6); // "Try the demo:" splits one sentence in two
+    expect(afterBadges.split("\n\n")[0]).toContain(`](https://${DEMO_HOST}/demo)`);
+    expect(pitch).toMatch(/no login/);
+  });
+
+  it("[AC-OPS-06.2] a Screenshots section shows Home, Car and Health at phone and desktop width, as release assets that every image describes in words", () => {
+    const shots = section("Screenshots");
+    const images = [...shots.matchAll(/<img src="([^"]+)" alt="([^"]+)"/g)];
+    expect(images).toHaveLength(6);
+    for (const screen of ["home", "car", "health"]) {
+      for (const width of ["mobile", "desktop"]) {
+        const found = images.find((m) => m[1].endsWith(`/releases/download/readme-screenshots/readme-${screen}-${width}.png`));
+        expect(found, `${screen} ${width}`).toBeDefined();
+        expect(found[2].length).toBeGreaterThan(10);
+      }
+    }
+    expect(shots).toMatch(/Sample data only/);
+  });
+
+  it("[AC-OPS-06.2] no image file is committed to the repository for the README, because the pictures are release assets", () => {
+    expect(existsSync(path.join(root, "docs/screenshots"))).toBe(false);
+    expect(readme).not.toMatch(/\]\((?!https?:)[^)]*\.(png|jpe?g|gif|webp)\)/);
+    expect(readme).not.toMatch(/src="(?!https:\/\/github\.com\/)/);
   });
 });
 
@@ -87,8 +122,8 @@ describe("README accuracy and privacy (OPS-06)", () => {
     expect(readme).not.toMatch(/\b\d{3}[-. ]\d{3}[-. ]\d{4}\b/);
     expect(readme.replace(/\]\([^)]*\)/g, "]")).not.toMatch(/\b[A-Za-z0-9_-]{32,}\b/); // link targets (heading slugs) are long but are not secrets
     const addresses = [...readme.matchAll(/https?:\/\/[^\s)>`"',]+/g)].map((m) => new URL(m[0]).hostname);
-    // Badges (OPS-07) come from GitHub and shields.io; every other address must be local.
-    expect([...new Set(addresses)].filter((host) => !["github.com", "img.shields.io"].includes(host))).toEqual(["localhost"]);
+    // Badges (OPS-07) come from GitHub and shields.io, and the demo link points at the live site (OPS-06); every other address must be local.
+    expect([...new Set(addresses)].filter((host) => !["github.com", "img.shields.io", DEMO_HOST].includes(host))).toEqual(["localhost"]);
   });
 });
 

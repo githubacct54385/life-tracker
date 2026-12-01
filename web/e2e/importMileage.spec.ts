@@ -30,7 +30,7 @@ test(
       expect(overflow).toBeLessThanOrEqual(0);
     }
     await page.getByRole("button", { name: "Import 3 readings" }).click();
-    await expect(page.getByRole("status")).toContainText("Imported 3 readings");
+    await expect(page.getByRole("status").filter({ hasText: "Imported 3 readings" })).toBeVisible();
     // AC-MIL-04.5: the request carries parsed rows as JSON, not the file.
     expect(JSON.parse(uploads[0]!)).toEqual({ rows: [{ date: "2026-01-02", miles: 1000 }, { date: "2026-01-09", miles: 1120 }, { date: "2026-01-16", miles: 1150 }] });
   },

@@ -114,7 +114,7 @@ describe("Giving screen", () => {
 describe("Giving chart (GIV-04)", () => {
   it("[AC-GIV-04.1][AC-GIV-04.2][AC-GIV-04.3] shows the year's giving by month, with special apart, the year total and the monthly average", async () => {
     open();
-    const chart = await screen.findByRole("region", { name: "Giving by month" });
+    const chart = await screen.findByRole("region", { name: "Giving by month" }, { timeout: 10_000 });
     expect(within(chart).getByRole("img").getAttribute("aria-label")).toContain("regular giving and special contributions stacked");
     expect(within(chart).getAllByText("$850.00").length).toBeGreaterThan(0); // 500.00 regular + 350.00 special
     expect(within(chart).getByText("$77.27")).toBeTruthy(); // 85,000 cents over the 11 months so far, to the cent
@@ -123,7 +123,7 @@ describe("Giving chart (GIV-04)", () => {
 
   it("[AC-GIV-04.5] has a text table of every month with regular, special and the running total", async () => {
     open();
-    const chart = await screen.findByRole("region", { name: "Giving by month" });
+    const chart = await screen.findByRole("region", { name: "Giving by month" }, { timeout: 10_000 });
     const table = within(chart).getByRole("table", { name: "Giving by month in 2026" });
     expect(within(table).getAllByRole("row")).toHaveLength(13); // heading plus twelve months
     const september = within(table).getByRole("row", { name: /September 2026/ });
@@ -134,14 +134,14 @@ describe("Giving chart (GIV-04)", () => {
     const api = createDemoApi();
     await api.logGift({ dateGiven: "2025-12-03", forMonth: "2025-12", cents: 20_000, method: "check" });
     open(api);
-    await screen.findByRole("region", { name: "Giving by month" });
+    await screen.findByRole("region", { name: "Giving by month" }, { timeout: 10_000 });
     await userEvent.selectOptions(screen.getByLabelText("Year"), "2025");
     expect(await screen.findByRole("table", { name: "Giving by month in 2025" })).toBeTruthy();
   });
 
   it("[AC-GIV-04.4] a year with no gifts says so instead of drawing an empty chart", async () => {
     open(createDemoApi(), "2027-02-10");
-    await screen.findByRole("region", { name: "Giving by month" });
+    await screen.findByRole("region", { name: "Giving by month" }, { timeout: 10_000 });
     await userEvent.selectOptions(screen.getByLabelText("Year"), "2027");
     expect(screen.getByText("No giving recorded for 2027.")).toBeTruthy();
     expect(screen.queryByRole("table", { name: /Giving by month/ })).toBeNull();

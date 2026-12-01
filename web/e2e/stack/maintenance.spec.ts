@@ -15,7 +15,7 @@ test("[AC-MIL-05.1][AC-MIL-05.2][AC-MIL-05.3][AC-MIL-05.4][AC-OPS-04.3] a shop s
   await page.getByLabel("Cost (optional)").fill("89.99");
   await page.getByLabel("Note (optional)").fill("Synthetic oil");
   await save(page).click();
-  await expect(page.getByRole("status")).toContainText("Saved Oil change, Cabin filter.");
+  await expect(page.getByRole("status").filter({ hasText: "Saved Oil change, Cabin filter." })).toBeVisible();
   const cards = cardsOf(page);
   await expect(cards.getByText("Oil change", { exact: true })).toBeVisible();
   await expect(cards.getByText("Cabin filter", { exact: true })).toBeVisible();
@@ -55,14 +55,14 @@ test("[AC-MIL-05.6][AC-OPS-04.3] the odometer starts as the latest reading, and 
   await page.goto("/car/log");
   await page.getByLabel("Odometer reading").fill("48402");
   await page.getByRole("button", { name: "Save reading" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved");
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   await page.goto("/car/maintenance");
   await openLog(page);
   await expect(page.getByLabel("Odometer (optional)")).toHaveValue("48402");
   await page.getByLabel("Odometer (optional)").fill("48500");
   await page.getByRole("checkbox", { name: "Brakes" }).check();
   await save(page).click();
-  await expect(page.getByRole("status")).toContainText("Saved");
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   await page.goto("/car/log");
   const recent = page.getByRole("region", { name: "Recent readings" });
   await expect(recent.getByText("48,402 mi", { exact: true })).toBeVisible();

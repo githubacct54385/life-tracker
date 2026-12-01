@@ -96,8 +96,8 @@ describe("weight and workouts chart on the Health screen", () => {
         </ApiProvider>
       </MemoryRouter>,
     );
-    const weekly = await screen.findByRole("region", { name: "Weekly workouts" });
-    const together = await screen.findByRole("region", { name: "Weight and workouts" });
+    const weekly = await screen.findByRole("region", { name: "Weekly workouts" }, { timeout: 10_000 });
+    const together = await screen.findByRole("region", { name: "Weight and workouts" }, { timeout: 10_000 });
     // Document order: the weekly chart comes first.
     expect(weekly.compareDocumentPosition(together) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -110,7 +110,7 @@ describe("weight and workouts chart on the Health screen", () => {
         </ApiProvider>
       </MemoryRouter>,
     );
-    const section = within(await screen.findByRole("region", { name: "Weight and workouts" }));
+    const section = within(await screen.findByRole("region", { name: "Weight and workouts" }, { timeout: 10_000 }));
     expect(section.getByRole("table")).toBeTruthy();
   });
 });

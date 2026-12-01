@@ -2,18 +2,28 @@
 
 [![CI](https://github.com/githubacct54385/life-tracker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/githubacct54385/life-tracker/actions/workflows/ci.yml?query=branch%3Amain) [![CodeQL](https://github.com/githubacct54385/life-tracker/actions/workflows/github-code-scanning/codeql/badge.svg?branch=main)](https://github.com/githubacct54385/life-tracker/security/code-scanning) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](https://github.com/githubacct54385/life-tracker/blob/main/LICENSE) [![Coverage](https://github.com/githubacct54385/life-tracker/releases/download/badges/coverage.svg) ![Lighthouse](https://github.com/githubacct54385/life-tracker/releases/download/badges/lighthouse.svg)](https://github.com/githubacct54385/life-tracker/releases/tag/badges) [![Release](https://github.com/githubacct54385/life-tracker/releases/download/badges/release.svg)](https://github.com/githubacct54385/life-tracker/releases/latest)
 
-A web app (installable PWA) for health, mileage, and giving. It is used by its owner and by a few invited people, each with their own private data. Finance is not part of this app. The code is public. Sign-in is by invitation only. A demo with fake data runs entirely in the browser.
+Life Tracker is a web app (an installable PWA) for tracking health, mileage, car maintenance and giving. It is built for its owner and a few invited people, who each keep their own private data. **[Try the demo](https://life-tracker.lifetrackerappweb.workers.dev/demo)**: it needs no login and runs entirely in your browser on made-up data. The code is public, finance is not part of the app, and sign-in is by invitation only.
 
-**Status:** in daily use by its owner. Running on Cloudflare Workers and Neon Postgres (ADR-0021) with a staging environment (ADR-0025) and a manual, approved release. Sign-in for invited people, with each person's data kept separate, is being built now (ADR-0026). Stories are tracked in Linear.
+**Status:** in daily use by its owner. Running on Cloudflare Workers and Neon Postgres (ADR-0021) with a staging environment (ADR-0025) and a manual, approved release. Sign-in for invited people, with each person's data kept separate, is designed (ADR-0026) and not built yet: today the owner signs in through Cloudflare Access. Stories are tracked in Linear.
+
+## Screenshots
+
+Sample data only, made up in code. These pictures are rebuilt automatically when the app changes ([how](.github/workflows/readme-screenshots.yml)).
+
+| Screen | Phone (360 px) | Desktop (1280 px) |
+|---|---|---|
+| Home | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-home-mobile.png" alt="Home, this week at a glance, phone width" width="180"> | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-home-desktop.png" alt="Home, this week at a glance, desktop width" width="420"> |
+| Car | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-car-mobile.png" alt="Car, maintenance with the cost and gap charts, phone width" width="180"> | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-car-desktop.png" alt="Car, maintenance with the cost and gap charts, desktop width" width="420"> |
+| Health | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-health-mobile.png" alt="Health, weekly workouts and weight, phone width" width="180"> | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-health-desktop.png" alt="Health, weekly workouts and weight, desktop width" width="420"> |
 
 ## What it does
 
-- **Car:** log the odometer in seconds, see weekly mileage with graphs and a rolling average, import a mileage spreadsheet, and keep a maintenance log with history and private document storage for receipts.
-- **Health:** log weight and see the trend, and log workouts such as push-ups.
-- **Giving:** log charitable giving by month, including special contributions, with a history.
-- **Home:** one phone-sized dashboard with the latest weight, last week's miles, workouts this week and giving so far this year, plus quick actions.
+- **Car:** log the odometer in seconds, see weekly mileage with graphs and a rolling average, import a mileage spreadsheet, and keep a maintenance log with history and private document storage for receipts. It says when each service is next due (by miles or by date), charts the gaps between visits against the interval you set, and shows what the car costs by month, place and kind of service, with a cost per mile.
+- **Health:** log weight and see the trend, log workouts such as push-ups, and see the weekly workout chart with a goal, and weight and workouts side by side.
+- **Giving:** log charitable giving by month, including special contributions, with a history and charts.
+- **Home:** one phone-sized dashboard with the latest weight, last week's miles, workouts this week and giving so far this year, a weekly summary, and any service that is due soon, plus quick actions.
 - **Groceries:** one shopping list, grouped by store section, tick items off as you find them, and finish the trip to clear it. It keeps working with no signal in the shop and sends your changes when the signal returns.
-- **Everywhere:** installable as a PWA, works at phone, tablet and desktop widths, and has light, dark and system themes.
+- **Everywhere:** installable as a PWA, works at phone, tablet and desktop widths, and has light, dark and system themes. If the database, document storage or sign-in is down, a banner says which part, and the page says so in place instead of failing silently.
 - **Demo:** a mileage import walkthrough and the grocery list, on made-up data, running entirely in the browser at `/demo`. A full demo of every screen is planned (SET-10).
 
 ## What I would point to

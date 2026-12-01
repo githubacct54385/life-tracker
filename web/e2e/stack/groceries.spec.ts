@@ -7,7 +7,7 @@ test("[AC-GRO-01.1][AC-GRO-01.2][AC-GRO-01.3][AC-GRO-01.5][AC-OPS-04.3] items ar
 
   await page.getByLabel("Add an item").fill("Spinach");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Added Spinach");
+  await expect(page.getByRole("status").filter({ hasText: "Added Spinach" })).toBeVisible();
   await page.getByLabel("Add an item").fill("Milk");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("region", { name: "Produce" })).toContainText("Spinach");

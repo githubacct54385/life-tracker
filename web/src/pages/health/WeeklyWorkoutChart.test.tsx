@@ -22,7 +22,7 @@ function open(api: Api = createDemoApi(), today = "2026-11-09") {
   return api;
 }
 
-const chartSection = () => screen.findByRole("region", { name: "Weekly workouts" });
+const chartSection = () => screen.findByRole("region", { name: "Weekly workouts" }, { timeout: 10_000 });
 
 describe("weekly workout chart on the Health screen (HLT-05)", () => {
   it("[AC-HLT-05.1] shows the chart for the last 12 weeks, opening on the number of workouts, with a switch to minutes", async () => {

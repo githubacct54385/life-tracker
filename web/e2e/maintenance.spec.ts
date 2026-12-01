@@ -51,6 +51,6 @@ test("[AC-MIL-05.5][AC-MIL-05.9] saving sends the date, the services, the place 
   await page.getByLabel("Date").fill("2026-11-01");
   await page.getByLabel("Cost (optional)").fill("249.50");
   await page.getByRole("button", { name: "Save service" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved");
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   expect(posted).toEqual({ date: "2026-11-01", services: ["Brakes"], doneBy: "shop", placeName: "Joe's Garage", costCents: 24_950 });
 });

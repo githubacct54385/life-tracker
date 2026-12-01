@@ -171,3 +171,24 @@ export function replaceScreenshotTable(body, table) {
   }
   return [...lines.slice(0, start), table, ...lines.slice(stop)].join("\n");
 }
+
+// The README's screenshots (OPS-06): kept as assets of their own release, never mixed with the temporary pull request images.
+export const README_RELEASE_TAG = "readme-screenshots";
+export const README_SCREENS = [
+  { name: "Home", path: "/" },
+  { name: "Car", path: "/car/maintenance" },
+  { name: "Health", path: "/health" },
+];
+/** Phone and desktop only: the README shows two widths, and the file name never changes, so the README link never changes. */
+export const README_VIEWPORTS = VIEWPORTS.filter((vp) => vp.key === "mobile" || vp.key === "desktop");
+
+export function readmeAssetName(screenName, viewportKey) {
+  return `readme-${slugify(screenName)}-${viewportKey}.png`;
+}
+
+export function readmeAssetUrl(repo, name) {
+  return `https://github.com/${repo}/releases/download/${README_RELEASE_TAG}/${name}`;
+}
+
+/** The tallest a README image gets, so a long page is cut at a sensible place instead of becoming a very tall picture. */
+export const README_MAX_HEIGHT = 1500;
