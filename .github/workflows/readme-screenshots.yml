@@ -1,0 +1,64 @@
+name: README screenshots
+
+# Keeps the pictures in the README up to date (OPS-06). After a change to the app reaches main, it starts a throwaway Postgres, fills it
+# with the plain-English sample data (the same as staging), takes Home, Car and Health at phone and desktop width, and replaces the images
+# on the `readme-screenshots` release under fixed names, so the links in the README never change. Sample data only: the repository is public.
+# Nothing is committed. It uses the built-in token and no secret. Run it by hand from the Actions tab to make the first set of images.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/src/**"
+      - "shared/src/**"
+      - "api/src/db/stagingSeed.ts"
+      - "scripts/readme-screenshots.mjs"
+      - "scripts/pr-screenshots-lib.mjs"
+      - ".github/workflows/readme-screenshots.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: readme-screenshots
+  cancel-in-progress: true
+
+permissions:
+  contents: write # the release and its assets
+
+jobs:
+  screenshots:
+    name: screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      E2E_ADMIN_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/lt_e2e
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          # No password: the database only exists inside this job and listens on the runner's own loopback port.
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: lt_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lt_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Install browser
+        timeout-minutes: 5
+        run: pnpm --filter web exec playwright install chromium
+      - name: Take the screenshots and update the release
+        run: pnpm readme-screenshots
