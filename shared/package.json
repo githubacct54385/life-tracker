@@ -12,8 +12,8 @@
     "test:coverage": "vitest run --coverage --passWithNoTests"
   },
   "devDependencies": {
-    "fast-check": "^4.10.3",
-    "vitest": "^5.1.1"
+    "fast-check": "^4.11.0",
+    "vitest": "^5.1.2"
   },
   "types": "src/index.ts",
   "publishConfig": {
