@@ -1,7 +1,7 @@
 // SET-07: sign in with Google, through the whole Worker. Real services over in-memory people and invitations, a fake Google that checks
 // what Google checks (src/testing/fakeGoogle.ts), and synthetic data only. The routes, the cookies and the guard are the real ones.
 import { REQUEST_GUARD_HEADER, REQUEST_GUARD_VALUE } from "@life-tracker/shared";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.js";
 import { createWorker, type Env } from "./worker.js";
 import { createGiftService } from "./services/giftService.js";
@@ -27,12 +27,14 @@ const ORIGIN = "https://staging.example.test";
 const OWNER = TEST_SETTINGS.OWNER_EMAIL;
 const INVITED = "invited.person@example.test";
 
+afterEach(() => vi.unstubAllGlobals());
+
 let issuer: Awaited<ReturnType<typeof createTestIssuer>>;
 beforeAll(async () => {
   issuer = await createTestIssuer();
 });
 
-async function setup(options: { google?: boolean } = {}) {
+async function setup(options: { google?: boolean; globalFetch?: boolean } = {}) {
   const lines: string[] = [];
   const google = await createFakeGoogle();
   const users = fakeUsers();
@@ -47,7 +49,8 @@ async function setup(options: { google?: boolean } = {}) {
     groceries: createGroceryService(fakeGroceryRepo()),
     people: createPeopleService(users),
     signIn: createSignInService(users, users),
-    google: { fetch: google.fetch, keys: google.keys },
+    // With `globalFetch` the app is left to use the real global fetch, which the test replaces with one that refuses to be called as a method.
+    google: options.globalFetch ? { keys: google.keys } : { fetch: google.fetch, keys: google.keys },
     keys: issuer.keys,
   };
   const worker = createWorker(deps);
@@ -70,6 +73,13 @@ async function setup(options: { google?: boolean } = {}) {
     if (change.state !== undefined) callbackUrl.searchParams.set("state", change.state);
     const answer = await call("GET", callbackUrl.pathname + callbackUrl.search, { cookie: cookieHeaderFrom(start, "lt_oauth") });
     return { start, state, answer, session: cookieHeaderFrom(answer, "lt_session") };
+  }
+  if (options.globalFetch) {
+    // The Workers runtime throws "Illegal invocation" when the global fetch is called as `object.fetch(...)`. Node does not, so make it do the same.
+    vi.stubGlobal("fetch", function (this: unknown, ...args: Parameters<typeof fetch>) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return google.fetch(...args);
+    });
   }
   return { call, signIn, users, lines, google, cookiesOf, cookieHeaderFrom, env };
 }
@@ -100,6 +110,14 @@ describe("sign in with Google, through the Worker (SET-07)", () => {
     for (const attribute of ["HttpOnly", "Secure", "SameSite=Lax"]) expect(sessionLine).toContain(attribute);
     expect(session).toMatch(/^lt_session=/);
     expect(answer.headers.getSetCookie().some((c) => c.startsWith("lt_oauth=") && /Max-Age=0/.test(c))).toBe(true); // the one-time state is removed
+  });
+
+  it("[AC-SET-07.1] signing in works with the real global fetch, which the Workers runtime refuses if it is called as a method of another object", async () => {
+    const { signIn, users } = await setup({ globalFetch: true });
+    await users.create(INVITED, new Date(Date.now() + 86_400_000));
+    const { answer, session } = await signIn({ email: INVITED });
+    expect(answer.headers.get("location")).toBe("/"); // not "/login?unavailable=1", which is where a refused fetch ends up
+    expect(session).toMatch(/^lt_session=/);
   });
 
   it("[AC-SET-07.5] the session is all a request needs: it reaches the person's data with no Cloudflare Access token, and nothing does without it", async () => {

@@ -27,7 +27,8 @@ export const SIGN_IN_UNAVAILABLE_PATH = "/login?unavailable=1";
 export function authRoutes(deps: AuthRouteDeps) {
   const routes = new Hono<{ Bindings: AccessSettings & GoogleSettings }>();
   const redirectUri = (url: string) => new URL(url).origin + CALLBACK_PATH;
-  const googleDeps = (): GoogleDeps => ({ fetch: deps.google?.fetch ?? fetch, keys: deps.google?.keys ?? googlePublicKeys(), now: deps.google?.now ?? (() => new Date()) });
+  const googleDeps = (): GoogleDeps => ({ // A wrapper, not `fetch` itself: the Workers runtime refuses the global fetch when it is called as a method of another object.
+    fetch: deps.google?.fetch ?? ((input, init) => fetch(input, init)), keys: deps.google?.keys ?? googlePublicKeys(), now: deps.google?.now ?? (() => new Date()) });
 
   routes.get("/google/start", async (c) => {
     const config = readGoogleConfig(c.env ?? {});
