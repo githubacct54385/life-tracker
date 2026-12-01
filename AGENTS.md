@@ -172,6 +172,7 @@ These apply to all stories and are not repeated as criteria on each one:
 - New API methods are added to both `client.ts` and `demoApi.ts`. The shared contract test (AC-DEM-01.5) fails if one is missing.
 - Layout is checked at mobile, tablet, and desktop widths.
 - Tests follow TESTING.md: each criterion is proven at the lowest level that can prove it.
+- **Every feature a person can see or use ships with its end-to-end tests in the same pull request**, and is not In Review until they pass in CI: one full-stack journey (the main path plus one refusal or failure) and one screen check (three widths, axe in light and dark, keyboard). The detail is in [TESTING.md](TESTING.md), "The standard for every feature".
 
 ## Definition of done
 

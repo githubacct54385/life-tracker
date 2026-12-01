@@ -79,6 +79,12 @@ There are two kinds, and it matters which is which (OPS-04):
 
 A full-stack test fails if the API answers 5xx or the page logs a console error (`web/e2e/support/stack.ts`, proven by `stack/guard.spec.ts`). Each full-stack test starts from empty tables.
 
+**The standard for every feature (decided by the owner, 2026-12-01).** A feature that a person can see or use is not In Review until its end-to-end tests pass in CI. They are written in the same pull request, from the manual test steps in the Linear issue, and they are small:
+- **One full-stack journey** in `web/e2e/stack/`: the main path a person would take, start to finish, against the real Worker and database. It also covers **one refusal or failure** (a bad value is refused and nothing is saved, a signed-out or other person's request gets nothing). Detail stays in unit and integration tests, so one journey per feature, not one per criterion.
+- **One screen check** in `web/e2e/` for the feature's screen, with the API faked: no sideways scrolling and the key content visible at 360, 768 and 1280 px, axe finds no violations in the light and dark themes with the feature's real content on screen, and every new control can be reached and used with the keyboard.
+- **Screenshots** of the changed screens are attached to the pull request by the workflow (the `Screens:` line), as before.
+- A feature with nothing to see (tooling, docs, CI) is exempt and gets a short manual check instead. The standard is not retroactive: an existing feature gets its tests when it is next changed.
+
 **Full-stack journeys.** Odometer (log, the warning and its confirmation, edit, delete), weight (log, replace, delete), workouts (a timed one and pushups), regular gifts and special contributions, car maintenance (the place drop-down, a service at home, the future-date rule), car-service documents (a photo is redrawn and served privately from R2, a PDF, a 36 MB PDF streamed through the real Worker, the full-screen viewer, Recent documents and Download, a refused file, delete), the mileage spreadsheet import (and re-importing adds nothing), and the dashboard showing what was saved (AC-OPS-04.3).
 
 **Screen checks.** Layout (no sideways scrolling, navigation at the three widths), accessibility (axe, keyboard, 44 px), and the screens' own detail at the three widths. Behaviour is proven in unit tests and in the full-stack journeys, not here.
@@ -86,7 +92,7 @@ A full-stack test fails if the API answers 5xx or the page logs a console error 
 **Also in this set.** Owner signs in and another account is refused (AC-FND-02.1, 02.2), offline shows the offline message (AC-FND-05.3), and demo mode makes zero API requests (AC-DEM-01.2).
 
 **How**
-- Only layout tests use the three-width matrix. Other tests run at one width.
+- The three-width matrix is for screen checks, including each feature's own (see the standard above). Full-stack journeys run at one width.
 - Prefer role-based locators (`getByRole`). Avoid sleeps; wait for conditions.
 - Auth uses a synthetic owner and a synthetic non-owner (synthetic signed Access tokens). There is no bypass in the app.
 - The tests run one at a time, because the full-stack ones share one database.
