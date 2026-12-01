@@ -110,7 +110,7 @@ jobs:
           node scripts/coverage-summary.mjs $baseline --markdown >> "$GITHUB_STEP_SUMMARY"
       - name: Save the coverage report
         if: always() && steps.app.outputs.present == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-report
           path: |
@@ -121,7 +121,7 @@ jobs:
           retention-days: 30
       - name: Save the coverage numbers (the next pull request compares with these)
         if: always() && steps.app.outputs.present == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-summary
           path: coverage/summary.json
@@ -179,7 +179,7 @@ jobs:
         run: node scripts/lighthouse.mjs --markdown "$GITHUB_STEP_SUMMARY"
       - name: Save the Lighthouse reports
         if: always() && steps.app.outputs.present == 'true' && steps.web.outputs.changed == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lighthouse-reports
           path: lighthouse-reports
