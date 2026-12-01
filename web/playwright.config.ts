@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { GOOGLE_BASE, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_PORT, SESSION_KEY } from "./e2e/googleSignIn";
 import { AUDIENCE, OWNER, TEAM_DOMAIN } from "./e2e/signIn";
 
 // The built site is served by `wrangler dev`, the same Worker that runs in production. Cloudflare Access is
@@ -21,10 +22,17 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
+      // A pretend Google for the sign-in tests (SET-07, SET-08). The Worker may use it only because its address is on this computer.
+      command: `node e2e/support/fakeGoogle.mjs ${GOOGLE_PORT} ${GOOGLE_CLIENT_ID} ${GOOGLE_CLIENT_SECRET}`,
+      url: `${GOOGLE_BASE}/keys`,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
       // The database is prepared first (e2e/support/prepareDatabase.mjs), so the Worker has the real stack behind it.
       command:
         `node e2e/support/prepareDatabase.mjs && pnpm build && pnpm --filter @life-tracker/api exec wrangler dev --port 8788 ` +
-        `--var ACCESS_TEAM_DOMAIN:${TEAM_DOMAIN} --var ACCESS_AUD:${AUDIENCE} --var OWNER_EMAIL:${OWNER.email}`,
+        `--var ACCESS_TEAM_DOMAIN:${TEAM_DOMAIN} --var ACCESS_AUD:${AUDIENCE} --var OWNER_EMAIL:${OWNER.email} ` +
+        `--var GOOGLE_CLIENT_ID:${GOOGLE_CLIENT_ID} --var GOOGLE_CLIENT_SECRET:${GOOGLE_CLIENT_SECRET} --var SESSION_KEY:${SESSION_KEY} --var GOOGLE_BASE_URL:${GOOGLE_BASE}`,
       url: "http://127.0.0.1:8788/",
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,

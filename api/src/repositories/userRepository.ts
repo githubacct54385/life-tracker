@@ -30,6 +30,19 @@ export interface UserRepository {
   findById(id: number): Promise<Person | undefined>;
   /** Records a sign-in: the person's last login time is now. */
   touchLogin(id: number): Promise<void>;
+  /** Everyone who has a person row, oldest first, for the Admin page (SET-08). Only the columns of `users`: never a person's data. */
+  listForAdmin(): Promise<AdminPersonRow[]>;
+  /** Sets a person's status and returns them, or undefined when there is no such person. Their data is untouched. */
+  setStatus(id: number, status: PersonStatus): Promise<Person | undefined>;
+}
+
+export interface AdminPersonRow {
+  id: number;
+  email: string;
+  role: PersonRole;
+  status: PersonStatus;
+  createdAt: Date;
+  lastLoginAt: Date | null;
 }
 
 export const userRepository: UserRepository = {
@@ -51,5 +64,17 @@ export const userRepository: UserRepository = {
 
   async touchLogin(id) {
     await getPool().query("UPDATE users SET last_login_at = now() WHERE id = $1", [id]);
+  },
+
+  async listForAdmin() {
+    const result = await getPool().query<{ id: string; email: string; role: PersonRole; status: PersonStatus; created_at: Date; last_login_at: Date | null }>(
+      "SELECT id, email, role, status, created_at, last_login_at FROM users ORDER BY id",
+    );
+    return result.rows.map((r) => ({ id: Number(r.id), email: r.email, role: r.role, status: r.status, createdAt: r.created_at, lastLoginAt: r.last_login_at }));
+  },
+
+  async setStatus(id, status) {
+    const result = await getPool().query<Row>("UPDATE users SET status = $2 WHERE id = $1 RETURNING id, role, status", [id, status]);
+    return result.rows[0] ? toPerson(result.rows[0]) : undefined;
   },
 };

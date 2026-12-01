@@ -2,7 +2,7 @@
 // token (ownerGuard has already checked it), so the owner's row is made the first time they are seen. Later stories add other
 // ways in (Google sign-in, invitations) without changing how the rest of the app asks "whose data is this?".
 import { userRepository, type Person, type UserRepository } from "../repositories/userRepository.js";
-import { withRequestUser } from "../repositories/requestPerson.js";
+import { currentUserId, withRequestUser } from "../repositories/requestPerson.js";
 
 export type { Person };
 
@@ -13,6 +13,8 @@ export interface PeopleService {
   runAs<T>(personId: number, run: () => Promise<T>): Promise<T>;
   /** The person a sign-in session names, read fresh on every request so removing access takes effect at once (SET-07). */
   byId(personId: number): Promise<Person | undefined>;
+  /** The person this request is for, read fresh from their row. Undefined if the row is gone. Throws if no person is set (fail closed). */
+  current(): Promise<Person | undefined>;
 }
 
 export function createPeopleService(repo: UserRepository): PeopleService {
@@ -23,6 +25,7 @@ export function createPeopleService(repo: UserRepository): PeopleService {
     },
     runAs: (personId, run) => withRequestUser(personId, run),
     byId: (personId) => repo.findById(personId),
+    current: () => repo.findById(currentUserId()),
   };
 }
 

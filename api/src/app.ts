@@ -7,6 +7,8 @@ import { requestGuard } from "./auth/requestGuard.js";
 import { readGoogleConfig, type GoogleDeps, type GoogleSettings } from "./auth/google/oidc.js";
 import { readSession } from "./auth/google/session.js";
 import { authRoutes } from "./handlers/authHandler.js";
+import { adminRoutes, meRoutes } from "./handlers/adminHandler.js";
+import type { AdminService } from "./services/adminService.js";
 import type { SignInService } from "./services/signInService.js";
 import type { PeopleService } from "./services/peopleService.js";
 import { healthRoutes } from "./handlers/healthHandler.js";
@@ -44,6 +46,8 @@ export interface AppDeps {
   keys?: KeySource;
   /** Who may sign in with Google (SET-07). Without it the sign-in routes do not exist and only the Access path is open. */
   signIn?: SignInService;
+  /** The Admin page's people, invitations and access changes (SET-08). Without it the admin routes answer 404. */
+  admin?: AdminService;
   /** Where to reach Google, and the clock, for the sign-in routes. Defaults to the real ones; tests pass their own token server and keys. */
   google?: Partial<GoogleDeps>;
 }
@@ -117,6 +121,8 @@ export function createApp(deps: AppDeps): Hono<{ Bindings: AppBindings }> {
     await next();
   });
 
+  app.route("/me", meRoutes({ people: deps.people }));
+  if (deps.admin) app.route("/admin", adminRoutes({ logger: deps.logger, admin: deps.admin, people: deps.people }));
   app.route("/health", healthRoutes(deps));
   app.route("/odometer", odometerRoutes(deps));
   app.route("/gifts", giftRoutes(deps));

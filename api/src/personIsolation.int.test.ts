@@ -31,6 +31,7 @@ const MISSING = 987_654_321; // an id no row has
 
 /** Every route of the API apart from the health checks, which read no person's data. A new route must be added here. */
 const ROUTES = [
+  "GET /api/me", // the person's own role and nothing else (SET-08); proved in adminApi.test.ts
   "GET /api/odometer", "POST /api/odometer", "POST /api/odometer/import", "PUT /api/odometer/:id", "DELETE /api/odometer/:id",
   "GET /api/gifts", "POST /api/gifts", "PUT /api/gifts/:id", "DELETE /api/gifts/:id",
   "GET /api/gifts/special", "POST /api/gifts/special", "PUT /api/gifts/special/:id", "DELETE /api/gifts/special/:id",
@@ -61,7 +62,7 @@ describe.skipIf(!server)("one person cannot reach another person's data (real Po
     const token = await issuer.sign(TEST_SETTINGS.OWNER_EMAIL); // passes the owner check; the people service below decides whose data it is
     const documents = createDocumentService(documentRepository, store);
     const build = (id: number) => {
-      const people: PeopleService = { ensureOwner: async () => ({ id, role: "user", status: "active" }), runAs: peopleService.runAs, byId: peopleService.byId };
+      const people: PeopleService = { ensureOwner: async () => ({ id, role: "user", status: "active" }), runAs: peopleService.runAs, byId: peopleService.byId, current: peopleService.current };
       const app = createApp({
         logger: createLogger(() => {}),
         checkDatabase: async () => true,

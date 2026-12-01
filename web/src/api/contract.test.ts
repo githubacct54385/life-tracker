@@ -13,6 +13,8 @@ const WARNING = { status: "needs_confirmation", warnings: [{ kind: "lower_than_p
 const SERVICE = { id: 4, date: "2026-11-10", services: ["Oil change"], doneBy: "shop", place: { id: 1, name: "Joe's Garage" }, costCents: 8999, odometerMiles: 48_300, note: null };
 const INTERVAL = { id: 1, service: "Oil change", miles: 5000, months: 6 };
 const DOCUMENT = { id: 9, recordId: 4, contentType: "image/png", bytes: 11, createdAt: "2026-11-13T12:00:00Z" };
+const PERSON = { id: 2, email: "sample.person@example.test", role: "user", status: "active", joinedAt: "2026-11-01T10:00:00.000Z", lastLoginAt: null };
+const INVITE = { id: 1, email: "waiting.person@example.test", createdAt: "2026-11-20T10:00:00.000Z", expiresAt: "2026-12-04T10:00:00.000Z", state: "open" };
 const WORKOUT = { id: 7, date: "2026-11-13", type: "Run", minutes: 30, reps: null, note: null, source: "manual" };
 
 function fakeNetwork(sent: { method?: string; body?: string; guard?: string | null; url: string }[] = []): typeof fetch {
@@ -65,6 +67,18 @@ function fakeNetwork(sent: { method?: string; body?: string; guard?: string | nu
       const [status, error] = answers[Number(refusal[1]) as keyof typeof answers];
       return Response.json({ error }, { status });
     }
+    if (input === "/api/me" && init?.method === "GET") return Response.json({ role: "admin" });
+    if (input === "/api/admin/people" && init?.method === "GET") return Response.json({ people: [PERSON], invites: [INVITE] });
+    if (input === "/api/admin/invites" && init?.method === "POST") {
+      const email = JSON.parse(init.body as string).email as string;
+      if (email === "taken@example.test") return Response.json({ error: "already_a_person" }, { status: 409 });
+      if (email === "bad") return Response.json({ error: "invalid_request" }, { status: 400 });
+      return Response.json({ invite: { ...INVITE, email } }, { status: 201 });
+    }
+    if (input === "/api/admin/people/2/remove" && init?.method === "POST") return Response.json({ ...PERSON, status: "removed" });
+    if (input === "/api/admin/people/2/restore" && init?.method === "POST") return Response.json(PERSON);
+    if (input === "/api/admin/people/1/remove" && init?.method === "POST") return Response.json({ error: "cannot_remove_admin" }, { status: 409 });
+    if (input === "/api/admin/people/9/remove" && init?.method === "POST") return Response.json({ error: "not_found" }, { status: 404 });
     if (input === "/api/maintenance/intervals" && init?.method === "GET") return Response.json({ intervals: [INTERVAL] });
     if (input === "/api/maintenance/intervals" && init?.method === "PUT") return Response.json({ id: 2, miles: null, months: null, ...JSON.parse(init.body as string) });
     if (input === "/api/maintenance/intervals/1" && init?.method === "DELETE") return new Response(null, { status: 204 });
@@ -88,7 +102,7 @@ const implementations: Array<[string, () => Api]> = [
 const SPECIAL = { id: 3, dateGiven: "2026-03-29", occasion: "Spring offering", cents: 10_000, method: "card" };
 const GROCERY = { id: "11111111-1111-4111-8111-111111111111", name: "Milk", quantity: "2", note: "", section: "Dairy and eggs", found: false };
 const WEIGHT = { id: 5, date: "2026-11-18", pounds: 172.4 };
-const METHODS = ["health", "getAvailability", "listReadings", "listAllReadings", "logReading", "editReading", "deleteReading", "listGifts", "logGift", "editGift", "deleteGift", "listWeights", "logWeight", "editWeight", "deleteWeight", "listSpecialContributions", "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "importReadings", "listGroceries", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries", "listWorkouts", "logWorkout", "editWorkout", "deleteWorkout", "getWorkoutGoal", "saveWorkoutGoal", "listMaintenance", "listServicePlaces", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace", "deleteServicePlace", "listServiceIntervals", "saveServiceInterval", "deleteServiceInterval", "listDocuments", "uploadDocument", "deleteDocument", "documentUrl", "documentDownloadUrl"] as const satisfies ReadonlyArray<keyof Api>;
+const METHODS = ["health", "getAvailability", "listReadings", "listAllReadings", "logReading", "editReading", "deleteReading", "listGifts", "logGift", "editGift", "deleteGift", "listWeights", "logWeight", "editWeight", "deleteWeight", "listSpecialContributions", "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "importReadings", "listGroceries", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries", "listWorkouts", "logWorkout", "editWorkout", "deleteWorkout", "getWorkoutGoal", "saveWorkoutGoal", "listMaintenance", "listServicePlaces", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace", "deleteServicePlace", "getMe", "listPeople", "invitePerson", "removeAccess", "restoreAccess", "listServiceIntervals", "saveServiceInterval", "deleteServiceInterval", "listDocuments", "uploadDocument", "deleteDocument", "documentUrl", "documentDownloadUrl"] as const satisfies ReadonlyArray<keyof Api>;
 
 describe.each(implementations)("[AC-DEM-01.5] API contract: %s", (_name, make) => {
   it("[AC-DEM-01.5] has every method of the shared interface", () => {
@@ -747,5 +761,34 @@ describe("demo grocery behaviour", () => {
     await createDemoApi().listGroceries();
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
+  });
+});
+
+describe.each(implementations)("[AC-SET-08.2][AC-SET-08.3][AC-SET-08.4] Admin contract: %s", (name, make) => {
+  it("says the role, and lists people with the shared shape and the invitations that are waiting or run out", async () => {
+    const api = make();
+    expect(await api.getMe()).toEqual({ role: "admin" });
+    const { people, invites } = await api.listPeople();
+    expect(people.length).toBeGreaterThan(0);
+    expect(people[0]).toMatchObject({ id: expect.any(Number), email: expect.stringContaining("@"), role: expect.stringMatching(/^(admin|user)$/), status: expect.stringMatching(/^(active|removed)$/), joinedAt: expect.any(String) });
+    expect(invites[0]).toMatchObject({ id: expect.any(Number), email: expect.stringContaining("@"), state: expect.stringMatching(/^(open|expired)$/) });
+  });
+
+  it("invites an email, says so when the email is already a person or is not an email", async () => {
+    const api = make();
+    const made = await api.invitePerson("New.Person@Example.test");
+    expect(made).toMatchObject({ status: "invited", invite: { email: expect.stringMatching(/^.+@.+$/), state: "open" } });
+    expect(await api.invitePerson("bad")).toEqual({ status: "invalid" });
+    const existing = name === "demoApi.ts" ? "sample.person@example.test" : "taken@example.test";
+    expect(await api.invitePerson(existing)).toEqual({ status: "already_a_person" });
+  });
+
+  it("removes and restores access, and refuses an admin or a person who does not exist", async () => {
+    const api = make();
+    const target = 2;
+    expect(await api.removeAccess(target)).toMatchObject({ status: "changed", person: { status: "removed" } });
+    expect(await api.restoreAccess(target)).toMatchObject({ status: "changed", person: { status: "active" } });
+    expect(await api.removeAccess(1)).toEqual({ status: "cannot_remove_admin" });
+    expect(await api.removeAccess(9)).toEqual({ status: "not_found" });
   });
 });

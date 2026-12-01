@@ -1,6 +1,10 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router";
+import { ApiProvider } from "../api/ApiContext";
+import type { Api } from "../api/types";
+import { createDemoApi } from "../demo/demoApi";
 import { SettingsPage } from "./SettingsPage";
 import { loadPreferences } from "./preferences";
 import { buildInfo } from "../version";
@@ -18,13 +22,40 @@ describe("settings", () => {
     expect(link.getAttribute("href")).toBe("/cdn-cgi/access/logout");
   });
 
-  it("[AC-SET-01.1] settings never calls the API, so it works in demo mode", async () => {
+  it("[AC-SET-01.1] in demo mode settings never touches the network, so it works there (the Admin check goes to the demo API)", async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
-    render(<SettingsPage />);
+    render(
+      <MemoryRouter>
+        <ApiProvider api={createDemoApi()}>
+          <SettingsPage />
+        </ApiProvider>
+      </MemoryRouter>,
+    );
     await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
+    await screen.findByRole("link", { name: "Open Admin" }); // the demo is an admin, so the entry shows
     expect(fetchSpy).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+
+  it("[AC-SET-08.1] the Admin entry is shown only to an admin, and nothing is shown while that is not known or when asking fails", async () => {
+    const asking = (api: Partial<Api>) => (
+      <MemoryRouter>
+        <ApiProvider api={{ ...createDemoApi(), ...api }}>
+          <SettingsPage />
+        </ApiProvider>
+      </MemoryRouter>
+    );
+    render(asking({ getMe: async () => ({ role: "user" }) }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole("link", { name: "Open Admin" })).toBeNull();
+    cleanup();
+    render(asking({ getMe: async () => Promise.reject(new Error("down")) }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole("link", { name: "Open Admin" })).toBeNull();
+    cleanup();
+    render(asking({ getMe: async () => ({ role: "admin" }) }));
+    expect(await screen.findByRole("link", { name: "Open Admin" })).toBeTruthy();
   });
 
   it("[AC-SET-01.3] the theme switch offers light, dark and system, and applies the choice", async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createFakeGoogle, TEST_GOOGLE_SETTINGS, type FakeSignInOptions } from "../../testing/fakeGoogle.js";
 import { signValue } from "./signedValue.js";
-import { CALLBACK_PATH, clearOauthCookie, finishSignIn, GOOGLE_AUTH_URL, OAUTH_COOKIE, readGoogleConfig, startSignIn } from "./oidc.js";
+import { CALLBACK_PATH, clearOauthCookie, finishSignIn, GOOGLE_AUTH_URL, googleEndpoints, OAUTH_COOKIE, readGoogleConfig, startSignIn } from "./oidc.js";
 
 // Synthetic only. The "Google" here is src/testing/fakeGoogle.ts: a throwaway key and a token server that checks what Google checks.
 const config = readGoogleConfig(TEST_GOOGLE_SETTINGS)!;
@@ -23,11 +23,28 @@ async function signIn(options: FakeSignInOptions, change: { state?: string; cook
 
 describe("Google settings (SET-07)", () => {
   it("[AC-SET-07.6] are read only when all three are present, and a short session key counts as missing (fail closed)", () => {
-    expect(readGoogleConfig(TEST_GOOGLE_SETTINGS)).toEqual({ clientId: TEST_GOOGLE_SETTINGS.GOOGLE_CLIENT_ID, clientSecret: TEST_GOOGLE_SETTINGS.GOOGLE_CLIENT_SECRET, sessionKey: TEST_GOOGLE_SETTINGS.SESSION_KEY });
+    expect(readGoogleConfig(TEST_GOOGLE_SETTINGS)).toMatchObject({ clientId: TEST_GOOGLE_SETTINGS.GOOGLE_CLIENT_ID, clientSecret: TEST_GOOGLE_SETTINGS.GOOGLE_CLIENT_SECRET, sessionKey: TEST_GOOGLE_SETTINGS.SESSION_KEY });
     expect(readGoogleConfig({})).toBeUndefined();
     expect(readGoogleConfig({ ...TEST_GOOGLE_SETTINGS, GOOGLE_CLIENT_ID: "  " })).toBeUndefined();
     expect(readGoogleConfig({ ...TEST_GOOGLE_SETTINGS, GOOGLE_CLIENT_SECRET: undefined })).toBeUndefined();
     expect(readGoogleConfig({ ...TEST_GOOGLE_SETTINGS, SESSION_KEY: "too-short" })).toBeUndefined();
+  });
+});
+
+describe("where Google is (SET-07)", () => {
+  it("[AC-SET-07.6] is the real Google unless a plain-http address on this computer is given, so a deployed Worker can never be pointed elsewhere", () => {
+    const real = googleEndpoints(undefined);
+    expect(real).toEqual({ auth: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", keys: "https://www.googleapis.com/oauth2/v3/certs", issuers: ["https://accounts.google.com", "accounts.google.com"] });
+    for (const base of ["", "  ", "https://evil.example.test", "http://evil.example.test", "https://127.0.0.1:9097", "http://127.0.0.1.evil.test:9097", "http://localhost.evil.test", "ftp://127.0.0.1", "http://user@127.0.0.1:9097", "127.0.0.1:9097"]) {
+      expect(googleEndpoints(base), base).toEqual(real);
+    }
+    expect(readGoogleConfig({ ...TEST_GOOGLE_SETTINGS, GOOGLE_BASE_URL: "https://evil.example.test" })!.endpoints).toEqual(real);
+  });
+
+  it("[AC-SET-07.6] a pretend Google on this computer is used for the address, the token exchange, the keys and the issuer", () => {
+    expect(googleEndpoints("http://127.0.0.1:9097/")).toEqual({ auth: "http://127.0.0.1:9097/authorize", token: "http://127.0.0.1:9097/token", keys: "http://127.0.0.1:9097/keys", issuers: ["http://127.0.0.1:9097"] });
+    expect(googleEndpoints("http://localhost:9097").auth).toBe("http://localhost:9097/authorize");
+    expect(googleEndpoints("http://localhost").token).toBe("http://localhost/token");
   });
 });
 

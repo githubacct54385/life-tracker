@@ -1,0 +1,68 @@
+// Routes under /api/admin (SET-08, ADR-0026) and /api/me. The person has already been confirmed by the app's middleware. Here an admin
+// check comes first for every admin route and every method: anyone who is not an admin gets "not found", the same answer as a path
+// that does not exist, so nobody learns the page is there (AC-SET-08.1). The role is read from the person's row on every request.
+import { Hono } from "hono";
+import { adminPeopleResponseSchema, adminPersonSchema, inviteRequestSchema, inviteResponseSchema, meResponseSchema } from "@life-tracker/shared";
+import type { AdminService } from "../services/adminService.js";
+import type { PeopleService } from "../services/peopleService.js";
+import type { Logger } from "../telemetry/logger.js";
+
+export interface AdminDeps {
+  logger: Logger;
+  admin: AdminService;
+  people: PeopleService;
+}
+
+const parseId = (raw: string): number | undefined => (/^[1-9]\d{0,15}$/.test(raw) ? Number(raw) : undefined);
+const REFUSALS = { not_found: 404, cannot_remove_admin: 409, already_a_person: 409 } as const;
+
+/** Who the signed-in person is: just the role, so a screen knows whether to show the Admin entry. It decides nothing on its own. */
+export function meRoutes({ people }: Pick<AdminDeps, "people">): Hono {
+  const routes = new Hono();
+  routes.get("/", async (c) => {
+    const person = await people.current();
+    return person ? c.json(meResponseSchema.parse({ role: person.role })) : c.json({ error: "not_found" }, 404);
+  });
+  return routes;
+}
+
+export function adminRoutes({ logger, admin, people }: AdminDeps): Hono {
+  const routes = new Hono();
+
+  routes.use("*", async (c, next) => {
+    const person = await people.current();
+    if (!person || person.role !== "admin" || person.status !== "active") return c.json({ error: "not_found" }, 404);
+    await next();
+  });
+
+  routes.get("/people", async (c) => {
+    const result = await admin.list();
+    logger.info("admin.list", { rowCount: result.people.length });
+    return c.json(adminPeopleResponseSchema.parse(result));
+  });
+
+  routes.post("/invites", async (c) => {
+    const body = inviteRequestSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_request" }, 400);
+    const result = await admin.invite(body.data.email);
+    if (!result.ok) return c.json({ error: result.error }, REFUSALS[result.error]);
+    logger.info("admin.invite");
+    return c.json(inviteResponseSchema.parse({ invite: result.value }), 201);
+  });
+
+  for (const [action, run] of [
+    ["remove", (id: number) => admin.removeAccess(id)],
+    ["restore", (id: number) => admin.restoreAccess(id)],
+  ] as const) {
+    routes.post(`/people/:id/${action}`, async (c) => {
+      const id = parseId(c.req.param("id"));
+      if (id === undefined) return c.json({ error: "invalid_request" }, 400);
+      const result = await run(id);
+      if (!result.ok) return c.json({ error: result.error }, REFUSALS[result.error]);
+      logger.info(`admin.${action}_access`);
+      return c.json(adminPersonSchema.parse(result.value));
+    });
+  }
+
+  return routes;
+}

@@ -1,0 +1,67 @@
+import { signedInContext } from "../googleSignIn";
+import { expect, test } from "../support/stack";
+import { REQUEST_GUARD_HEADER, REQUEST_GUARD_VALUE } from "@life-tracker/shared";
+
+// SET-08 full stack: the real Worker and a real Postgres, with a pretend Google for the second person (support/fakeGoogle.mjs). The owner
+// is the admin (Cloudflare Access plays its part as in every full-stack spec). Nothing the app does is faked.
+const FRIEND = "friend@example.test";
+
+test("[AC-SET-08.2][AC-SET-08.3][AC-SET-08.4][AC-SET-08.6][AC-SET-07.1] the owner invites a person, who signs in with Google, shows in the list, and is removed and then restored", { tag: "@AC-SET-08.4" }, async ({ page, browser }) => {
+  await page.goto("/settings");
+  await page.getByRole("link", { name: "Open Admin" }).click();
+  await expect(page.getByRole("heading", { name: "Admin" })).toBeVisible();
+
+  await page.getByLabel("Their Google email").fill("Friend@Example.test");
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText(`Invited ${FRIEND}`);
+  await expect(page.getByLabel(`Message to send to ${FRIEND}`)).toHaveValue(`You're invited to Life Tracker. Open http://127.0.0.1:8788 and sign in with Google using ${FRIEND}. The invite is open for 14 days.`);
+  await expect(page.getByRole("region", { name: "Invitations" }).getByText("Invited. Open until")).toBeVisible();
+
+  // The invited person signs in with Google in their own window, and is taken into the app with their own data.
+  const { context, page: friend } = await signedInContext(browser, FRIEND);
+  await expect(friend).toHaveURL("/");
+  expect((await friend.request.get("/api/odometer")).status()).toBe(200);
+
+  // The owner's list now shows them as a person who has signed in, and the invitation is used up.
+  await page.reload();
+  const people = page.getByRole("region", { name: "People" });
+  const row = people.getByRole("listitem").filter({ hasText: FRIEND });
+  await expect(row.getByText("Active")).toBeVisible();
+  await expect(row.getByText("User", { exact: true })).toBeVisible();
+  await expect(row.getByText("Never")).toHaveCount(0);
+  await expect(page.getByText("No invitations waiting.")).toBeVisible();
+
+  // Removing access blocks them on their very next request, and restoring lets them back in.
+  await row.getByRole("button", { name: `Remove access for ${FRIEND}` }).click();
+  await expect(page.getByRole("status")).toContainText("can no longer sign in. Their data is kept");
+  expect((await friend.request.get("/api/odometer")).status()).toBe(401);
+  await row.getByRole("button", { name: `Restore access for ${FRIEND}` }).click();
+  await expect(page.getByRole("status")).toContainText("can sign in again");
+  expect((await friend.request.get("/api/odometer")).status()).toBe(200);
+  await context.close();
+});
+
+test("[AC-SET-08.1][AC-SET-08.7] a person who is not an admin sees no Admin entry, and the page and every admin route answer 'not found'", { tag: "@AC-SET-08.1" }, async ({ page, browser }) => {
+  // The owner invites the person through the API, as the page does.
+  const invited = await page.request.post("/api/admin/invites", { data: { email: FRIEND }, headers: { [REQUEST_GUARD_HEADER]: REQUEST_GUARD_VALUE } });
+  expect(invited.status()).toBe(201);
+
+  const { context, page: friend } = await signedInContext(browser, FRIEND);
+  await expect(friend).toHaveURL("/");
+  await friend.goto("/settings");
+  await expect(friend.getByRole("heading", { name: "Appearance" })).toBeVisible();
+  await expect(friend.getByRole("link", { name: "Open Admin" })).toHaveCount(0);
+
+  await friend.goto("/settings/admin");
+  await expect(friend.getByRole("heading", { name: "Not found" })).toBeVisible();
+  await expect(friend.getByText("Invite someone")).toHaveCount(0);
+
+  for (const [method, path] of [["get", "/api/admin/people"], ["post", "/api/admin/invites"], ["post", "/api/admin/people/1/remove"], ["post", "/api/admin/people/1/restore"]] as const) {
+    const response = await friend.request[method](path, { headers: { [REQUEST_GUARD_HEADER]: REQUEST_GUARD_VALUE }, ...(method === "post" ? { data: { email: "x@example.test" } } : {}) });
+    expect(response.status(), `${method} ${path}`).toBe(404);
+    expect(await response.json()).toEqual({ error: "not_found" });
+  }
+  // And the owner, who is an admin, is untouched: still able to list everyone.
+  expect((await page.request.get("/api/admin/people")).status()).toBe(200);
+  await context.close();
+});
