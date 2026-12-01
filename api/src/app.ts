@@ -4,6 +4,10 @@ import { Hono } from "hono";
 import { authenticate, remoteKeys, type KeySource } from "./auth/accessGuard.js";
 import type { AccessSettings } from "./auth/accessConfig.js";
 import { requestGuard } from "./auth/requestGuard.js";
+import { readGoogleConfig, type GoogleDeps, type GoogleSettings } from "./auth/google/oidc.js";
+import { readSession } from "./auth/google/session.js";
+import { authRoutes } from "./handlers/authHandler.js";
+import type { SignInService } from "./services/signInService.js";
 import type { PeopleService } from "./services/peopleService.js";
 import { healthRoutes } from "./handlers/healthHandler.js";
 import { giftRoutes } from "./handlers/giftHandler.js";
@@ -38,7 +42,14 @@ export interface AppDeps {
   people: PeopleService;
   /** Where to get Access's public keys. Defaults to the published ones; tests pass their own. */
   keys?: KeySource;
+  /** Who may sign in with Google (SET-07). Without it the sign-in routes do not exist and only the Access path is open. */
+  signIn?: SignInService;
+  /** Where to reach Google, and the clock, for the sign-in routes. Defaults to the real ones; tests pass their own token server and keys. */
+  google?: Partial<GoogleDeps>;
 }
+
+/** The settings the app reads from the Worker: Cloudflare Access (the gate until the cutover) and Google sign-in (SET-07). */
+export type AppBindings = AccessSettings & GoogleSettings;
 
 /** Route pattern as a log label: "/api/health" -> "api/health". Never the real URL, which could carry data. */
 function routeLabel(routePath: string, matched: boolean): string {
@@ -46,8 +57,8 @@ function routeLabel(routePath: string, matched: boolean): string {
   return routePath.replace(/^\//, "").replace(/:/g, "_").toLowerCase() || "unmatched";
 }
 
-export function createApp(deps: AppDeps): Hono<{ Bindings: AccessSettings }> {
-  const app = new Hono<{ Bindings: AccessSettings }>().basePath("/api");
+export function createApp(deps: AppDeps): Hono<{ Bindings: AppBindings }> {
+  const app = new Hono<{ Bindings: AppBindings }>().basePath("/api");
 
   app.use("*", async (c, next) => {
     const started = Date.now();
@@ -62,9 +73,23 @@ export function createApp(deps: AppDeps): Hono<{ Bindings: AccessSettings }> {
     });
   });
 
+  // SET-07: the routes a signed-out visitor needs to sign in. They are registered before the identity check on purpose: nobody has a
+  // session yet. They read and write nothing but the sign-in cookies, and a test lists them as the only public routes besides health.
+  if (deps.signIn) app.route("/auth", authRoutes({ logger: deps.logger, signIn: deps.signIn, ...(deps.google ? { google: deps.google } : {}) }));
+
   // AC-MIG-04.2/04.3: identity first, for every route and every method, before anything else can answer.
   // An unknown path gets the same 401 as a known one, so a caller who is not the owner learns nothing.
   app.use("*", async (c, next) => {
+    // SET-07: a valid sign-in session names the person. The person's row is read fresh on every request, so removing access blocks the
+    // very next request (AC-SET-07.5). A session that does not check out (forged, changed, expired) is simply not a session: the request
+    // goes on to the Access check below and is refused there like any other. The role comes only from the row, never from the cookie.
+    const sessionPerson = await readSession(c.req.header("cookie"), readGoogleConfig(c.env ?? {})?.sessionKey);
+    if (sessionPerson !== undefined) {
+      if (c.req.path.startsWith("/api/health")) return next();
+      const person = await deps.people.byId(sessionPerson);
+      if (!person || person.status !== "active") return c.json({ error: "unauthorized" }, 401);
+      return deps.people.runAs(person.id, next);
+    }
     const result = await authenticate(c.req.raw.headers, c.env ?? {}, deps.keys ?? remoteKeys);
     if (!result.ok) {
       // Access's public keys could not be fetched, so nobody can be checked. Nobody is let in, and the person is told why (OPS-14).

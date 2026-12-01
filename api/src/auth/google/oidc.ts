@@ -1,0 +1,157 @@
+// Sign in with Google: OpenID Connect, authorization-code flow with PKCE (ADR-0026, SET-07, AC-SET-07.1).
+// Two steps. `startSignIn` makes the Google address to send the browser to, and a short-lived signed cookie that remembers the
+// random `state`, `nonce` and PKCE verifier. `finishSignIn` checks the answer: the state matches, the code is exchanged for an ID
+// token, and the token's signature, issuer, audience, expiry and nonce are verified and the email is verified by Google.
+// It reads no environment variable and has no test-only path: tests pass their own token server and keys in (hard rule 9).
+import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import { isKeyFetchFailure } from "../ownerGuard.js";
+import { cookieLine } from "./session.js";
+import { readCookie, signValue, toBase64Url, verifyValue } from "./signedValue.js";
+
+/** Worker secrets. The client secret and the session key are never in the repository, in a log or in telemetry (hard rules 2 and 6). */
+export interface GoogleSettings {
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  /** Signs the session and the sign-in state cookies. */
+  SESSION_KEY?: string;
+}
+
+export interface GoogleConfig {
+  clientId: string;
+  clientSecret: string;
+  sessionKey: string;
+}
+
+/** Undefined unless all three are set and not blank, so a half-configured Worker cannot sign anyone in (fail closed). */
+export function readGoogleConfig(settings: GoogleSettings): GoogleConfig | undefined {
+  const clientId = settings.GOOGLE_CLIENT_ID?.trim();
+  const clientSecret = settings.GOOGLE_CLIENT_SECRET?.trim();
+  const sessionKey = settings.SESSION_KEY?.trim();
+  // A short key is a weak key: HMAC-SHA256 wants at least 32 characters of secret.
+  if (!clientId || !clientSecret || !sessionKey || sessionKey.length < 32) return undefined;
+  return { clientId, clientSecret, sessionKey };
+}
+
+export const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
+export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+export const GOOGLE_KEYS_URL = "https://www.googleapis.com/oauth2/v3/certs";
+const GOOGLE_ISSUERS = ["https://accounts.google.com", "accounts.google.com"];
+
+export const OAUTH_COOKIE = "lt_oauth";
+const OAUTH_SECONDS = 10 * 60;
+
+/** Where Google sends the browser back to. It must match the redirect address set in the Google console exactly. */
+export const CALLBACK_PATH = "/api/auth/google/callback";
+
+export interface GoogleDeps {
+  fetch: typeof fetch;
+  keys: JWTVerifyGetKey;
+  now: () => Date;
+}
+
+let googleKeys: JWTVerifyGetKey | undefined;
+/** Google's published signing keys, cached. jose refreshes them when a token names a key it has not seen. */
+export function googlePublicKeys(): JWTVerifyGetKey {
+  googleKeys ??= createRemoteJWKSet(new URL(GOOGLE_KEYS_URL), { cooldownDuration: 30_000 });
+  return googleKeys;
+}
+
+const random = (bytes: number) => toBase64Url(crypto.getRandomValues(new Uint8Array(bytes)));
+
+interface PendingSignIn {
+  /** `state`, the nonce, the PKCE verifier, and when this attempt stops being valid. */
+  s: string;
+  n: string;
+  v: string;
+  e: number;
+}
+
+export interface StartedSignIn {
+  /** Where to send the browser. */
+  location: string;
+  /** The Set-Cookie line that remembers this attempt. */
+  setCookie: string;
+}
+
+export async function startSignIn(config: GoogleConfig, redirectUri: string, now: Date = new Date()): Promise<StartedSignIn> {
+  const state = random(32);
+  const nonce = random(32);
+  const verifier = random(48); // 64 characters, within PKCE's 43 to 128
+  const challenge = toBase64Url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const pending: PendingSignIn = { s: state, n: nonce, v: verifier, e: Math.floor(now.getTime() / 1000) + OAUTH_SECONDS };
+  const url = new URL(GOOGLE_AUTH_URL);
+  url.search = new URLSearchParams({
+    client_id: config.clientId,
+    redirect_uri: redirectUri,
+    response_type: "code",
+    scope: "openid email",
+    state,
+    nonce,
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+    prompt: "select_account",
+  }).toString();
+  return { location: url.toString(), setCookie: cookieLine(OAUTH_COOKIE, await signValue(pending, config.sessionKey), OAUTH_SECONDS) };
+}
+
+/** The Set-Cookie line that removes the sign-in state once it has been used (or has failed). */
+export const clearOauthCookie = cookieLine(OAUTH_COOKIE, "", 0);
+
+/** `unavailable`: Google could not be reached, so nobody can be checked (shown as "sign-in is not available", OPS-14). Any other failure is `denied`, with no reason given. */
+export type FinishResult = { ok: true; email: string } | { ok: false; reason: "denied" | "unavailable" };
+
+const denied: FinishResult = { ok: false, reason: "denied" };
+
+export async function finishSignIn(
+  answer: { code: string | undefined; state: string | undefined },
+  cookieHeader: string | null | undefined,
+  config: GoogleConfig,
+  redirectUri: string,
+  deps: GoogleDeps,
+): Promise<FinishResult> {
+  const stored = readCookie(cookieHeader, OAUTH_COOKIE);
+  if (!stored || !answer.code || !answer.state) return denied;
+  const pending = (await verifyValue(stored, config.sessionKey)) as Partial<PendingSignIn> | undefined;
+  if (!pending || typeof pending.s !== "string" || typeof pending.n !== "string" || typeof pending.v !== "string" || typeof pending.e !== "number") return denied;
+  if (pending.e <= Math.floor(deps.now().getTime() / 1000)) return denied;
+  if (pending.s !== answer.state) return denied;
+
+  let idToken: unknown;
+  try {
+    const response = await deps.fetch(GOOGLE_TOKEN_URL, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code: answer.code,
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+        redirect_uri: redirectUri,
+        grant_type: "authorization_code",
+        code_verifier: pending.v,
+      }).toString(),
+    });
+    if (response.status >= 500) return { ok: false, reason: "unavailable" };
+    if (!response.ok) return denied;
+    idToken = ((await response.json()) as { id_token?: unknown }).id_token;
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+  if (typeof idToken !== "string" || idToken === "") return denied;
+
+  try {
+    const { payload } = await jwtVerify(idToken, deps.keys, {
+      algorithms: ["RS256"],
+      issuer: GOOGLE_ISSUERS,
+      audience: config.clientId,
+      currentDate: deps.now(),
+      requiredClaims: ["exp", "iat"],
+    });
+    if (payload["nonce"] !== pending.n) return denied;
+    if (payload["email_verified"] !== true) return denied;
+    const email = payload["email"];
+    if (typeof email !== "string" || email.trim() === "") return denied;
+    return { ok: true, email: email.trim().toLowerCase() };
+  } catch (error) {
+    return isKeyFetchFailure(error) ? { ok: false, reason: "unavailable" } : denied;
+  }
+}

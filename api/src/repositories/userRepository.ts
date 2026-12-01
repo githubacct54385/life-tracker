@@ -26,6 +26,10 @@ export interface UserRepository {
    * had to have a person, this also claimed the rows saved before people existed; migration 0012 now does that once and for all.)
    */
   createOwner(email: string): Promise<Person>;
+  /** The person with this id, or undefined. The session names a person by id and the row is read on every request (SET-07). */
+  findById(id: number): Promise<Person | undefined>;
+  /** Records a sign-in: the person's last login time is now. */
+  touchLogin(id: number): Promise<void>;
 }
 
 export const userRepository: UserRepository = {
@@ -38,5 +42,14 @@ export const userRepository: UserRepository = {
     const inserted = await getPool().query<Row>("INSERT INTO users (email, role) VALUES ($1, 'admin') ON CONFLICT (email) DO NOTHING RETURNING id, role, status", [email]);
     const row = inserted.rows[0] ?? (await getPool().query<Row>("SELECT id, role, status FROM users WHERE email = $1", [email])).rows[0]!;
     return toPerson(row);
+  },
+
+  async findById(id) {
+    const result = await getPool().query<Row>("SELECT id, role, status FROM users WHERE id = $1", [id]);
+    return result.rows[0] ? toPerson(result.rows[0]) : undefined;
+  },
+
+  async touchLogin(id) {
+    await getPool().query("UPDATE users SET last_login_at = now() WHERE id = $1", [id]);
   },
 };

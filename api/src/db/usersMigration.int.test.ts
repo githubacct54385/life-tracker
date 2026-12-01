@@ -78,7 +78,9 @@ describe.skipIf(!server)("people and per-person columns (SET-04)", () => {
   it("[AC-SET-04.9][AC-GRO-01.6] with every migration applied, every table that holds a person's data is listed in personTables.ts, so deleting a person removes the grocery list too", async () => {
     const { admin } = await migrate("all");
     const tables = await run<{ table_name: string }>(admin, "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'");
-    expect(tables.map((t) => t.table_name).sort()).toEqual([...PERSON_TABLES, "users"].sort());
+    // `users` and `invites` are about who may come in, not a person's data: an invite is for an email that is not a person yet, and it
+    // holds no user_id. Deleting a person's data leaves invites alone (a used one is only a record that the email was invited).
+    expect(tables.map((t) => t.table_name).sort()).toEqual([...PERSON_TABLES, "invites", "users"].sort());
     const columns = await run<{ table_name: string; is_nullable: string }>(admin, "SELECT table_name, is_nullable FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'user_id'");
     expect(columns.map((c) => c.table_name).sort()).toEqual([...PERSON_TABLES].sort());
     expect(columns.every((c) => c.is_nullable === "NO")).toBe(true);

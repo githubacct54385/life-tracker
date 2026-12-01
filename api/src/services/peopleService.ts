@@ -11,6 +11,8 @@ export interface PeopleService {
   ensureOwner(email: string): Promise<Person>;
   /** Runs one request for one person: every query inside is limited to that person's rows. */
   runAs<T>(personId: number, run: () => Promise<T>): Promise<T>;
+  /** The person a sign-in session names, read fresh on every request so removing access takes effect at once (SET-07). */
+  byId(personId: number): Promise<Person | undefined>;
 }
 
 export function createPeopleService(repo: UserRepository): PeopleService {
@@ -20,6 +22,7 @@ export function createPeopleService(repo: UserRepository): PeopleService {
       return (await repo.findByEmail(normalised)) ?? repo.createOwner(normalised);
     },
     runAs: (personId, run) => withRequestUser(personId, run),
+    byId: (personId) => repo.findById(personId),
   };
 }
 

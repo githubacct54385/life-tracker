@@ -10,6 +10,7 @@
     "build": "tsc -p tsconfig.build.json",
     "migrate": "tsx src/db/migrate-cli.ts",
     "seed:staging": "tsx src/db/seed-staging-cli.ts",
+    "invite:create": "tsx src/invite-cli.ts",
     "dev": "wrangler dev",
     "build:worker": "wrangler deploy --dry-run --outdir ../.stage/worker",
     "test:coverage": "vitest run --coverage --passWithNoTests",
