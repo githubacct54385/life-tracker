@@ -143,7 +143,7 @@ describe("the client reports a part that is down", () => {
 
   it("[AC-OPS-14.3] a 500 or a 401 is not reported as a part being down", async () => {
     await createClient(async () => json({ error: "internal" }, 500), { retryDelayMs: 0 }).listGifts().catch(() => undefined);
-    await createClient(async () => json({ error: "unauthorized" }, 401), { retryDelayMs: 0 }).listGifts().catch(() => undefined);
+    await createClient(async () => json({ error: "unauthorized" }, 401), { retryDelayMs: 0, onSignedOut: () => {} }).listGifts().catch(() => undefined);
     expect(getUnavailable()).toEqual([]);
   });
 

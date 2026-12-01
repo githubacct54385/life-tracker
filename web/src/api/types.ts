@@ -88,6 +88,8 @@ export interface Api {
   /** Deletes a place only when no service uses it (MIL-06). */
   deleteServicePlace(id: number): Promise<"deleted" | "in_use">;
   /** How often each type of service is due (MIL-09). A type with no interval is never shown as due. */
+  /** Ends this person's sign-in session (SET-07). Harmless when there is none, for example while Cloudflare Access is the only way in. */
+  signOut(): Promise<void>;
   /** Who the signed-in person is: their role, so the Settings page knows whether to show the Admin entry (SET-08). */
   getMe(): Promise<MeResponse>;
   /** Admin only: everyone, and the invitations waiting or run out. Anyone else gets "not found" (an ApiError 404). */

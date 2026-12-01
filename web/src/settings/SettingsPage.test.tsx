@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
@@ -20,6 +20,28 @@ describe("settings", () => {
     render(<SettingsPage />);
     const link = screen.getByRole("link", { name: "Sign out" });
     expect(link.getAttribute("href")).toBe("/cdn-cgi/access/logout");
+  });
+
+  it("[AC-SET-07.3] sign out ends the sign-in session first, then goes to the Cloudflare Access sign-out, and still goes there if ending the session fails", async () => {
+    const order: string[] = [];
+    const navigate = vi.fn((url: string) => order.push(`go ${url}`));
+    const render1 = (signOut: Api["signOut"]) =>
+      render(
+        <MemoryRouter>
+          <ApiProvider api={{ ...createDemoApi(), signOut }}>
+            <SettingsPage navigate={navigate} />
+          </ApiProvider>
+        </MemoryRouter>,
+      );
+    render1(async () => void order.push("end session"));
+    await userEvent.click(screen.getByRole("link", { name: "Sign out" }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    expect(order).toEqual(["end session", "go /cdn-cgi/access/logout"]);
+    cleanup();
+    navigate.mockClear();
+    render1(async () => Promise.reject(new Error("offline")));
+    await userEvent.click(screen.getByRole("link", { name: "Sign out" }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/cdn-cgi/access/logout"));
   });
 
   it("[AC-SET-01.1] in demo mode settings never touches the network, so it works there (the Admin check goes to the demo API)", async () => {

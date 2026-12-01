@@ -469,6 +469,10 @@ export function createDemoApi(options: { now?: () => Date } = {}): Api {
       return "deleted";
     },
 
+    async signOut() {
+      // The demo has no session: nothing to end.
+    },
+
     async getMe() {
       return { role: "admin" as const };
     },

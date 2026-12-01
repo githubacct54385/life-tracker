@@ -55,8 +55,16 @@ export interface ClientOptions {
   /** Wait before the single retry. Tests pass 0. */
   retryDelayMs?: number;
   onWaking?: (waking: boolean) => void;
+  /** Called when the server answers 401: the person is signed out (a session that ended, or one that was removed). Defaults to the login page. Tests pass their own. */
+  onSignedOut?: () => void;
   /** The owner's time zone, sent with every request so the server dates new entries in it. Defaults to the Settings value. */
   timeZone?: () => string;
+}
+
+/** Where a signed-out person goes. Not from the pages that are for signed-out people, so they do not loop. */
+const SIGNED_OUT_PAGES = ["/login", "/no-access"];
+function goToLogin(): void {
+  if (typeof window !== "undefined" && !SIGNED_OUT_PAGES.includes(window.location.pathname)) window.location.assign("/login");
 }
 
 const jsonBody = (method: "POST" | "PUT", body: unknown): RequestInit => ({
@@ -68,7 +76,7 @@ const jsonBody = (method: "POST" | "PUT", body: unknown): RequestInit => ({
 /** The only place the UI talks to the real API. The fetch function is a parameter so tests can mock the network edge. */
 export function createClient(
   fetchImpl: FetchLike = (input, init) => fetch(input, init),
-  { retryDelayMs = DEFAULT_RETRY_DELAY_MS, onWaking = setWaking, timeZone = () => loadPreferences().timeZone }: ClientOptions = {},
+  { retryDelayMs = DEFAULT_RETRY_DELAY_MS, onWaking = setWaking, onSignedOut = goToLogin, timeZone = () => loadPreferences().timeZone }: ClientOptions = {},
 ): Api {
   async function send(path: string, init: RequestInit = {}, accepted: number[] = []): Promise<Response> {
     const method = init.method ?? "GET";
@@ -87,6 +95,7 @@ export function createClient(
       }
     }
     if (response.status === WAKE_STATUS) await noteUnavailable(response);
+    if (response.status === 401) onSignedOut();
     if (!response.ok && !accepted.includes(response.status)) throw new ApiError(response.status);
     return response;
   }
@@ -240,6 +249,9 @@ export function createClient(
     },
     async deleteServicePlace(id) {
       return (await send(`/api/maintenance/places/${id}`, { method: "DELETE" }, [409])).status === 409 ? "in_use" : "deleted";
+    },
+    async signOut() {
+      await send("/api/auth/signout", { method: "POST" });
     },
     async getMe() {
       return meResponseSchema.parse(await request("/api/me"));
