@@ -57,6 +57,7 @@ const ENVIRONMENT_NAME = { production: "Production", staging: "Staging", local: 
 /** `navigate` and `build` are props only so a test can see where sign out goes and try each environment. */
 export function SettingsPage({ navigate = (url: string) => window.location.assign(url), build = BUILD }: { navigate?: (url: string) => void; build?: BuildInfo } = {}) {
   const groceries = useGroceryStore();
+  const api = useApi();
   const [prefs, setPrefs] = useState<Preferences>(loadPreferences);
 
   function update(patch: Partial<Preferences>) {
@@ -122,10 +123,15 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
           <p className="mb-3 text-sm text-muted">Signed in as the owner.</p>
           <a
             href={SIGN_OUT_URL}
-            // The saved grocery list is deleted from this phone before signing out (ADR-0027, AC-GRO-02.5).
+            // The saved grocery list is deleted from this phone before signing out (ADR-0027, AC-GRO-02.5). Then the Google sign-in session
+            // is ended (SET-07, AC-SET-07.3), and then the Cloudflare Access sign-out as before: Access is still the outer door until the cutover,
+            // when this will go to the login page instead (docs/multi-person-plan.md step 6).
             onClick={(event) => {
               event.preventDefault();
-              void clearGroceryDevice(groceries).finally(() => navigate(SIGN_OUT_URL));
+              void clearGroceryDevice(groceries)
+                .then(() => api.signOut())
+                .catch(() => undefined)
+                .finally(() => navigate(SIGN_OUT_URL));
             }}
             className="block rounded-lg border border-line px-4 py-2.5 text-center font-bold text-ink">
             Sign out

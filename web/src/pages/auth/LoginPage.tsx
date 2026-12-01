@@ -1,0 +1,25 @@
+import { useSearchParams } from "react-router";
+import { AuthLayout, SIGN_IN_PATH, buttonLink } from "./AuthLayout";
+
+/**
+ * The login page (SET-07, AC-SET-10.2): one button, "Sign in with Google". `?unavailable=1` is where the sign-in routes send a person when
+ * Google, or the Worker's sign-in settings, could not be reached (OPS-14): it says so, in plain words. Nothing here calls the API.
+ */
+export function LoginPage() {
+  const [params] = useSearchParams();
+  const unavailable = params.get("unavailable") === "1";
+  return (
+    <AuthLayout title="Sign in">
+      <h1 className="text-2xl font-bold">Sign in to your account</h1>
+      {unavailable && (
+        <p role="alert" className="mt-4 rounded-xl border border-ink bg-sunk px-4 py-3 text-sm">
+          Sign-in is not available right now. Try again in a few minutes.
+        </p>
+      )}
+      <a href={SIGN_IN_PATH} className={`${buttonLink} mt-6`}>
+        Sign in with Google
+      </a>
+      <p className="mt-4 text-sm text-muted">Access is by invitation only.</p>
+    </AuthLayout>
+  );
+}

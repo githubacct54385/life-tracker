@@ -16,6 +16,8 @@ import { MaintenancePage } from "./pages/car/MaintenancePage";
 import { GroceriesPage } from "./pages/groceries/GroceriesPage";
 import { SettingsPage } from "./settings/SettingsPage";
 import { AdminPage } from "./settings/AdminPage";
+import { LoginPage } from "./pages/auth/LoginPage";
+import { NoAccessPage } from "./pages/auth/NoAccessPage";
 import { Skeleton } from "./ui/Skeleton";
 
 // The two pages that draw a chart load their code only when opened, so the chart library stays out of the first screen (OPS-13).
@@ -30,6 +32,9 @@ function More() {
 export function App() {
   return (
     <Routes>
+      {/* What a signed-out person sees: no navigation, no data, no calls to the API (SET-07). */}
+      <Route path="login" element={<LoginPage />} />
+      <Route path="no-access" element={<NoAccessPage />} />
       <Route element={<AppShell />}>
         <Route index element={<DashboardPage />} />
         <Route path="giving" element={<GivingPage />} />
