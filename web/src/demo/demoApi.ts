@@ -1,4 +1,10 @@
 import {
+  adminPeopleResponseSchema,
+  adminPersonSchema,
+  inviteRequestSchema,
+  INVITE_OPEN_DAYS,
+  type AdminInvite,
+  type AdminPerson,
   checkReading,
   groceryItemSchema,
   groceryListResponseSchema,
@@ -178,6 +184,27 @@ export function createDemoApi(options: { now?: () => Date } = {}): Api {
     { id: 3, service: "Tires", miles: 40_000, months: null },
   ];
   let nextIntervalId = 4;
+  // Sample people for the Admin page (SET-08). Made-up addresses on a reserved test domain; they live only in this page's memory.
+  const DAY = 86_400_000;
+  const stamp = (daysAgo: number) => new Date(now().getTime() - daysAgo * DAY).toISOString();
+  let people: AdminPerson[] = [
+    { id: 1, email: "owner@example.test", role: "admin", status: "active", joinedAt: stamp(120), lastLoginAt: stamp(0) },
+    { id: 2, email: "sample.person@example.test", role: "user", status: "active", joinedAt: stamp(30), lastLoginAt: stamp(2) },
+    { id: 3, email: "former.member@example.test", role: "user", status: "removed", joinedAt: stamp(60), lastLoginAt: stamp(20) },
+  ];
+  let invites: AdminInvite[] = [
+    { id: 1, email: "waiting.person@example.test", createdAt: stamp(3), expiresAt: new Date(now().getTime() + 11 * DAY).toISOString(), state: "open" },
+    { id: 2, email: "late.person@example.test", createdAt: stamp(30), expiresAt: stamp(16), state: "expired" },
+  ];
+  let nextInviteId = 3;
+  const setStatus = (id: number, status: AdminPerson["status"]) => {
+    const found = people.find((p) => p.id === id);
+    if (!found) return { status: "not_found" } as const;
+    if (status === "removed" && found.role === "admin") return { status: "cannot_remove_admin" } as const;
+    const person = adminPersonSchema.parse({ ...found, status });
+    people = people.map((p) => (p.id === id ? person : p));
+    return { status: "changed", person } as const;
+  };
   // Demo documents stay in this page's memory (AC-MIL-07.8). Nothing is stored or sent anywhere.
   let documents: MaintenanceDocument[] = [];
   let nextDocumentId = 1;
@@ -440,6 +467,33 @@ export function createDemoApi(options: { now?: () => Date } = {}): Api {
       if (services.some((s) => s.place?.id === id)) return "in_use";
       places = places.filter((p) => p.id !== id);
       return "deleted";
+    },
+
+    async getMe() {
+      return { role: "admin" as const };
+    },
+
+    async listPeople() {
+      return adminPeopleResponseSchema.parse({ people, invites });
+    },
+
+    async invitePerson(email) {
+      const parsed = inviteRequestSchema.safeParse({ email });
+      if (!parsed.success) return { status: "invalid" };
+      const address = parsed.data.email;
+      if (people.some((p) => p.email === address)) return { status: "already_a_person" };
+      const existing = invites.find((i) => i.email === address);
+      const invite: AdminInvite = { id: existing?.id ?? nextInviteId++, email: address, createdAt: now().toISOString(), expiresAt: new Date(now().getTime() + INVITE_OPEN_DAYS * DAY).toISOString(), state: "open" };
+      invites = existing ? invites.map((i) => (i.id === existing.id ? invite : i)) : [invite, ...invites];
+      return { status: "invited", invite };
+    },
+
+    async removeAccess(id) {
+      return setStatus(id, "removed");
+    },
+
+    async restoreAccess(id) {
+      return setStatus(id, "active");
     },
 
     async listServiceIntervals() {

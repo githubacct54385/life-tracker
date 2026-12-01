@@ -27,8 +27,8 @@ export const SIGN_IN_UNAVAILABLE_PATH = "/login?unavailable=1";
 export function authRoutes(deps: AuthRouteDeps) {
   const routes = new Hono<{ Bindings: AccessSettings & GoogleSettings }>();
   const redirectUri = (url: string) => new URL(url).origin + CALLBACK_PATH;
-  const googleDeps = (): GoogleDeps => ({ // A wrapper, not `fetch` itself: the Workers runtime refuses the global fetch when it is called as a method of another object.
-    fetch: deps.google?.fetch ?? ((input, init) => fetch(input, init)), keys: deps.google?.keys ?? googlePublicKeys(), now: deps.google?.now ?? (() => new Date()) });
+  const googleDeps = (keysUrl?: string): GoogleDeps => ({ // A wrapper, not `fetch` itself: the Workers runtime refuses the global fetch when it is called as a method of another object.
+    fetch: deps.google?.fetch ?? ((input, init) => fetch(input, init)), keys: deps.google?.keys ?? googlePublicKeys(keysUrl), now: deps.google?.now ?? (() => new Date()) });
 
   routes.get("/google/start", async (c) => {
     const config = readGoogleConfig(c.env ?? {});
@@ -50,7 +50,7 @@ export function authRoutes(deps: AuthRouteDeps) {
       return c.redirect(SIGN_IN_UNAVAILABLE_PATH, 302);
     }
     // Google's own "the person said no" answer carries `error` and no code: it is a refusal like any other.
-    const result = await finishSignIn({ code: c.req.query("code"), state: c.req.query("state") }, c.req.header("cookie"), config, redirectUri(c.req.url), googleDeps());
+    const result = await finishSignIn({ code: c.req.query("code"), state: c.req.query("state") }, c.req.header("cookie"), config, redirectUri(c.req.url), googleDeps(config.endpoints.keys));
     c.header("Set-Cookie", clearOauthCookie, { append: true });
     if (!result.ok) {
       if (result.reason === "unavailable") {

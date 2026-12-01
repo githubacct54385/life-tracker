@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { useApi } from "../api/ApiContext";
 import { useGroceryStore } from "../groceries/GroceryStoreContext";
 import { clearGroceryDevice } from "../groceries/offlineStore";
 import { Page } from "../pages/Page";
@@ -23,6 +25,32 @@ const THEMES: { value: Theme; label: string }[] = [
 const card = "rounded-xl border border-line bg-card p-4";
 const heading = "mb-3 text-sm font-bold text-ink";
 const select = "min-h-11 w-full rounded-lg border border-line bg-bg p-2.5 text-ink";
+
+/** The Admin entry, shown only to an admin (SET-08). The server decides who is an admin: this only asks, and shows nothing if it cannot tell. */
+function AdminEntry() {
+  const api = useApi();
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    let current = true;
+    api
+      .getMe()
+      .then((me) => current && setAdmin(me.role === "admin"))
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [api]);
+  if (!admin) return null;
+  return (
+    <section className={card} aria-labelledby="set-admin">
+      <h2 id="set-admin" className={heading}>Admin</h2>
+      <p className="mb-3 text-sm text-muted">Invite people, see who uses the app, and remove or restore their access.</p>
+      <Link to="/settings/admin" className="block rounded-lg border border-line px-4 py-2.5 text-center font-bold text-ink">
+        Open Admin
+      </Link>
+    </section>
+  );
+}
 
 const ENVIRONMENT_NAME = { production: "Production", staging: "Staging", local: "Local" } as const;
 
@@ -86,6 +114,8 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
             </label>
           </div>
         </section>
+
+        <AdminEntry />
 
         <section className={card} aria-labelledby="set-account">
           <h2 id="set-account" className={heading}>Account</h2>

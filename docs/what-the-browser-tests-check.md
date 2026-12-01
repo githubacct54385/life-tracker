@@ -89,3 +89,9 @@ For the technical list, run `pnpm tests:list`. For what only a person can check,
 - Items are added and sorted into store sections, ticked off, moved, and kept after a reload. Finish trip clears the list. <!-- AC-GRO-01.1 AC-GRO-01.2 AC-GRO-01.3 AC-GRO-01.5 -->
 - The grocery list fits every screen size, and every tap target is big enough. <!-- AC-GRO-01.7 -->
 - With no signal the list opens from the saved copy, changes show at once, and they reach the server when the signal returns. <!-- AC-GRO-02.1 AC-GRO-02.2 AC-GRO-02.3 AC-GRO-02.7 -->
+
+## People and sign-in (SET-07, SET-08)
+
+- The owner opens Settings, then Admin, invites a person by Google email, and gets a short message to copy that names the site, the email and the 14 days. The person signs in with Google in their own window (a pretend Google on the same computer, checked like the real one), is taken into the app, and shows in the owner's list as a signed-in user with the invitation used up. Removing their access blocks their very next request, restoring it lets them back in. <!-- AC-SET-08.2 AC-SET-08.3 AC-SET-08.4 AC-SET-08.6 AC-SET-07.1 -->
+- A person who is not an admin sees no Admin entry in Settings, the Admin address says "Not found", and every admin route answers "not found" to them, while the owner can still list everyone. <!-- AC-SET-08.1 AC-SET-08.7 -->
+- The Admin page, with its people, invitations and the message to copy, fits phone, tablet and desktop with no sideways scrolling, every control can be reached and used with the keyboard and is big enough to tap, and it passes the contrast scan in light and dark. <!-- AC-SET-08.8 -->

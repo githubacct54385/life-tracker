@@ -2,9 +2,18 @@ import { getPool } from "../db/connection.js";
 import type { Person, PersonRole, PersonStatus } from "./userRepository.js";
 
 /** SQL for invitations (SET-07, ADR-0026). An invite is for one email (already lower-case), is used once, and expires. */
+export interface InviteRow {
+  id: number;
+  email: string;
+  createdAt: Date;
+  expiresAt: Date;
+}
+
 export interface InviteRepository {
-  /** Makes (or renews) the one open invite for this email, valid until `expiresAt`. */
-  create(email: string, expiresAt: Date): Promise<void>;
+  /** Makes (or renews) the one open invite for this email, valid until `expiresAt`, and returns it. */
+  create(email: string, expiresAt: Date): Promise<InviteRow>;
+  /** Invitations that have not been used, newest first, expired ones included (the caller says which are which). */
+  listUnused(): Promise<InviteRow[]>;
   /**
    * Uses the open, unexpired invite for this email: the person is created as an ordinary user and the invite is marked used, together,
    * so an invite can be used once even if two sign-ins arrive at the same moment. Undefined when there is no usable invite.
@@ -19,12 +28,26 @@ interface Row {
   status: PersonStatus;
 }
 
+interface InviteSql {
+  id: string;
+  email: string;
+  created_at: Date;
+  expires_at: Date;
+}
+const toInvite = (row: InviteSql): InviteRow => ({ id: Number(row.id), email: row.email, createdAt: row.created_at, expiresAt: row.expires_at });
+
 export const inviteRepository: InviteRepository = {
   async create(email, expiresAt) {
-    await getPool().query(
-      "INSERT INTO invites (email, expires_at) VALUES ($1, $2) ON CONFLICT (email) WHERE used_at IS NULL DO UPDATE SET expires_at = EXCLUDED.expires_at",
+    const result = await getPool().query<InviteSql>(
+      "INSERT INTO invites (email, expires_at) VALUES ($1, $2) ON CONFLICT (email) WHERE used_at IS NULL DO UPDATE SET expires_at = EXCLUDED.expires_at RETURNING id, email, created_at, expires_at",
       [email, expiresAt],
     );
+    return toInvite(result.rows[0]!);
+  },
+
+  async listUnused() {
+    const result = await getPool().query<InviteSql>("SELECT id, email, created_at, expires_at FROM invites WHERE used_at IS NULL ORDER BY id DESC");
+    return result.rows.map(toInvite);
   },
 
   async redeem(email) {

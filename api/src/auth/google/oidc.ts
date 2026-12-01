@@ -14,12 +14,41 @@ export interface GoogleSettings {
   GOOGLE_CLIENT_SECRET?: string;
   /** Signs the session and the sign-in state cookies. */
   SESSION_KEY?: string;
+  /**
+   * For the browser tests only: the address of a pretend Google on this computer, for example http://127.0.0.1:9097. It is used only
+   * when it is a plain-http address on this computer (the same rule Cloudflare Access's key address follows). Anything else is ignored
+   * and the real Google is used, so setting it on a deployed Worker changes nothing. The pretend Google's tokens still have to verify
+   * against its published keys: this is not a way around any check (hard rule 9).
+   */
+  GOOGLE_BASE_URL?: string;
+}
+
+export interface GoogleEndpoints {
+  auth: string;
+  token: string;
+  keys: string;
+  issuers: string[];
 }
 
 export interface GoogleConfig {
   clientId: string;
   clientSecret: string;
   sessionKey: string;
+  endpoints: GoogleEndpoints;
+}
+
+const REAL_ENDPOINTS: GoogleEndpoints = {
+  auth: "https://accounts.google.com/o/oauth2/v2/auth",
+  token: "https://oauth2.googleapis.com/token",
+  keys: "https://www.googleapis.com/oauth2/v3/certs",
+  issuers: ["https://accounts.google.com", "accounts.google.com"],
+};
+
+/** The pretend Google's addresses, only for a plain-http address on this computer. Otherwise the real Google's. */
+export function googleEndpoints(baseUrl: string | undefined): GoogleEndpoints {
+  const base = baseUrl?.trim().replace(/\/+$/, "");
+  if (!base || !/^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(base)) return REAL_ENDPOINTS;
+  return { auth: `${base}/authorize`, token: `${base}/token`, keys: `${base}/keys`, issuers: [base] };
 }
 
 /** Undefined unless all three are set and not blank, so a half-configured Worker cannot sign anyone in (fail closed). */
@@ -29,13 +58,12 @@ export function readGoogleConfig(settings: GoogleSettings): GoogleConfig | undef
   const sessionKey = settings.SESSION_KEY?.trim();
   // A short key is a weak key: HMAC-SHA256 wants at least 32 characters of secret.
   if (!clientId || !clientSecret || !sessionKey || sessionKey.length < 32) return undefined;
-  return { clientId, clientSecret, sessionKey };
+  return { clientId, clientSecret, sessionKey, endpoints: googleEndpoints(settings.GOOGLE_BASE_URL) };
 }
 
-export const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
-export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
-export const GOOGLE_KEYS_URL = "https://www.googleapis.com/oauth2/v3/certs";
-const GOOGLE_ISSUERS = ["https://accounts.google.com", "accounts.google.com"];
+export const GOOGLE_AUTH_URL = REAL_ENDPOINTS.auth;
+export const GOOGLE_TOKEN_URL = REAL_ENDPOINTS.token;
+export const GOOGLE_KEYS_URL = REAL_ENDPOINTS.keys;
 
 export const OAUTH_COOKIE = "lt_oauth";
 const OAUTH_SECONDS = 10 * 60;
@@ -49,11 +77,15 @@ export interface GoogleDeps {
   now: () => Date;
 }
 
-let googleKeys: JWTVerifyGetKey | undefined;
+const googleKeys = new Map<string, JWTVerifyGetKey>();
 /** Google's published signing keys, cached. jose refreshes them when a token names a key it has not seen. */
-export function googlePublicKeys(): JWTVerifyGetKey {
-  googleKeys ??= createRemoteJWKSet(new URL(GOOGLE_KEYS_URL), { cooldownDuration: 30_000 });
-  return googleKeys;
+export function googlePublicKeys(url: string = GOOGLE_KEYS_URL): JWTVerifyGetKey {
+  let keys = googleKeys.get(url);
+  if (!keys) {
+    keys = createRemoteJWKSet(new URL(url), { cooldownDuration: 30_000 });
+    googleKeys.set(url, keys);
+  }
+  return keys;
 }
 
 const random = (bytes: number) => toBase64Url(crypto.getRandomValues(new Uint8Array(bytes)));
@@ -79,7 +111,7 @@ export async function startSignIn(config: GoogleConfig, redirectUri: string, now
   const verifier = random(48); // 64 characters, within PKCE's 43 to 128
   const challenge = toBase64Url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
   const pending: PendingSignIn = { s: state, n: nonce, v: verifier, e: Math.floor(now.getTime() / 1000) + OAUTH_SECONDS };
-  const url = new URL(GOOGLE_AUTH_URL);
+  const url = new URL(config.endpoints.auth);
   url.search = new URLSearchParams({
     client_id: config.clientId,
     redirect_uri: redirectUri,
@@ -118,7 +150,7 @@ export async function finishSignIn(
 
   let idToken: unknown;
   try {
-    const response = await deps.fetch(GOOGLE_TOKEN_URL, {
+    const response = await deps.fetch(config.endpoints.token, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -141,7 +173,7 @@ export async function finishSignIn(
   try {
     const { payload } = await jwtVerify(idToken, deps.keys, {
       algorithms: ["RS256"],
-      issuer: GOOGLE_ISSUERS,
+      issuer: config.endpoints.issuers,
       audience: config.clientId,
       currentDate: deps.now(),
       requiredClaims: ["exp", "iat"],

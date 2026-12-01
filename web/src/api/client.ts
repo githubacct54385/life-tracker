@@ -1,5 +1,9 @@
 import {
+  adminPeopleResponseSchema,
+  adminPersonSchema,
   availabilityResponseSchema,
+  inviteResponseSchema,
+  meResponseSchema,
   documentListResponseSchema,
   giftListResponseSchema,
   groceryItemSchema,
@@ -106,6 +110,13 @@ export function createClient(
     const body = JSON.stringify(confirmed ? { miles, confirmed: true } : { miles });
     const response = await send(path, { method, body, headers: { "content-type": "application/json" } }, [409]);
     return saveReadingResultSchema.parse(await response.json());
+  }
+
+  async function changeAccess(id: number, action: "remove" | "restore") {
+    const response = await send(`/api/admin/people/${id}/${action}`, { method: "POST" }, [404, 409]);
+    if (response.status === 404) return { status: "not_found" } as const;
+    if (response.status === 409) return { status: "cannot_remove_admin" } as const;
+    return { status: "changed", person: adminPersonSchema.parse(await response.json()) } as const;
   }
 
   return {
@@ -229,6 +240,24 @@ export function createClient(
     },
     async deleteServicePlace(id) {
       return (await send(`/api/maintenance/places/${id}`, { method: "DELETE" }, [409])).status === 409 ? "in_use" : "deleted";
+    },
+    async getMe() {
+      return meResponseSchema.parse(await request("/api/me"));
+    },
+    async listPeople() {
+      return adminPeopleResponseSchema.parse(await request("/api/admin/people"));
+    },
+    async invitePerson(email) {
+      const response = await send("/api/admin/invites", jsonBody("POST", { email }), [400, 409]);
+      if (response.status === 400) return { status: "invalid" };
+      if (response.status === 409) return { status: "already_a_person" };
+      return { status: "invited", invite: inviteResponseSchema.parse(await response.json()).invite };
+    },
+    async removeAccess(id) {
+      return changeAccess(id, "remove");
+    },
+    async restoreAccess(id) {
+      return changeAccess(id, "restore");
     },
     async listServiceIntervals() {
       return serviceIntervalListResponseSchema.parse(await request("/api/maintenance/intervals"));

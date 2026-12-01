@@ -7,6 +7,7 @@ export function fakePeople(id = 1): PeopleService {
   return {
     ensureOwner: async () => ({ id, role: "admin", status: "active" }),
     runAs: (personId, run) => withRequestUser(personId, run),
+    current: async () => ({ id, role: "admin", status: "active" }),
     byId: async (personId) => (personId === id ? { id, role: "admin", status: "active" } : undefined),
   };
 }

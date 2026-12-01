@@ -15,6 +15,7 @@ import { LogWorkoutPage } from "./pages/health/LogWorkoutPage";
 import { MaintenancePage } from "./pages/car/MaintenancePage";
 import { GroceriesPage } from "./pages/groceries/GroceriesPage";
 import { SettingsPage } from "./settings/SettingsPage";
+import { AdminPage } from "./settings/AdminPage";
 import { Skeleton } from "./ui/Skeleton";
 
 // The two pages that draw a chart load their code only when opened, so the chart library stays out of the first screen (OPS-13).
@@ -45,6 +46,7 @@ export function App() {
         <Route path="groceries" element={<GroceriesPage />} />
         <Route path="more" element={<More />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="settings/admin" element={<AdminPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

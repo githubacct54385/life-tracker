@@ -1,4 +1,4 @@
-import type { AddGroceryRequest, AvailabilityResponse, DocumentListResponse, EditGroceryRequest, GroceryItem, GroceryListResponse, MaintenanceDocument, MaintenanceListResponse, MaintenanceRecord, PlaceListResponse, SaveMaintenanceRequest, SaveServiceIntervalRequest, ServiceInterval, ServiceIntervalListResponse, ServicePlace, GiftListResponse, GiftRecord, HealthResponse, ImportMileageResult, ImportRow, ReadingListResponse, SaveGiftRequest, SaveReadingResult, SaveSpecialContributionRequest, SaveWorkoutRequest, SpecialContributionListResponse, SpecialContributionRecord, SaveWeightResult, WeightEntryRecord, WeightListResponse, WorkoutGoal, WorkoutListResponse, WorkoutRecord } from "@life-tracker/shared";
+import type { AccessChangeResult, AddGroceryRequest, AdminPeopleResponse, InvitePersonResult, MeResponse, AvailabilityResponse, DocumentListResponse, EditGroceryRequest, GroceryItem, GroceryListResponse, MaintenanceDocument, MaintenanceListResponse, MaintenanceRecord, PlaceListResponse, SaveMaintenanceRequest, SaveServiceIntervalRequest, ServiceInterval, ServiceIntervalListResponse, ServicePlace, GiftListResponse, GiftRecord, HealthResponse, ImportMileageResult, ImportRow, ReadingListResponse, SaveGiftRequest, SaveReadingResult, SaveSpecialContributionRequest, SaveWorkoutRequest, SpecialContributionListResponse, SpecialContributionRecord, SaveWeightResult, WeightEntryRecord, WeightListResponse, WorkoutGoal, WorkoutListResponse, WorkoutRecord } from "@life-tracker/shared";
 
 /** What happens to an uploaded document (MIL-07). The server decides; nothing is stored unless the status is "saved". */
 export type UploadDocumentResult = { status: "saved"; document: MaintenanceDocument } | { status: "too_large" | "unsupported_type" | "limit_reached" | "too_much" | "not_found" };
@@ -88,6 +88,16 @@ export interface Api {
   /** Deletes a place only when no service uses it (MIL-06). */
   deleteServicePlace(id: number): Promise<"deleted" | "in_use">;
   /** How often each type of service is due (MIL-09). A type with no interval is never shown as due. */
+  /** Who the signed-in person is: their role, so the Settings page knows whether to show the Admin entry (SET-08). */
+  getMe(): Promise<MeResponse>;
+  /** Admin only: everyone, and the invitations waiting or run out. Anyone else gets "not found" (an ApiError 404). */
+  listPeople(): Promise<AdminPeopleResponse>;
+  /** Admin only: invites a Google email. */
+  invitePerson(email: string): Promise<InvitePersonResult>;
+  /** Admin only: blocks a person on their next request and keeps their data. Never an admin. */
+  removeAccess(id: number): Promise<AccessChangeResult>;
+  /** Admin only: lets a removed person back in. */
+  restoreAccess(id: number): Promise<AccessChangeResult>;
   listServiceIntervals(): Promise<ServiceIntervalListResponse>;
   /** Sets the interval of one type (miles, months or both), replacing any it had. The name is matched ignoring letter case. */
   saveServiceInterval(interval: SaveServiceIntervalRequest): Promise<ServiceInterval>;
