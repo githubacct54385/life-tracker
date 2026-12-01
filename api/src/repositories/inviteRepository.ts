@@ -1,0 +1,51 @@
+import { getPool } from "../db/connection.js";
+import type { Person, PersonRole, PersonStatus } from "./userRepository.js";
+
+/** SQL for invitations (SET-07, ADR-0026). An invite is for one email (already lower-case), is used once, and expires. */
+export interface InviteRepository {
+  /** Makes (or renews) the one open invite for this email, valid until `expiresAt`. */
+  create(email: string, expiresAt: Date): Promise<void>;
+  /**
+   * Uses the open, unexpired invite for this email: the person is created as an ordinary user and the invite is marked used, together,
+   * so an invite can be used once even if two sign-ins arrive at the same moment. Undefined when there is no usable invite.
+   * If the person already exists (a race), that person is returned unchanged.
+   */
+  redeem(email: string): Promise<Person | undefined>;
+}
+
+interface Row {
+  id: string;
+  role: PersonRole;
+  status: PersonStatus;
+}
+
+export const inviteRepository: InviteRepository = {
+  async create(email, expiresAt) {
+    await getPool().query(
+      "INSERT INTO invites (email, expires_at) VALUES ($1, $2) ON CONFLICT (email) WHERE used_at IS NULL DO UPDATE SET expires_at = EXCLUDED.expires_at",
+      [email, expiresAt],
+    );
+  },
+
+  async redeem(email) {
+    const client = await getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const invite = await client.query<{ id: string }>("SELECT id FROM invites WHERE email = $1 AND used_at IS NULL AND expires_at > now() FOR UPDATE", [email]);
+      if (!invite.rows[0]) {
+        await client.query("ROLLBACK");
+        return undefined;
+      }
+      const inserted = await client.query<Row>("INSERT INTO users (email, role) VALUES ($1, 'user') ON CONFLICT (email) DO NOTHING RETURNING id, role, status", [email]);
+      const row = inserted.rows[0] ?? (await client.query<Row>("SELECT id, role, status FROM users WHERE email = $1", [email])).rows[0]!;
+      await client.query("UPDATE invites SET used_at = now() WHERE id = $1", [invite.rows[0].id]);
+      await client.query("COMMIT");
+      return { id: Number(row.id), role: row.role, status: row.status };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
+};

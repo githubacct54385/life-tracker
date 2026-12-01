@@ -191,3 +191,25 @@ Safety rules built into the command:
 - Any manual deploy of the staging Worker also needs `--keep-vars`, so the secrets set in Cloudflare are not removed: `wrangler deploy --env staging --keep-vars`.
 - Staging holds synthetic data only. Never import a real spreadsheet, a real Apple Health export or a real document there.
 - When something looks wrong, the first question is "which environment am I in?". The address says it, and `wrangler` without `--env staging` always means production.
+
+## 8. Google sign-in (SET-07)
+
+The app signs people in with Google (ADR-0026). You do this once, on **staging first**. It is free and takes about ten minutes. Google calls the thing you create an "OAuth client". Nothing here goes into the repository: the client ID is not secret but the **client secret** is, so it goes only into the Worker as a secret, never into a file, a pull request or a chat.
+
+1. Open the [Google Cloud console](https://console.cloud.google.com/) signed in with the Google account you want to own this. Create a project called `life-tracker` (top bar, project list, New project). No billing is needed.
+2. Open **APIs & Services, OAuth consent screen** (Google may call it "Google Auth platform"). Choose **External**. App name `Life Tracker`, your email as the support email and as the developer contact. Leave scopes at the defaults: the app asks only for the basic `openid` and `email` ones. Under **Audience** (test users), while the app is in **Testing**, add each Google email that will sign in: yours and the second account you will test with. (Testing mode allows up to 100 people and needs no Google review. Publishing the app later is only needed to drop that list.)
+3. Open **Credentials, Create credentials, OAuth client ID**. Application type **Web application**, name `Life Tracker staging`.
+   - **Authorized JavaScript origins:** `https://life-tracker-staging.<your-subdomain>.workers.dev` (the staging address from section 3, with no path and no trailing slash).
+   - **Authorized redirect URIs:** the same address followed by `/api/auth/google/callback`, for example `https://life-tracker-staging.<your-subdomain>.workers.dev/api/auth/google/callback`.
+   - Press Create. Google shows the **Client ID** and the **Client secret**.
+4. Give the staging Worker three new secrets, the same way as section 3 step 3 (from `api/`, `pnpm exec wrangler secret put <NAME> --env staging`, or the Cloudflare dashboard):
+
+   | Name | Value |
+   |---|---|
+   | `GOOGLE_CLIENT_ID` | the Client ID from step 3 |
+   | `GOOGLE_CLIENT_SECRET` | the Client secret from step 3 |
+   | `SESSION_KEY` | a long random value that only the Worker knows, for example the output of `openssl rand -base64 48` |
+
+   Keep the secret and the key out of every file and message. If one leaks, make a new client secret in the console (or a new `SESSION_KEY`) and set the secret again: everyone is signed out, and nothing else is lost.
+5. Tell the agent the **Client ID** and the staging address only if it is asked for, to check the redirect address matches. The agent never needs the secret.
+6. Production gets its own client later, in the last Release of [multi-person-plan.md](multi-person-plan.md), with the live address in step 3. Do not reuse the staging client for production.

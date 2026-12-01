@@ -433,6 +433,13 @@ It is built in steps (OPS-08):
 
 **Consequences.** Hard rules 4 and 9 and the product description are reworded in AGENTS.md, SPEC.md and README.md. A privacy note ([docs/privacy.md](docs/privacy.md)) says what is stored and how it is deleted. Deleted data stays in Neon's backups until the restore window ends, and the note says so. The build is split into SET-06 (this ADR), SET-04 (per-person data), SET-07 (Google sign-in), SET-10 (public homepage), SET-08 (Admin page), SET-05 (request access) and SET-09 (self-service delete).
 
+**Amendment while building SET-07 (2026-12-01).**
+- **Order of checks.** A request is for the person named by a valid sign-in session, whose row is read fresh on every request. Only when there is no valid session does it fall back to the Cloudflare Access owner check. That keeps the old path working for the owner and the smoke test (ADR-0023) until the cutover, and it lets an invited person who is not the owner through staging once the owner has also added them to the staging Access policy: Access is the outer layer there, the session is what names the person. After the cutover the Access path is the thing that is removed.
+- **Sessions are stateless.** The cookie holds only the person's id and an end time, signed with `SESSION_KEY`. Removing access works at once because the row is read every request. Sign out clears the cookie in that browser; a copy of the cookie stolen earlier would stay valid until it ends or the person is removed. Thirty days is the owner's choice. A per-person session version, to end every session at once, can be added later if that matters.
+- **Invitations** are a table (`invites`, migration 0016): one open invite per email, used once, expiring after 14 days. Signing in with the invited, verified email creates the person as an ordinary user and uses the invite in one transaction. Until the Admin page (SET-08) an invite is made with `pnpm invite:create` on staging.
+- **No account is revealed.** A bad state, a bad token, an unverified email, no invite, an expired invite and a removed person all end at the same address with the same words. Google being unreachable is told apart (it is not the person's fault) as "sign-in is not available".
+- **Public surface so far:** the health check and `GET /api/auth/google/start`, `GET /api/auth/google/callback` and `POST /api/auth/signout`. A test lists them and proves every other route answers 401 to a signed-out request.
+
 
 ---
 ## ADR-0027: The grocery list is kept on the device so it works with no signal

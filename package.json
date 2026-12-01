@@ -16,6 +16,7 @@
     "build": "pnpm -r build",
     "migrate": "pnpm --filter @life-tracker/api migrate",
     "seed:staging": "pnpm --filter @life-tracker/api seed:staging",
+    "invite:create": "pnpm --filter @life-tracker/api invite:create",
     "pr-screenshots": "node scripts/pr-screenshots.mjs",
     "readme-screenshots": "node scripts/readme-screenshots.mjs",
     "dev": "pnpm --filter web build && pnpm --filter @life-tracker/api dev",

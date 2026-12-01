@@ -61,7 +61,7 @@ describe.skipIf(!server)("one person cannot reach another person's data (real Po
     const token = await issuer.sign(TEST_SETTINGS.OWNER_EMAIL); // passes the owner check; the people service below decides whose data it is
     const documents = createDocumentService(documentRepository, store);
     const build = (id: number) => {
-      const people: PeopleService = { ensureOwner: async () => ({ id, role: "user", status: "active" }), runAs: peopleService.runAs };
+      const people: PeopleService = { ensureOwner: async () => ({ id, role: "user", status: "active" }), runAs: peopleService.runAs, byId: peopleService.byId };
       const app = createApp({
         logger: createLogger(() => {}),
         checkDatabase: async () => true,
