@@ -12,7 +12,7 @@ async function addService(page: Page) {
   await page.getByRole("checkbox", { name: "Oil change" }).check();
   await page.getByRole("radio", { name: "I did it myself" }).check();
   await page.getByRole("button", { name: "Save service" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved Oil change.");
+  await expect(page.getByRole("status").filter({ hasText: "Saved Oil change." })).toBeVisible();
   return page.getByRole("region", { name: "Services" }).locator("ul[id^='group-'] > li").first();
 }
 const chooser = (page: Page) => page.getByLabel(/Add photos or PDFs to/).first();

@@ -5,7 +5,7 @@ test("[AC-HLT-01.1][AC-HLT-01.3][AC-OPS-04.3] a weight is saved, a second one th
   await page.goto("/health/weight");
   await page.getByLabel(/^Weight \(/).fill("172.4");
   await page.getByRole("button", { name: "Save weight" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved 172.4 lb");
+  await expect(page.getByRole("status").filter({ hasText: "Saved 172.4 lb" })).toBeVisible();
   await page.getByLabel(/^Weight \(/).fill("171.8");
   await page.getByRole("button", { name: "Save weight" }).click();
   await expect(page.getByRole("alert")).toContainText("already saved");
@@ -24,11 +24,11 @@ test("[AC-HLT-02.1][AC-HLT-02.4][AC-OPS-04.3] a timed workout and a pushups coun
   await page.goto("/health/workouts");
   await page.getByLabel("Duration (minutes)").fill("30");
   await page.getByRole("button", { name: "Save workout" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved Run, 30 min");
+  await expect(page.getByRole("status").filter({ hasText: "Saved Run, 30 min" })).toBeVisible();
   await page.getByLabel("Type").selectOption("Pushups");
   await page.getByLabel("How many pushups?").fill("40");
   await page.getByRole("button", { name: "Save workout" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved Pushups, 40 pushups.");
+  await expect(page.getByRole("status").filter({ hasText: "Saved Pushups, 40 pushups." })).toBeVisible();
   const recent = page.getByRole("region", { name: "Recent workouts" });
   await expect(recent.getByText("Pushups, 40 pushups")).toBeVisible();
   await expect(recent.getByText("Run, 30 min")).toBeVisible();
@@ -55,7 +55,7 @@ test("[AC-HLT-05.6][AC-OPS-04.3] a weekly workout goal is saved through the API,
   await page.goto("/health/workouts");
   await page.getByLabel("Duration (minutes)").fill("30");
   await page.getByRole("button", { name: "Save workout" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved Run, 30 min");
+  await expect(page.getByRole("status").filter({ hasText: "Saved Run, 30 min" })).toBeVisible();
 
   await page.goto("/health");
   const section = page.getByRole("region", { name: "Weekly workouts" });

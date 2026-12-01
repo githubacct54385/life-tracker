@@ -10,7 +10,7 @@ test("[AC-MIL-04.1][AC-MIL-04.4][AC-OPS-04.3] a CSV is imported into the databas
   await page.getByLabel("Spreadsheet file").setInputFiles(file);
   await expect(page.getByRole("region", { name: "Preview" })).toBeVisible();
   await page.getByRole("button", { name: "Import 3 readings" }).click();
-  await expect(page.getByRole("status")).toContainText("Imported 3 readings. 0 were already saved");
+  await expect(page.getByRole("status").filter({ hasText: "Imported 3 readings. 0 were already saved" })).toBeVisible();
 
   await page.goto("/car/log");
   const recent = page.getByRole("region", { name: "Recent readings" });
@@ -20,7 +20,7 @@ test("[AC-MIL-04.1][AC-MIL-04.4][AC-OPS-04.3] a CSV is imported into the databas
   await page.goto("/car/import");
   await page.getByLabel("Spreadsheet file").setInputFiles(file);
   await page.getByRole("button", { name: "Import 3 readings" }).click();
-  await expect(page.getByRole("status")).toContainText("Imported 0 readings. 3 were already saved and skipped.");
+  await expect(page.getByRole("status").filter({ hasText: "Imported 0 readings. 3 were already saved and skipped." })).toBeVisible();
 });
 
 test("[AC-MIL-04.1][AC-OPS-04.3] a file with no Date and Start Miles columns is refused with a clear message and nothing is saved", { tag: "@AC-OPS-04.3" }, async ({ page }) => {

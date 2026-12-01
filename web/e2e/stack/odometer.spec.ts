@@ -5,7 +5,7 @@ test("[AC-MIL-01.1][AC-OPS-04.3] a reading is saved to the database, listed, and
   await page.goto("/car/log");
   await page.getByLabel("Odometer reading").fill("48000");
   await page.getByRole("button", { name: "Save reading" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved 48,000 mi.");
+  await expect(page.getByRole("status").filter({ hasText: "Saved 48,000 mi." })).toBeVisible();
   const recent = page.getByRole("region", { name: "Recent readings" });
   await expect(recent.getByText("48,000 mi", { exact: true })).toBeVisible();
   await page.reload();
@@ -16,7 +16,7 @@ test("[AC-MIL-01.2][AC-OPS-04.3] a lower reading shows a warning and is saved on
   await page.goto("/car/log");
   await page.getByLabel("Odometer reading").fill("48000");
   await page.getByRole("button", { name: "Save reading" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved 48,000 mi.");
+  await expect(page.getByRole("status").filter({ hasText: "Saved 48,000 mi." })).toBeVisible();
   await page.getByLabel("Odometer reading").fill("47000");
   await page.getByRole("button", { name: "Save reading" }).click();
   await expect(page.getByRole("alert")).toContainText("Save anyway?");
@@ -29,7 +29,7 @@ test("[AC-MIL-01.4][AC-OPS-04.3] a reading can be edited and deleted, and the ch
   await page.goto("/car/log");
   await page.getByLabel("Odometer reading").fill("48000");
   await page.getByRole("button", { name: "Save reading" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved");
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   await page.getByRole("button", { name: /^Edit reading/ }).click();
   await page.getByLabel("New odometer reading").fill("48100");
   await page.getByRole("button", { name: "Save change" }).click();

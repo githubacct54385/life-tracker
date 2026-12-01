@@ -17,6 +17,6 @@ test("[AC-SET-01.5] saving a reading sends the time zone chosen in Settings", { 
   await page.goto("/car/log");
   await page.getByLabel("Odometer reading").fill("48500");
   await page.getByRole("button", { name: "Save reading" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved 48,500 mi");
+  await expect(page.getByRole("status").filter({ hasText: "Saved 48,500 mi" })).toBeVisible();
   expect(zone).toBe("Asia/Tokyo");
 });

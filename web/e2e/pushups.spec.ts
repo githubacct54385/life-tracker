@@ -29,6 +29,6 @@ test("[AC-HLT-02.4] choosing Pushups asks how many, sends a count and no minutes
   }
   await page.getByLabel("How many pushups?").fill("40");
   await page.getByRole("button", { name: "Save workout" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved Pushups, 40 pushups.");
+  await expect(page.getByRole("status").filter({ hasText: "Saved Pushups, 40 pushups." })).toBeVisible();
   expect(posted).toEqual({ type: "Pushups", reps: 40, note: "" });
 });

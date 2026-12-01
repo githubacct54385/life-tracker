@@ -21,6 +21,6 @@ test("[AC-SET-02.7] saving a reading disables the button and shows a spinner whi
   await expect(save).toBeDisabled();
   await expect(save).toHaveAttribute("aria-busy", "true");
   await expect(save.locator(".lt-spinner")).toBeVisible();
-  await expect(page.getByRole("status")).toContainText("Saved 48,500 mi", { timeout: 5000 });
+  await expect(page.getByRole("status").filter({ hasText: "Saved 48,500 mi" })).toBeVisible({ timeout: 5000 });
   expect(posts).toBe(1);
 });

@@ -9,7 +9,7 @@ async function saveReading(page: import("@playwright/test").Page, miles: string)
   await page.goto("/car/log");
   await page.getByLabel("Odometer reading").fill(miles);
   await page.getByRole("button", { name: "Save reading" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved");
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
 }
 
 async function addService(page: import("@playwright/test").Page, opts: { type: string; place?: string; cost?: string; odometer?: string; home?: boolean }) {
@@ -27,7 +27,7 @@ async function addService(page: import("@playwright/test").Page, opts: { type: s
   await page.getByLabel("Odometer (optional)").fill(opts.odometer ?? "");
   if (opts.cost) await page.getByLabel(opts.home ? "Parts cost (optional)" : "Cost (optional)").fill(opts.cost);
   await save(page).click();
-  await expect(page.getByRole("status")).toContainText("Saved");
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
 }
 
 test("[AC-MIL-06.2][AC-MIL-06.3][AC-OPS-04.3] the summary shows when each type was last done and the miles since, and Not recorded yet for the rest", { tag: "@AC-OPS-04.3" }, async ({ page }) => {
