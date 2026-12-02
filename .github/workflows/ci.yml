@@ -70,6 +70,27 @@ jobs:
             echo "present=false" >> "$GITHUB_OUTPUT"
             echo "No package.json yet, so there is nothing to build or test."
           fi
+      # OPS-15: a pull request that changes only documentation that no test reads skips the app tests (scripts/ci-needs-tests.mjs has the list and
+      # the rules). Pushes to main and the weekly run always run everything: the coverage numbers and badges come from them. Lint, type check, the
+      # hygiene job and the traceability check still run. The job itself still runs and reports success, so the required check is satisfied.
+      - name: Do the app tests need to run for this change? (OPS-15)
+        id: gate
+        if: steps.app.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          list="$RUNNER_TEMP/changed-files.txt"
+          : > "$list"
+          if [ -n "$PR_NUMBER" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)' > "$list" || : > "$list"
+            node scripts/ci-needs-tests.mjs "$list" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+          if grep -qx "run=false" "$GITHUB_OUTPUT"; then
+            echo "Only documentation that no test reads changed, so the unit, integration, build, browser, coverage and Lighthouse steps are skipped (OPS-15). Lint, type check, hygiene and the traceability check still ran." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: pnpm/action-setup@v6
         if: steps.app.outputs.present == 'true'
       - uses: actions/setup-node@v7
@@ -88,15 +109,15 @@ jobs:
         run: pnpm typecheck
       # Unit tests run with coverage (OPS-09). A package under its minimum in coverage.config.json fails here.
       - name: Unit tests (with coverage)
-        if: steps.app.outputs.present == 'true'
+        if: steps.app.outputs.present == 'true' && steps.gate.outputs.run == 'true'
         run: |
           pnpm coverage:unit
           pnpm exec vitest run --root scripts
       - name: Integration tests (Postgres in a container, with coverage)
-        if: steps.app.outputs.present == 'true'
+        if: steps.app.outputs.present == 'true' && steps.gate.outputs.run == 'true'
         run: pnpm coverage:int
       - name: Coverage summary (job summary, and the change against main)
-        if: always() && steps.app.outputs.present == 'true'
+        if: always() && steps.app.outputs.present == 'true' && steps.gate.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -109,7 +130,7 @@ jobs:
           node scripts/coverage-summary.mjs $baseline
           node scripts/coverage-summary.mjs $baseline --markdown >> "$GITHUB_STEP_SUMMARY"
       - name: Save the coverage report
-        if: always() && steps.app.outputs.present == 'true'
+        if: always() && steps.app.outputs.present == 'true' && steps.gate.outputs.run == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: coverage-report
@@ -120,7 +141,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
       - name: Save the coverage numbers (the next pull request compares with these)
-        if: always() && steps.app.outputs.present == 'true'
+        if: always() && steps.app.outputs.present == 'true' && steps.gate.outputs.run == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: coverage-summary
@@ -128,27 +149,27 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
       - name: Build
-        if: steps.app.outputs.present == 'true'
+        if: steps.app.outputs.present == 'true' && steps.gate.outputs.run == 'true'
         run: pnpm build
       - name: Worker bundle size (AC-MIG-03.6)
-        if: steps.app.outputs.present == 'true'
+        if: steps.app.outputs.present == 'true' && steps.gate.outputs.run == 'true'
         run: pnpm check:worker-size
       # The browser download comes from Playwright's own servers. It is kept apart from the system libraries, which
       # come from Ubuntu's package servers through apt: an outage there once held this job for 20 minutes (OPS-03).
       - name: Install browser
-        if: steps.app.outputs.present == 'true'
+        if: steps.app.outputs.present == 'true' && steps.gate.outputs.run == 'true'
         timeout-minutes: 5
         run: pnpm --filter web exec playwright install chromium
       # Most runners already have the libraries Chromium needs, so first just try to start it. Only if it cannot
       # start do we reach for apt, which then gets 2 hard-limited attempts. The end-to-end tests are the final check.
       - name: Check the browser can start
         id: launch
-        if: steps.app.outputs.present == 'true'
+        if: steps.app.outputs.present == 'true' && steps.gate.outputs.run == 'true'
         timeout-minutes: 2
         continue-on-error: true
         run: pnpm --filter web exec node -e "import('@playwright/test').then(async ({ chromium }) => { const browser = await chromium.launch(); await browser.close(); })"
       - name: Install browser system libraries (only if the browser cannot start)
-        if: steps.app.outputs.present == 'true' && steps.launch.outcome == 'failure'
+        if: steps.app.outputs.present == 'true' && steps.gate.outputs.run == 'true' && steps.launch.outcome == 'failure'
         timeout-minutes: 5
         continue-on-error: true
         run: |
@@ -162,7 +183,7 @@ jobs:
       # Lighthouse (OPS-10) runs on pull requests that change web/ or the check itself, and on every push to main.
       - name: Did this pull request change web/?
         id: web
-        if: steps.app.outputs.present == 'true'
+        if: steps.app.outputs.present == 'true' && steps.gate.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -174,11 +195,11 @@ jobs:
             echo "No change under web/ or to the Lighthouse check, so Lighthouse is skipped." >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Lighthouse (scores, JavaScript budget, installability)
-        if: steps.app.outputs.present == 'true' && steps.web.outputs.changed == 'true'
+        if: steps.app.outputs.present == 'true' && steps.gate.outputs.run == 'true' && steps.web.outputs.changed == 'true'
         timeout-minutes: 6
         run: node scripts/lighthouse.mjs --markdown "$GITHUB_STEP_SUMMARY"
       - name: Save the Lighthouse reports
-        if: always() && steps.app.outputs.present == 'true' && steps.web.outputs.changed == 'true'
+        if: always() && steps.app.outputs.present == 'true' && steps.gate.outputs.run == 'true' && steps.web.outputs.changed == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: lighthouse-reports
@@ -186,7 +207,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
       - name: End-to-end tests (real Worker, API and Postgres; some screen checks fake the API, see TESTING.md)
-        if: steps.app.outputs.present == 'true'
+        if: steps.app.outputs.present == 'true' && steps.gate.outputs.run == 'true'
         env:
           E2E_ADMIN_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/lt_e2e
         run: pnpm test:e2e

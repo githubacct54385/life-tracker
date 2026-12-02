@@ -131,6 +131,8 @@ Defined in `.github/workflows/ci.yml`. Required checks on `main` are `hygiene` a
 | `hygiene` | Every push and PR, even before code exists | Forbidden files (`*.csv`, `*.xlsx`, exports, local settings), secret-like strings, commit emails, `scripts/ac-coverage.mjs`, destructive-migration check |
 | `test` | Every push and PR once `package.json` exists | Install, lint, type check, unit tests, integration tests, build, end-to-end tests |
 
+**Documentation-only pull requests (OPS-15).** A pull request whose every changed file is on the exact list in `scripts/ci-needs-tests.mjs` (documents that no test, script or workflow reads: ARCHITECTURE, OBSERVABILITY, SECURITY, and the setup, backup, Cloudflare, limits and plan documents under `docs/`) skips the unit, integration, build, browser, coverage and Lighthouse steps. Lint, type check, `hygiene` (with the traceability check) still run, and `test` still reports success, so merging works as usual. Anything else, a mix, a renamed or new path, or a list that cannot be read runs everything. Pushes to `main` and the weekly run always run everything. A test fails if something starts to read a listed document, so add a document to the list only after checking that nothing reads it.
+
 Cadence as the suite grows:
 - **Every push to a PR branch:** unit tests, lint, type check (fast feedback).
 - **Every PR before merge:** everything above plus integration, build, and the end-to-end set.
