@@ -77,6 +77,18 @@ describe("the public homepage (SET-10)", () => {
     localStorage.clear();
   });
 
+  it("[AC-SET-08.9] when the saved-settings request fails, the app still opens with this device's own values and shows no error", async () => {
+    localStorage.setItem("life-tracker.preferences", JSON.stringify({ theme: "system", timeZone: "America/Chicago", weightUnit: "kg" }));
+    const getSettings = vi.fn(async () => Promise.reject(new Error("down")));
+    atRoot({ checkSignedIn: async () => true, getSettings });
+    await screen.findAllByRole("navigation");
+    await vi.waitFor(() => expect(getSettings).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(JSON.parse(localStorage.getItem("life-tracker.preferences") ?? "{}")).toMatchObject({ timeZone: "America/Chicago", weightUnit: "kg" });
+    expect(screen.queryByRole("alert")).toBeNull();
+    localStorage.clear();
+  });
+
   it("[AC-SET-10.4] shows the app, not the homepage, when the check itself fails, so a server problem is not mistaken for being signed out", async () => {
     atRoot({ checkSignedIn: async () => Promise.reject(new Error("down")) });
     expect(await screen.findAllByRole("navigation")).not.toHaveLength(0);

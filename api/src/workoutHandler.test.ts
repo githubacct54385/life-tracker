@@ -95,4 +95,48 @@ describe("/api/workouts", () => {
       expect((await call(method, url, method === "GET" ? undefined : {}, null)).status, `${method} ${url}`).toBe(401);
     }
   });
+
+  const row = (over: Record<string, unknown> = {}) => ({ startedAt: "2026-11-05T13:12:33Z", date: "2026-11-05", type: "Run", minutes: 32, ...over });
+
+  it("[AC-HLT-03.2][AC-HLT-03.4] imports workout rows as watch workouts, and sending the same rows again adds nothing", async () => {
+    const first = await call("POST", "/api/workouts/import", { rows: [row(), row({ startedAt: "2026-11-06T01:00:00Z", date: "2026-11-05", type: "Yoga", minutes: 40 })] });
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ imported: 2, duplicates: 0 });
+    const again = await call("POST", "/api/workouts/import", { rows: [row(), row({ minutes: 33 })] }); // one repeat, one different duration
+    expect(await again.json()).toEqual({ imported: 1, duplicates: 1 });
+    const repeatInOne = await call("POST", "/api/workouts/import", { rows: [row({ type: "Walk" }), row({ type: "Walk" })] });
+    expect(await repeatInOne.json()).toEqual({ imported: 1, duplicates: 1 });
+    const list = (await (await call("GET", "/api/workouts")).json()) as { workouts: { source: string; date: string }[] };
+    expect(list.workouts.filter((w) => w.source === "apple_watch")).toHaveLength(4);
+    expect(list.workouts.find((w) => w.date === "2026-11-05")).toBeDefined(); // the day as the watch wrote it
+  });
+
+  it("[AC-HLT-03.6] refuses rows that are not valid, too many rows, extra fields, and a body that is not JSON, and saves nothing", async () => {
+    const bad: unknown[] = [
+      { rows: [] },
+      { rows: [row({ minutes: 0 })] },
+      { rows: [row({ minutes: 1441 })] },
+      { rows: [row({ minutes: 1.5 })] },
+      { rows: [row({ type: "" })] },
+      { rows: [row({ type: "x".repeat(41) })] },
+      { rows: [row({ date: "2026-02-30" })] },
+      { rows: [row({ startedAt: "yesterday" })] },
+      { rows: [row({ startedAt: "1999-01-01T00:00:00Z" })] },
+      { rows: [{ ...row(), note: "extra" }] },
+      { rows: Array.from({ length: 501 }, (_, i) => row({ startedAt: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString() })) },
+      { rows: [row()], other: 1 },
+      "text",
+    ];
+    for (const body of bad) expect((await call("POST", "/api/workouts/import", body)).status, JSON.stringify(body).slice(0, 80)).toBe(400);
+    expect(((await (await call("GET", "/api/workouts")).json()) as { workouts: unknown[] }).workouts).toHaveLength(0);
+  });
+
+  it("[AC-HLT-03.4][AC-HLT-03.6] answers 401 without the owner's token, and logs only a count", async () => {
+    expect((await call("POST", "/api/workouts/import", { rows: [row()] }, null)).status).toBe(401);
+    await call("POST", "/api/workouts/import", { rows: [row()] });
+    const log = logged.join("\n");
+    expect(log).toContain("workouts.import");
+    expect(log).not.toContain("Run");
+    expect(log).not.toContain("2026-11-05T13");
+  });
 });

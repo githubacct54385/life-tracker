@@ -261,4 +261,18 @@ describe("settings kept on the account (SET-08)", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("saved on this device, but it could not be saved to your account");
     expect(loadPreferences().weightUnit).toBe("kg");
   });
+
+  it("[AC-SET-08.9] the 'saved on this device only' note goes away when the next change reaches the account", async () => {
+    let calls = 0;
+    const saveSettings = vi.fn(async () => {
+      if (++calls === 1) throw new Error("down");
+      return { timeZone: null, weightUnit: "lb" as const };
+    });
+    open(saveSettings);
+    await userEvent.selectOptions(screen.getByLabelText("Weight unit"), "kg");
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    await userEvent.selectOptions(screen.getByLabelText("Weight unit"), "lb");
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(saveSettings).toHaveBeenCalledTimes(2);
+  });
 });

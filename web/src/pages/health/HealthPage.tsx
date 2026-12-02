@@ -8,6 +8,7 @@ import { Skeleton } from "../../ui/Skeleton";
 import { Page } from "../Page";
 import { describeAmount, formatMinutes, SOURCE_LABELS } from "./workoutFormat";
 import { FailureText } from "../../ui/FailureText";
+import { useDemoMode } from "../../ui/demoNote";
 
 // The chart and goal load only when Health opens, so Recharts and this code stay out of the first screen's JavaScript (OPS-10).
 const WeeklyWorkoutChart = lazy(() => import("./WeeklyWorkoutChart").then((m) => ({ default: m.WeeklyWorkoutChart })));
@@ -54,6 +55,7 @@ function TotalsTable({ caption, firstHeading, rows }: { caption: string; firstHe
  */
 export function HealthPage({ today = todayLocal() }: { today?: string }) {
   const api = useApi();
+  const demo = useDemoMode();
   const [workouts, setWorkouts] = useState<WorkoutRecord[] | null>(null);
   const [weights, setWeights] = useState<WeightEntryRecord[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -112,6 +114,7 @@ export function HealthPage({ today = todayLocal() }: { today?: string }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <HubLink to="/health/weight" icon="scale" title="Weight" description="Log and chart your weight" />
           <HubLink to="/health/workouts" icon="dumbbell" title="Workouts" description="Log a workout, or count pushups" />
+          {!demo && <HubLink to="/health/import" icon="upload" title="Import from Apple Health" description="Bring in your watch workouts" />}
         </div>
 
         {failed && <p role="alert"><FailureText fallback="That did not work. Try again." /></p>}

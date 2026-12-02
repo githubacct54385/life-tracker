@@ -26,6 +26,8 @@ import { useDemoMode } from "./ui/demoNote";
 
 // The two pages that draw a chart load their code only when opened, so the chart library stays out of the first screen (OPS-13).
 const LogWeightPage = lazy(() => import("./pages/health/LogWeightPage").then((m) => ({ default: m.LogWeightPage })));
+// The Apple Health import loads its code only when opened (HLT-03), so the ZIP reader stays out of the first screen.
+const ImportHealthPage = lazy(() => import("./pages/health/ImportHealthPage").then((m) => ({ default: m.ImportHealthPage })));
 const MileageStatsPage = lazy(() => import("./pages/car/MileageStatsPage").then((m) => ({ default: m.MileageStatsPage })));
 
 // More exists only where Settings is hidden inside it (phone and tablet). On desktop Settings is in the sidebar.
@@ -57,6 +59,7 @@ export function App() {
         <Route path="health" element={<HealthPage />} />
         <Route path="health/weight" element={<Suspense fallback={<Skeleton lines={4} />}><LogWeightPage /></Suspense>} />
         <Route path="health/workouts" element={<LogWorkoutPage />} />
+        {!demo && <Route path="health/import" element={<Suspense fallback={<Skeleton lines={4} />}><ImportHealthPage /></Suspense>} />}
         <Route path="car" element={<CarPage />} />
         <Route path="car/log" element={<LogOdometerPage />} />
         <Route path="car/maintenance" element={<MaintenancePage />} />

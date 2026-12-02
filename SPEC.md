@@ -266,7 +266,7 @@ About $0 per month on the Cloudflare Workers free plan, Cloudflare Access free t
 ## 11. Open questions
 
 1. Confirm the facts marked *Verify* in ADR-0021: Neon free-plan limits and restore window, Workers free-plan CPU and size limits, Cloudflare Access free-tier user limit and session length, and iOS PWA sign-in through Access.
-2. Spike: can a phone browser open a large Apple Health export? (ADR-0009)
+2. Spike: can a phone browser open a large Apple Health export? (ADR-0009) Built with a streaming reader and a "too large for this device" answer; the owner checks a real export on a real iPhone (docs/manual-checks.md, AC-HLT-03.5 and 03.7), and the phone limit is then set from that number.
 
 Answered (see DECISIONS.md): navigation, wireframes, and accent color (forest green); mileage columns, week calculation, and history (gaps allowed); reminder approach (iPhone Reminder plus banner); giving methods and structure; family scope; mood and sleep (Next); theme direction (calm fintech, one teal or blue accent); domain (free `workers.dev` URL for now); AI insights (no); family journal (free text, tags later); hosting and database; testing strategy; release process; time zone, money, and units.
 

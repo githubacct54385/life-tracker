@@ -6,6 +6,7 @@ import {
   deleteMyDataResponseSchema,
   accessFormSchema,
   settingsSchema,
+  importWorkoutsResultSchema,
   adminAccessRequestsResponseSchema,
   meResponseSchema,
   documentListResponseSchema,
@@ -256,6 +257,9 @@ export function createClient(
     },
     async signOut() {
       await send("/api/auth/signout", { method: "POST" });
+    },
+    async importWorkouts(rows) {
+      return importWorkoutsResultSchema.parse(await request("/api/workouts/import", jsonBody("POST", { rows })));
     },
     async getSettings() {
       return settingsSchema.parse(await request("/api/me/settings"));

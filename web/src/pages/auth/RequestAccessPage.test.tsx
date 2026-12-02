@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -91,5 +91,59 @@ describe("the request-access page (SET-05)", () => {
     await waitFor(() => expect((screen.getByRole("button", { name: "Send request" }) as HTMLButtonElement).disabled).toBe(false));
     await user.click(screen.getByRole("button", { name: "Send request" }));
     expect(requestAccess).toHaveBeenCalledWith({ email: "someone@example.test", message: "", token: "passed" });
+  });
+});
+
+describe("the request-access page: edge cases (SET-05)", () => {
+  const SCRIPT = 'script[src*="challenges.cloudflare.com"]';
+  afterEach(() => document.querySelectorAll(SCRIPT).forEach((script) => script.remove()));
+
+  it("[AC-SET-05.4] turns Send off again when the bot check expires or fails after it was passed, and on again when it is passed anew", async () => {
+    let options!: { callback: (token: string) => void; "expired-callback": () => void; "error-callback": () => void };
+    vi.stubGlobal("turnstile", { render: (_el: HTMLElement, o: typeof options) => { options = o; return "w1"; }, reset: vi.fn() });
+    open({ getAccessForm: async () => ({ available: true, siteKey: "public-key" }) });
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Your email"), "someone@example.test");
+    await waitFor(() => expect(options).toBeDefined());
+    const send = () => screen.getByRole("button", { name: "Send request" }) as HTMLButtonElement;
+    act(() => options.callback("first"));
+    await waitFor(() => expect(send().disabled).toBe(false));
+    act(() => options["expired-callback"]());
+    await waitFor(() => expect(send().disabled).toBe(true));
+    act(() => options.callback("second"));
+    await waitFor(() => expect(send().disabled).toBe(false));
+    act(() => options["error-callback"]());
+    await waitFor(() => expect(send().disabled).toBe(true));
+  });
+
+  it("[AC-SET-05.4] loads Cloudflare's script once however many times the page opens, and draws the check when it arrives", async () => {
+    const render1 = vi.fn(() => "w1");
+    for (let visit = 0; visit < 2; visit++) {
+      open({ getAccessForm: async () => ({ available: true, siteKey: "public-key" }) });
+      await screen.findByLabelText("Your email");
+      cleanup();
+    }
+    expect(document.querySelectorAll(SCRIPT)).toHaveLength(1);
+    open({ getAccessForm: async () => ({ available: true, siteKey: "public-key" }) });
+    await screen.findByLabelText("Your email");
+    vi.stubGlobal("turnstile", { render: render1, reset: vi.fn() });
+    act(() => document.querySelector(SCRIPT)!.dispatchEvent(new Event("load"))); // the script has arrived
+    expect(render1).toHaveBeenCalledTimes(1);
+    expect(document.querySelectorAll(SCRIPT)).toHaveLength(1);
+  });
+
+  it("[AC-SET-05.4] asks the check to start over after a refused request, because an answer works only once", async () => {
+    const reset = vi.fn();
+    let options!: { callback: (token: string) => void };
+    vi.stubGlobal("turnstile", { render: (_el: HTMLElement, o: typeof options) => { options = o; return "w1"; }, reset });
+    open({ getAccessForm: async () => ({ available: true, siteKey: "public-key" }), requestAccess: async () => ({ status: "bot_check_failed" }) });
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Your email"), "someone@example.test");
+    await waitFor(() => expect(options).toBeDefined());
+    act(() => options.callback("used-once"));
+    await user.click(await screen.findByRole("button", { name: "Send request" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("The check that you are a person did not pass. Try again.");
+    await waitFor(() => expect(reset).toHaveBeenCalledWith("w1"));
+    expect((screen.getByRole("button", { name: "Send request" }) as HTMLButtonElement).disabled).toBe(true); // the old answer is gone
   });
 });
