@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import { APP_NAME } from "@life-tracker/shared";
+import { useMemo } from "react";
+import { BrowserRouter } from "react-router";
+import { App } from "../App";
+import { ApiProvider } from "../api/ApiContext";
 import { GroceryStoreProvider } from "../groceries/GroceryStoreContext";
 import { memoryStore } from "../groceries/offlineStore";
-import { ApiProvider } from "../api/ApiContext";
-import { GroceriesPage } from "../pages/groceries/GroceriesPage";
-import { ImportMileagePage } from "../pages/car/ImportMileagePage";
+import { DemoModeProvider, DemoNote } from "../ui/demoNote";
 import { createDemoApi } from "./demoApi";
-import { sampleMileageFile } from "./sampleMileage";
 
 export const DEMO_PATH = "/demo";
 
@@ -15,52 +14,30 @@ export function isDemoPath(pathname: string): boolean {
 }
 
 /**
- * Demo mode (DEM-01). Screens here run against `demoApi`, never the network. The mileage import walkthrough (DEM-02) uses a
- * sample file generated in code, and the same screen and reader as the real import.
+ * The public demo (DEM-01, SET-10). It is the real app's Home, Giving, Health and Car screens on made-up data dated from today, served under
+ * /demo, and read-only: every save, change or delete button shows a note and changes nothing. It runs against `demoApi`, never the network
+ * (hard rule 7). The ribbon says so on every screen.
  */
 export function DemoApp() {
-  const [status, setStatus] = useState<string>("checking");
-  const api = useMemo(() => createDemoApi(), []);
-  // The demo never writes anything to this device.
+  const api = useMemo(() => createDemoApi({ readOnly: true, rolling: true }), []);
+  // Nothing is ever written to this device in the demo.
   const groceryStore = useMemo(() => memoryStore(), []);
-  useEffect(() => {
-    void api
-      .health()
-      .then((r) => setStatus(r.status));
-  }, [api]);
-
   return (
-    <>
-      <div role="status" style={{ background: "#2F6B4F", color: "#fff", padding: "8px 16px", textAlign: "center", fontWeight: 600 }}>
-        Demo, fake data. Nothing here can be changed.{" "}
-        <a href="/request-access" style={{ color: "#fff", textDecoration: "underline" }}>
-          Request access
-        </a>
-      </div>
-      <main style={{ padding: 16 }}>
-        <h1>{APP_NAME}</h1>
-        <p>This is a demo with made-up data. Nothing you do here is saved or sent anywhere. Demo data status: {status}.</p>
-        <section aria-labelledby="demo-import" style={{ marginTop: 24 }}>
-          <h2 id="demo-import" style={{ fontWeight: 700 }}>
-            Try the mileage import
-          </h2>
-          <p>Use the sample file to see how importing a mileage spreadsheet works: upload, preview, then done. The sample is made up and is built right here in your browser.</p>
-          <ApiProvider api={api}>
-            <ImportMileagePage sample={sampleMileageFile} titleLevel={2} />
-          </ApiProvider>
-        </section>
-        <section aria-labelledby="demo-groceries" style={{ marginTop: 24 }}>
-          <h2 id="demo-groceries" style={{ fontWeight: 700 }}>
-            Try the grocery list
-          </h2>
-          <p>Add items, tick them off as you find them, move one to another section, and finish the trip. The list is made up and lives only on this page.</p>
-          <ApiProvider api={api}>
-            <GroceryStoreProvider store={groceryStore}>
-              <GroceriesPage titleLevel={2} />
-            </GroceryStoreProvider>
-          </ApiProvider>
-        </section>
-      </main>
-    </>
+    <DemoModeProvider value={true}>
+      <ApiProvider api={api}>
+        <GroceryStoreProvider store={groceryStore}>
+          <BrowserRouter basename={DEMO_PATH}>
+            <div role="status" style={{ background: "#2F6B4F", color: "#fff", padding: "8px 16px", textAlign: "center", fontWeight: 600 }}>
+              Demo, fake data. Nothing here can be changed.{" "}
+              <a href="/request-access" style={{ color: "#fff", textDecoration: "underline" }}>
+                Request access
+              </a>
+            </div>
+            <DemoNote />
+            <App />
+          </BrowserRouter>
+        </GroceryStoreProvider>
+      </ApiProvider>
+    </DemoModeProvider>
   );
 }

@@ -46,7 +46,7 @@ test("[AC-SET-10.6] the homepage can be used with the keyboard alone, in reading
 
 for (const scheme of ["light", "dark"] as const) {
   test(`[AC-SET-10.6] the homepage and the login page pass the contrast and accessibility scan in ${scheme} mode`, { tag: "@AC-SET-10.6" }, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); // no fades, so the scan never sees a colour half-way
     await asVisitor(page);
     for (const [path, heading] of [["/", "Life Tracker"], ["/login", "Sign in to your account"]] as const) {
       await page.goto(path);

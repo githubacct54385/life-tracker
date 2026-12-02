@@ -30,10 +30,13 @@ For the technical list, run `pnpm tests:list`. For what only a person can check,
 - Tapping anywhere on a Home tile opens its screen. <!-- AC-SET-02.10 -->
 - The delete confirmation fades in and out, and with reduced motion it does not animate. <!-- AC-SET-02.6 -->
 
-## Try it without signing in, the demo (DEM-01, DEM-02)
+## Try it without signing in, the demo (DEM-01, SET-10)
 
 - The demo page shows its ribbon, talks to no server, and fits every screen size. <!-- AC-DEM-01.1 AC-DEM-01.2 AC-DEM-01.4 -->
-- The demo walks through importing a sample mileage sheet, also without any server. <!-- AC-DEM-02.1 AC-DEM-02.2 AC-DEM-02.3 -->
+- The demo shows the real Home, Giving, Health and Car screens on made-up data, with a ribbon on every screen that says nothing can be changed and links to Request access. Its menu has exactly those four screens, other addresses (settings, admin, groceries, login) lead back to its Home screen, and none of it talks to a server or scrolls sideways. <!-- AC-SET-10.3 AC-SET-10.15 -->
+- Home shows the This week card, Health shows the weekly workout chart with its goal and the weight and workouts chart, and Car shows the service gaps chart and the cost charts, all on made-up data. <!-- AC-SET-10.8 AC-SET-10.10 AC-SET-10.11 AC-SET-10.12 AC-SET-10.13 -->
+- Pressing a save button in the demo shows the demo note (which can be dismissed with the keyboard), sends nothing, and the data is the same after reloading. <!-- AC-SET-10.14 -->
+- The four demo screens and the note pass the contrast and accessibility scan in light and dark. <!-- AC-SET-10.3 AC-SET-10.14 -->
 
 ## Home (DSH-01, DSH-02)
 

@@ -1,7 +1,8 @@
 import { Link, Outlet, useLocation } from "react-router";
 import { APP_NAME } from "@life-tracker/shared";
-import { COMPACT_NAV, GROCERIES_PATH, WIDE_NAV, isActive, type Destination, type NavKind } from "./destinations";
+import { COMPACT_NAV, DEMO_NAV, GROCERIES_PATH, WIDE_NAV, isActive, type Destination, type NavKind } from "./destinations";
 import { useWaking } from "../api/wakeStatus";
+import { useDemoMode } from "../ui/demoNote";
 import { OfflineNotice } from "../pwa/OfflineNotice";
 import { useOnline } from "../pwa/useOnline";
 import { useNavKind } from "./useNavKind";
@@ -51,11 +52,12 @@ export function AppShell() {
   const kind = useNavKind();
   const online = useOnline();
   const waking = useWaking();
+  const demo = useDemoMode();
   return (
     <>
       <EnvironmentStrip />
       <div className={`min-h-dvh bg-bg text-ink ${kind === "tabs" ? "" : "flex"}`}>
-        <Nav kind={kind} items={kind === "sidebar" ? WIDE_NAV : COMPACT_NAV} />
+        <Nav kind={kind} items={demo ? DEMO_NAV : kind === "sidebar" ? WIDE_NAV : COMPACT_NAV} />
         <main className={`min-w-0 flex-1 p-5 ${kind === "tabs" ? "pb-24" : ""}`}>
           {waking && online && (
             <p role="status" className="mx-auto mb-4 max-w-3xl rounded-xl bg-g100 px-4 py-3 text-sm text-g900">

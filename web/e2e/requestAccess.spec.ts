@@ -50,7 +50,7 @@ test("[AC-SET-05.8] the whole request can be made with the keyboard alone", { ta
 
 for (const scheme of ["light", "dark"] as const) {
   test(`[AC-SET-05.8] the request page and the Admin requests pass the contrast and accessibility scan in ${scheme} mode`, { tag: "@AC-SET-05.8" }, async ({ page, context }) => {
-    await page.emulateMedia({ colorScheme: scheme });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); // no fades, so the scan never sees a colour half-way
     await open(page);
     await page.goto("/request-access");
     await expect(page.getByLabel("Your email")).toBeVisible();
