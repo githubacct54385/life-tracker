@@ -209,7 +209,7 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
 
         <section className={card} aria-labelledby="set-account">
           <h2 id="set-account" className={heading}>Account</h2>
-          <p className="mb-3 text-sm text-muted">Signed in as the owner.</p>
+          <p className="mb-3 text-sm text-muted">{role === "admin" ? "Signed in as the owner." : "Signed in."}</p>
           <a
             href={SIGN_OUT_URL}
             // The saved grocery list is deleted from this phone before signing out (ADR-0027, AC-GRO-02.5). Then the Google sign-in session

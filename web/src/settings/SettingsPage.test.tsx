@@ -82,6 +82,27 @@ describe("settings", () => {
     expect(await screen.findByRole("link", { name: "Open Admin" })).toBeTruthy();
   });
 
+  it("[AC-SET-11.3] the Account section says 'owner' only for an admin, and just 'Signed in.' for an invited person or while the role is not known", async () => {
+    const asking = (api: Partial<Api>) => (
+      <MemoryRouter>
+        <ApiProvider api={{ ...createDemoApi(), ...api }}>
+          <SettingsPage />
+        </ApiProvider>
+      </MemoryRouter>
+    );
+    render(asking({ getMe: async () => ({ role: "user" }) }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByText("Signed in as the owner.")).toBeNull();
+    expect(screen.getByText("Signed in.")).toBeTruthy();
+    cleanup();
+    render(asking({ getMe: async () => Promise.reject(new Error("down")) }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByText("Signed in as the owner.")).toBeNull();
+    cleanup();
+    render(asking({ getMe: async () => ({ role: "admin" }) }));
+    expect(await screen.findByText("Signed in as the owner.")).toBeTruthy();
+  });
+
   it("[AC-SET-01.3] the theme switch offers light, dark and system, and applies the choice", async () => {
     render(<SettingsPage />);
     const radios = screen.getAllByRole("radio").map((r) => r.textContent);
