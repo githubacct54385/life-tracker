@@ -11,6 +11,7 @@ What Life Tracker stores about a person, who can see it, and how it is deleted. 
 | On this device | The grocery list, as this phone last saw it, and any grocery changes not yet sent, so the list works with no signal. Nothing else is kept on the device. Deleted when you sign out, finish the trip or clear the list, or delete your data | ADR-0027 |
 | Documents | Files you attach to a car service, kept in private storage | ADR-0024 |
 | A request for access | The email and optional message (up to 200 characters) you send, until the owner answers or 30 days pass | So the owner can decide |
+| A request for access | If you ask for access from the site: your email and an optional message of up to 200 characters, and when you asked. Only the owner and other admins can see it | So the owner can approve or decline. It is deleted when answered, or after 30 days at most |
 | An admin audit log | Which admin did what and when, by user id. It holds no health data and no email | To see who changed access |
 
 The app stores no password (Google handles sign-in) and no raw uploaded spreadsheets or health exports (AGENTS.md, hard rule 5). Your data never appears in logs or telemetry (hard rule 6).

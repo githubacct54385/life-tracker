@@ -1,5 +1,8 @@
 import {
   adminPeopleResponseSchema,
+  adminAccessRequestsResponseSchema,
+  requestAccessSchema,
+  type AdminAccessRequest,
   adminPersonSchema,
   inviteRequestSchema,
   INVITE_OPEN_DAYS,
@@ -199,6 +202,9 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
     { id: 2, email: "late.person@example.test", createdAt: stamp(30), expiresAt: stamp(16), state: "expired" },
   ];
   let nextInviteId = 3;
+  // SET-05: sample requests, in this page's memory only. Nothing is sent anywhere.
+  let accessRequests: AdminAccessRequest[] = [{ id: 1, email: "curious.visitor@example.test", message: "A friend told me about this.", createdAt: now().toISOString() }];
+  let nextRequestId = 2;
   const setStatus = (id: number, status: AdminPerson["status"]) => {
     const found = people.find((p) => p.id === id);
     if (!found) return { status: "not_found" } as const;
@@ -516,6 +522,31 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
       // Nothing is deleted or sent anywhere: the demo only shows how it works. An admin is refused like the real one.
       if (role === "admin") return { status: "cannot_delete_admin" };
       return email.trim().toLowerCase() === "sample.person@example.test" ? { status: "deleted", on: now().toISOString().slice(0, 10) } : { status: "confirmation_mismatch" };
+    },
+
+    async getAccessForm() {
+      return { available: true, siteKey: null }; // the demo draws no bot check
+    },
+
+    async requestAccess(input) {
+      const parsed = requestAccessSchema.safeParse(input);
+      if (!parsed.success) return { status: "invalid" };
+      const { email, message } = parsed.data;
+      // Same answer for everyone, as the real one: nothing real is stored or sent. A new address shows up in the sample Admin list.
+      if (!people.some((p) => p.email === email) && !accessRequests.some((r) => r.email === email)) accessRequests = [{ id: nextRequestId++, email, message, createdAt: now().toISOString() }, ...accessRequests];
+      return { status: "received" };
+    },
+
+    async listAccessRequests() {
+      return adminAccessRequestsResponseSchema.parse({ requests: accessRequests });
+    },
+
+    async decideAccessRequest(id, decision) {
+      const found = accessRequests.find((r) => r.id === id);
+      if (!found) return { status: "not_found" };
+      accessRequests = accessRequests.filter((r) => r.id !== id);
+      if (decision === "approve") invites = [{ id: nextInviteId++, email: found.email, createdAt: now().toISOString(), expiresAt: new Date(now().getTime() + INVITE_OPEN_DAYS * DAY).toISOString(), state: "open" }, ...invites];
+      return { status: "done" };
     },
 
     async listServiceIntervals() {

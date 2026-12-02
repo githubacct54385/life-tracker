@@ -19,6 +19,7 @@ import { AdminPage } from "./settings/AdminPage";
 import { LoginPage } from "./pages/auth/LoginPage";
 import { DataDeletedPage } from "./pages/auth/DataDeletedPage";
 import { PrivacyPage } from "./pages/auth/PrivacyPage";
+import { RequestAccessPage } from "./pages/auth/RequestAccessPage";
 import { NoAccessPage } from "./pages/auth/NoAccessPage";
 import { Skeleton } from "./ui/Skeleton";
 
@@ -37,6 +38,7 @@ export function App() {
       {/* What a signed-out person sees: no navigation, no data, no calls to the API (SET-07). */}
       <Route path="login" element={<LoginPage />} />
       <Route path="no-access" element={<NoAccessPage />} />
+      <Route path="request-access" element={<RequestAccessPage />} />
       <Route path="data-deleted" element={<DataDeletedPage />} />
       <Route path="privacy" element={<PrivacyPage />} />
       <Route element={<AppShell />}>

@@ -8,6 +8,9 @@ import { readGoogleConfig, type GoogleDeps, type GoogleSettings } from "./auth/g
 import { readSession } from "./auth/google/session.js";
 import { authRoutes } from "./handlers/authHandler.js";
 import { adminRoutes, meRoutes } from "./handlers/adminHandler.js";
+import { accessRequestRoutes } from "./handlers/accessRequestHandler.js";
+import type { AccessRequestSettings } from "./http/accessRequestEdges.js";
+import type { AccessRequestService } from "./services/accessRequestService.js";
 import type { AccountService } from "./services/accountService.js";
 import type { AdminService } from "./services/adminService.js";
 import type { SignInService } from "./services/signInService.js";
@@ -51,12 +54,14 @@ export interface AppDeps {
   admin?: AdminService;
   /** A person's own account actions: delete all of my data (SET-09). Without it that route does not exist. */
   account?: AccountService;
+  /** Asking for access (SET-05): the one public write route, and the admin's answers to requests. Without it neither exists. */
+  accessRequests?: AccessRequestService;
   /** Where to reach Google, and the clock, for the sign-in routes. Defaults to the real ones; tests pass their own token server and keys. */
   google?: Partial<GoogleDeps>;
 }
 
 /** The settings the app reads from the Worker: Cloudflare Access (the gate until the cutover) and Google sign-in (SET-07). */
-export type AppBindings = AccessSettings & GoogleSettings;
+export type AppBindings = AccessSettings & GoogleSettings & AccessRequestSettings;
 
 /** Route pattern as a log label: "/api/health" -> "api/health". Never the real URL, which could carry data. */
 function routeLabel(routePath: string, matched: boolean): string {
@@ -83,6 +88,10 @@ export function createApp(deps: AppDeps): Hono<{ Bindings: AppBindings }> {
   // SET-07: the routes a signed-out visitor needs to sign in. They are registered before the identity check on purpose: nobody has a
   // session yet. They read and write nothing but the sign-in cookies, and a test lists them as the only public routes besides health.
   if (deps.signIn) app.route("/auth", authRoutes({ logger: deps.logger, signIn: deps.signIn, ...(deps.google ? { google: deps.google } : {}) }));
+
+  // SET-05: the one public write route (and the read that tells the page whether the door is open). Like the sign-in routes it comes before
+  // the identity check on purpose, and a test lists it as the only public write.
+  if (deps.accessRequests) app.route("/access-requests", accessRequestRoutes({ logger: deps.logger, requests: deps.accessRequests }));
 
   // AC-MIG-04.2/04.3: identity first, for every route and every method, before anything else can answer.
   // An unknown path gets the same 401 as a known one, so a caller who is not the owner learns nothing.
@@ -125,7 +134,7 @@ export function createApp(deps: AppDeps): Hono<{ Bindings: AppBindings }> {
   });
 
   app.route("/me", meRoutes({ people: deps.people, account: deps.account, logger: deps.logger }));
-  if (deps.admin) app.route("/admin", adminRoutes({ logger: deps.logger, admin: deps.admin, people: deps.people }));
+  if (deps.admin) app.route("/admin", adminRoutes({ logger: deps.logger, admin: deps.admin, people: deps.people, ...(deps.accessRequests ? { requests: deps.accessRequests } : {}) }));
   app.route("/health", healthRoutes(deps));
   app.route("/odometer", odometerRoutes(deps));
   app.route("/gifts", giftRoutes(deps));

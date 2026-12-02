@@ -14,6 +14,10 @@ export function NoAccessPage() {
       <a href={SIGN_IN_PATH} className={`${buttonLink} mt-6`}>
         Try another account
       </a>
+      <p className="mt-4 text-center text-sm">
+        {/* A plain link, not a router link: the request page loads Cloudflare's bot check, which its own security policy allows only on a fresh page load. */}
+        <a href="/request-access" className="font-bold underline">Request access</a>
+      </p>
     </AuthLayout>
   );
 }

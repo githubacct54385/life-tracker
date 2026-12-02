@@ -18,6 +18,7 @@ export function PrivacyPage() {
         <li><strong>Your data:</strong> the weights, workouts, odometer readings, maintenance records and documents, giving entries, grocery list items and settings you enter.</li>
         <li><strong>On this device:</strong> the grocery list as this phone last saw it, and any grocery changes not yet sent, so the list works with no signal. It is deleted when you sign out, finish the trip or clear the list, or delete your data.</li>
         <li><strong>Documents:</strong> files you attach to a car service, kept in private storage.</li>
+        <li><strong>A request for access:</strong> if you ask for access from the site, your email, an optional message of up to 200 characters, and when you asked. Only an admin can see it. It is deleted when answered, or after 30 days at most.</li>
         <li><strong>An admin audit log:</strong> which admin did what and when, by user id. It holds no health data and no email.</li>
       </ul>
       <p className="mt-3 text-sm">The app stores no password (Google handles sign-in). Your data never appears in logs or telemetry.</p>

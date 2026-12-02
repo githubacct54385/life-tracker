@@ -38,6 +38,11 @@ createServer(async (req, res) => {
     nextEmail = (await readBody(req)).trim();
     return send(res, 204, "");
   }
+  // A pretend Turnstile check (SET-05): it says yes only to the token "e2e-human" and nothing else, as the real one says no to a bad token.
+  if (req.method === "POST" && url.pathname === "/turnstile/verify") {
+    const form = new URLSearchParams(await readBody(req));
+    return send(res, 200, { success: form.get("response") === "e2e-human" && form.get("secret") === "e2e-turnstile-secret" });
+  }
   if (url.pathname === "/keys") return send(res, 200, { keys: [publicJwk] });
   if (url.pathname === "/authorize") {
     // The person approves at once, as whoever the test chose. The code remembers what the app asked for.

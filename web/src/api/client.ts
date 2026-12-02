@@ -4,6 +4,8 @@ import {
   availabilityResponseSchema,
   inviteResponseSchema,
   deleteMyDataResponseSchema,
+  accessFormSchema,
+  adminAccessRequestsResponseSchema,
   meResponseSchema,
   documentListResponseSchema,
   giftListResponseSchema,
@@ -63,7 +65,7 @@ export interface ClientOptions {
 }
 
 /** Where a signed-out person goes. Not from the pages that are for signed-out people, so they do not loop. */
-const SIGNED_OUT_PAGES = ["/login", "/no-access", "/data-deleted", "/privacy"];
+const SIGNED_OUT_PAGES = ["/login", "/no-access", "/data-deleted", "/privacy", "/request-access"];
 function goToLogin(): void {
   if (typeof window !== "undefined" && !SIGNED_OUT_PAGES.includes(window.location.pathname)) window.location.assign("/login");
 }
@@ -285,6 +287,24 @@ export function createClient(
       if (response.status === 400) return { status: "confirmation_mismatch" };
       if (response.status === 409) return { status: ((await response.json()) as { error?: string }).error === "cannot_delete_admin" ? "cannot_delete_admin" : "confirmation_mismatch" };
       return { status: "deleted", on: deleteMyDataResponseSchema.parse(await response.json()).on };
+    },
+    async getAccessForm() {
+      return accessFormSchema.parse(await request("/api/access-requests/form"));
+    },
+    async requestAccess(input) {
+      const response = await send("/api/access-requests", jsonBody("POST", input), [400, 429, 503]);
+      if (response.status === 429) return { status: "full" };
+      if (response.status === 503) return { status: "unavailable" };
+      if (response.status === 400) return { status: ((await response.json()) as { error?: string }).error === "bot_check_failed" ? "bot_check_failed" : "invalid" };
+      return { status: "received" };
+    },
+    async listAccessRequests() {
+      return adminAccessRequestsResponseSchema.parse(await request("/api/admin/requests"));
+    },
+    async decideAccessRequest(id, decision) {
+      const response = await send(`/api/admin/requests/${id}/${decision}`, { method: "POST" }, [404]);
+      if (response.status === 404) return { status: "not_found" };
+      return (await response.json() as { alreadyAPerson?: boolean }).alreadyAPerson ? { status: "already_a_person" } : { status: "done" };
     },
     async listServiceIntervals() {
       return serviceIntervalListResponseSchema.parse(await request("/api/maintenance/intervals"));

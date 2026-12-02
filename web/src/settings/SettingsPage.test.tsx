@@ -205,3 +205,27 @@ describe("settings", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
+
+describe("the Admin entry count (SET-05)", () => {
+  it("[AC-SET-05.6] shows how many requests for access are waiting, to an admin only", async () => {
+    render(
+      <MemoryRouter>
+        <ApiProvider api={createDemoApi()}>
+          <SettingsPage />
+        </ApiProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("1 request for access waiting")).toBeTruthy();
+    cleanup();
+    const listAccessRequests = vi.fn();
+    render(
+      <MemoryRouter>
+        <ApiProvider api={{ ...createDemoApi(), getMe: async () => ({ role: "user" }), listAccessRequests }}>
+          <SettingsPage />
+        </ApiProvider>
+      </MemoryRouter>,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(listAccessRequests).not.toHaveBeenCalled();
+  });
+});

@@ -47,6 +47,16 @@ function useRole(): PersonRole | undefined {
 
 /** The Admin entry, shown only to an admin (SET-08). */
 function AdminEntry({ role }: { role: PersonRole | undefined }) {
+  const api = useApi();
+  const [waiting, setWaiting] = useState(0);
+  useEffect(() => {
+    if (role !== "admin") return;
+    let live = true;
+    api.listAccessRequests().then((r) => live && setWaiting(r.requests.length), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [api, role]);
   if (role !== "admin") return null;
   return (
     <section className={card} aria-labelledby="set-admin">
@@ -55,6 +65,7 @@ function AdminEntry({ role }: { role: PersonRole | undefined }) {
       <Link to="/settings/admin" className="block rounded-lg border border-line px-4 py-2.5 text-center font-bold text-ink">
         Open Admin
       </Link>
+      {waiting > 0 && <p className="mt-3 text-center text-sm font-bold text-g900">{waiting} {waiting === 1 ? "request" : "requests"} for access waiting</p>}
     </section>
   );
 }

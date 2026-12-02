@@ -41,6 +41,7 @@ export const personDataRepository: PersonDataRepository = {
       }
       // An invitation that was used keeps the address it was for. That is part of the person, so it goes too.
       await client.query("DELETE FROM invites WHERE email = (SELECT email FROM users WHERE id = $1)", [personId]);
+      await client.query("DELETE FROM access_requests WHERE email = (SELECT email FROM users WHERE id = $1)", [personId]); // a request they once made is part of them too
       await client.query("DELETE FROM users WHERE id = $1", [personId]);
       await client.query("COMMIT");
       return keys;

@@ -220,3 +220,24 @@ describe("the Admin page (SET-08)", () => {
     expect(screen.getByText("sample.person@example.test", { selector: "p" })).toBeTruthy();
   });
 });
+
+describe("requests for access on the Admin page (SET-05)", () => {
+  it("[AC-SET-05.6] shows waiting requests with a count, approves one into an invitation with a message to copy, and declines another", async () => {
+    const user = userEvent.setup();
+    const api = open();
+    expect(await screen.findByText("1 waiting")).toBeTruthy();
+    await api.requestAccess({ email: "second.visitor@example.test", message: "", token: "" });
+    await user.click(await screen.findByRole("button", { name: "Approve the request from curious.visitor@example.test" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Approved curious.visitor@example.test");
+    expect((screen.getByLabelText("Message to send to curious.visitor@example.test") as HTMLTextAreaElement).value).toBe(inviteMessage(SITE, "curious.visitor@example.test", 14));
+    expect(personItem("curious.visitor@example.test")).toBeTruthy(); // now under invitations
+  });
+
+  it("[AC-SET-05.6] declining deletes the request and says so", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole("button", { name: "Decline the request from curious.visitor@example.test" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Declined");
+    expect(await screen.findByText(/No requests waiting/)).toBeTruthy();
+  });
+});

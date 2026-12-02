@@ -1,4 +1,4 @@
-import type { AccessChangeResult, DeleteDataResult, DeleteMyDataResult, AddGroceryRequest, AdminPeopleResponse, InvitePersonResult, MeResponse, AvailabilityResponse, DocumentListResponse, EditGroceryRequest, GroceryItem, GroceryListResponse, MaintenanceDocument, MaintenanceListResponse, MaintenanceRecord, PlaceListResponse, SaveMaintenanceRequest, SaveServiceIntervalRequest, ServiceInterval, ServiceIntervalListResponse, ServicePlace, GiftListResponse, GiftRecord, HealthResponse, ImportMileageResult, ImportRow, ReadingListResponse, SaveGiftRequest, SaveReadingResult, SaveSpecialContributionRequest, SaveWorkoutRequest, SpecialContributionListResponse, SpecialContributionRecord, SaveWeightResult, WeightEntryRecord, WeightListResponse, WorkoutGoal, WorkoutListResponse, WorkoutRecord } from "@life-tracker/shared";
+import type { AccessChangeResult, AccessForm, AccessRequestDecision, AdminAccessRequestsResponse, RequestAccessResult, DeleteDataResult, DeleteMyDataResult, AddGroceryRequest, AdminPeopleResponse, InvitePersonResult, MeResponse, AvailabilityResponse, DocumentListResponse, EditGroceryRequest, GroceryItem, GroceryListResponse, MaintenanceDocument, MaintenanceListResponse, MaintenanceRecord, PlaceListResponse, SaveMaintenanceRequest, SaveServiceIntervalRequest, ServiceInterval, ServiceIntervalListResponse, ServicePlace, GiftListResponse, GiftRecord, HealthResponse, ImportMileageResult, ImportRow, ReadingListResponse, SaveGiftRequest, SaveReadingResult, SaveSpecialContributionRequest, SaveWorkoutRequest, SpecialContributionListResponse, SpecialContributionRecord, SaveWeightResult, WeightEntryRecord, WeightListResponse, WorkoutGoal, WorkoutListResponse, WorkoutRecord } from "@life-tracker/shared";
 
 /** What happens to an uploaded document (MIL-07). The server decides; nothing is stored unless the status is "saved". */
 export type UploadDocumentResult = { status: "saved"; document: MaintenanceDocument } | { status: "too_large" | "unsupported_type" | "limit_reached" | "too_much" | "not_found" };
@@ -104,6 +104,14 @@ export interface Api {
   deletePersonData(id: number, email: string): Promise<DeleteDataResult>;
   /** Permanently deletes the signed-in person's own data and account (SET-09). `email` is their Google email, typed again. Never an admin. The sign-in session ends with it. */
   deleteMyData(email: string): Promise<DeleteMyDataResult>;
+  /** Whether asking for access is open right now, and the public key the bot check needs (SET-05). Open to a signed-out visitor. */
+  getAccessForm(): Promise<AccessForm>;
+  /** Asks for access (SET-05): an email, an optional message of up to 200 characters, and the bot check's answer. The answer is the same whether or not the email is known. */
+  requestAccess(input: { email: string; message: string; token: string }): Promise<RequestAccessResult>;
+  /** Admin only: requests waiting for an answer, newest first. */
+  listAccessRequests(): Promise<AdminAccessRequestsResponse>;
+  /** Admin only: approving makes an invitation for the request's email, declining deletes the request. */
+  decideAccessRequest(id: number, decision: "approve" | "decline"): Promise<AccessRequestDecision>;
   listServiceIntervals(): Promise<ServiceIntervalListResponse>;
   /** Sets the interval of one type (miles, months or both), replacing any it had. The name is matched ignoring letter case. */
   saveServiceInterval(interval: SaveServiceIntervalRequest): Promise<ServiceInterval>;
