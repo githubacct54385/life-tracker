@@ -62,6 +62,21 @@ describe("the public homepage (SET-10)", () => {
     expect(screen.queryByRole("link", { name: "Try the demo" })).toBeNull();
   });
 
+  it("[AC-SET-08.9] a signed-in person's saved settings are fetched once and replace this device's, and a visitor's are never fetched", async () => {
+    localStorage.clear();
+    const getSettings = vi.fn(async () => ({ timeZone: "Europe/London", weightUnit: "kg" as const }));
+    atRoot({ checkSignedIn: async () => true, getSettings });
+    await screen.findAllByRole("navigation");
+    await vi.waitFor(() => expect(JSON.parse(localStorage.getItem("life-tracker.preferences") ?? "{}")).toMatchObject({ timeZone: "Europe/London", weightUnit: "kg" }));
+    expect(getSettings).toHaveBeenCalledTimes(1);
+    cleanup();
+    const visitorSettings = vi.fn();
+    atRoot({ checkSignedIn: async () => false, getSettings: visitorSettings });
+    await screen.findByRole("link", { name: "Try the demo" });
+    expect(visitorSettings).not.toHaveBeenCalled();
+    localStorage.clear();
+  });
+
   it("[AC-SET-10.4] shows the app, not the homepage, when the check itself fails, so a server problem is not mistaken for being signed out", async () => {
     atRoot({ checkSignedIn: async () => Promise.reject(new Error("down")) });
     expect(await screen.findAllByRole("navigation")).not.toHaveLength(0);

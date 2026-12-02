@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router";
 import { useApi } from "../../api/ApiContext";
 import { AppShell } from "../../nav/AppShell";
+import { syncSettings } from "../../settings/syncSettings";
 import { Skeleton } from "../../ui/Skeleton";
+import { useDemoMode } from "../../ui/demoNote";
 import { HomePage } from "./HomePage";
 
 type Who = "checking" | "signed-in" | "signed-out";
@@ -18,7 +20,11 @@ type Who = "checking" | "signed-in" | "signed-out";
 export function ShellGate() {
   const api = useApi();
   const { pathname } = useLocation();
+  const demo = useDemoMode();
   const [who, setWho] = useState<Who>("checking");
+  // Bumped when the person's saved settings changed this device's time zone or unit, so the screens draw again with the right ones (SET-08).
+  const [version, setVersion] = useState(0);
+  const synced = useRef(false);
   useEffect(() => {
     if (who !== "checking") return;
     let live = true;
@@ -30,6 +36,15 @@ export function ShellGate() {
       live = false;
     };
   }, [api, who]);
+  useEffect(() => {
+    // Once per visit, for a signed-in person, never in the demo (which keeps its own made-up settings).
+    if (who !== "signed-in" || demo || synced.current) return;
+    synced.current = true;
+    syncSettings(api).then(
+      (result) => result === "applied" && setVersion((v) => v + 1),
+      () => undefined, // no signal or a server problem: this device's own values stay in use
+    );
+  }, [api, who, demo]);
   if (who === "signed-out") return pathname === "/" ? <HomePage /> : <Navigate to="/login" replace />;
   if (who === "checking" && pathname === "/") {
     return (
@@ -38,5 +53,5 @@ export function ShellGate() {
       </main>
     );
   }
-  return <AppShell />;
+  return <AppShell key={version} />;
 }

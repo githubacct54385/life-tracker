@@ -209,6 +209,8 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
   // SET-05: sample requests, in this page's memory only. Nothing is sent anywhere.
   let accessRequests: AdminAccessRequest[] = [{ id: 1, email: "curious.visitor@example.test", message: "A friend told me about this.", createdAt: now().toISOString() }];
   let nextRequestId = 2;
+  // Settings kept for this page only (SET-08): the demo never reads or writes the real ones.
+  let settings: { timeZone: string | null; weightUnit: "lb" | "kg" | null } = { timeZone: null, weightUnit: null };
   const setStatus = (id: number, status: AdminPerson["status"]) => {
     const found = people.find((p) => p.id === id);
     if (!found) return { status: "not_found" } as const;
@@ -485,6 +487,15 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
       // The demo has no session: nothing to end.
     },
 
+    async getSettings() {
+      return { ...settings };
+    },
+
+    async saveSettings(patch) {
+      settings = { timeZone: patch.timeZone ?? settings.timeZone, weightUnit: patch.weightUnit ?? settings.weightUnit };
+      return { ...settings };
+    },
+
     async checkSignedIn() {
       return true; // the demo has no session: it is always "the demo person"
     },
@@ -614,7 +625,7 @@ export const DEMO_WRITES = [
   "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries",
   "logWorkout", "editWorkout", "deleteWorkout", "saveWorkoutGoal", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace",
   "deleteServicePlace", "saveServiceInterval", "deleteServiceInterval", "uploadDocument", "deleteDocument", "invitePerson", "removeAccess",
-  "restoreAccess", "deletePersonData", "deleteMyData", "decideAccessRequest",
+  "restoreAccess", "deletePersonData", "deleteMyData", "decideAccessRequest", "saveSettings",
 ] as const satisfies ReadonlyArray<keyof Api>;
 
 function readOnlyDemo(api: Api): Api {

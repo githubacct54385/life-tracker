@@ -140,12 +140,18 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
   const api = useApi();
   const [prefs, setPrefs] = useState<Preferences>(loadPreferences);
   const role = useRole();
+  const [syncProblem, setSyncProblem] = useState(false);
 
   function update(patch: Partial<Preferences>) {
     const next = { ...prefs, ...patch };
     setPrefs(next);
     savePreferences(next);
     if (patch.theme) applyTheme(patch.theme);
+    // The time zone and weight unit also go to the person's account, so they follow them to other devices (SET-08). The theme stays on this device.
+    if (patch.timeZone !== undefined || patch.weightUnit !== undefined) {
+      setSyncProblem(false);
+      api.saveSettings({ ...(patch.timeZone !== undefined ? { timeZone: patch.timeZone } : {}), ...(patch.weightUnit !== undefined ? { weightUnit: patch.weightUnit } : {}) }).catch(() => setSyncProblem(true));
+    }
   }
 
   return (
@@ -194,6 +200,8 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
                 <option value="kg">Kilograms (kg)</option>
               </select>
             </label>
+            <p className="text-sm text-muted">The time zone and weight unit are saved to your account, so they follow you to your other devices. The theme stays on this device.</p>
+            {syncProblem && <p role="alert" className="rounded-xl border border-ink bg-sunk px-4 py-3 text-sm text-ink">This is saved on this device, but it could not be saved to your account. Change it again to try once more.</p>}
           </div>
         </section>
 

@@ -4,6 +4,7 @@ import { createApp, type AppDeps } from "./app.js";
 import type { AccessSettings } from "./auth/accessConfig.js";
 import type { GoogleSettings } from "./auth/google/oidc.js";
 import { signInService } from "./services/signInService.js";
+import { settingsService } from "./services/settingsService.js";
 import { accountService } from "./services/accountService.js";
 import { accessRequestService } from "./services/accessRequestService.js";
 import type { AccessRequestSettings } from "./http/accessRequestEdges.js";
@@ -50,4 +51,4 @@ export function createWorker(deps: AppDeps) {
   };
 }
 
-export default createWorker({ logger, checkDatabase: databaseReachable, odometer: odometerService, gifts: giftService, workouts: workoutService, weight: weightService, maintenance: maintenanceService, documents: documentService, groceries: groceryService, people: peopleService, signIn: signInService, admin: adminService, account: accountService, accessRequests: accessRequestService });
+export default createWorker({ logger, checkDatabase: databaseReachable, odometer: odometerService, gifts: giftService, workouts: workoutService, weight: weightService, maintenance: maintenanceService, documents: documentService, groceries: groceryService, people: peopleService, signIn: signInService, admin: adminService, account: accountService, accessRequests: accessRequestService, settings: settingsService });

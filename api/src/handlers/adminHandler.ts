@@ -7,6 +7,8 @@ import { deleteMyDataRequestSchema, deleteMyDataResponseSchema } from "@life-tra
 import { endSessionCookie } from "../auth/google/session.js";
 import { adminAccessRequestsResponseSchema } from "@life-tracker/shared";
 import type { AccessRequestService } from "../services/accessRequestService.js";
+import { saveSettingsRequestSchema, settingsSchema } from "@life-tracker/shared";
+import type { SettingsService } from "../services/settingsService.js";
 import type { AccountService } from "../services/accountService.js";
 import type { AdminService } from "../services/adminService.js";
 import type { PeopleService } from "../services/peopleService.js";
@@ -24,12 +26,24 @@ const parseId = (raw: string): number | undefined => (/^[1-9]\d{0,15}$/.test(raw
 const REFUSALS = { not_found: 404, cannot_remove_admin: 409, already_a_person: 409, cannot_delete_admin: 409, confirmation_mismatch: 409 } as const;
 
 /** Who the signed-in person is: just the role, so a screen knows whether to show the Admin entry. It decides nothing on its own. */
-export function meRoutes({ people, account, logger }: Pick<AdminDeps, "people"> & { account?: AccountService; logger?: Logger }): Hono {
+export function meRoutes({ people, account, settings, logger }: Pick<AdminDeps, "people"> & { account?: AccountService; settings?: SettingsService; logger?: Logger }): Hono {
   const routes = new Hono();
   routes.get("/", async (c) => {
     const person = await people.current();
     return person ? c.json(meResponseSchema.parse({ role: person.role })) : c.json({ error: "not_found" }, 404);
   });
+
+  // The settings that follow a person between devices (SET-08, AC-SET-08.9): always the signed-in person's own, never one named in the request.
+  if (settings) {
+    routes.get("/settings", async (c) => c.json(settingsSchema.parse(await settings.get())));
+    routes.put("/settings", async (c) => {
+      const body = saveSettingsRequestSchema.safeParse(await c.req.json().catch(() => undefined));
+      if (!body.success) return c.json({ error: "invalid_request" }, 400);
+      const saved = await settings.save(body.data);
+      logger?.info("account.save_settings");
+      return c.json(settingsSchema.parse(saved));
+    });
+  }
 
   // Delete all of my data (SET-09). It names no person: it is always the signed-in one. The sign-in session ends with it.
   if (account) {

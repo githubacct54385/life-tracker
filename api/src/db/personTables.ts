@@ -12,6 +12,7 @@ export const PERSON_TABLES = [
   "weight_entries",
   "workouts",
   "workout_goals",
+  "user_settings",
   "regular_gifts",
   "special_contributions",
 ] as const;

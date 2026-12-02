@@ -229,3 +229,36 @@ describe("the Admin entry count (SET-05)", () => {
     expect(listAccessRequests).not.toHaveBeenCalled();
   });
 });
+
+describe("settings kept on the account (SET-08)", () => {
+  const open = (saveSettings: Api["saveSettings"]) =>
+    render(
+      <MemoryRouter>
+        <ApiProvider api={{ ...createDemoApi(), saveSettings }}>
+          <GroceryStoreProvider store={memoryStore()}>
+            <SettingsPage />
+          </GroceryStoreProvider>
+        </ApiProvider>
+      </MemoryRouter>,
+    );
+
+  it("[AC-SET-08.9] changing the time zone or weight unit saves it to the account too, and changing the theme does not", async () => {
+    const saveSettings = vi.fn(async () => ({ timeZone: null, weightUnit: null }));
+    open(saveSettings);
+    await userEvent.selectOptions(screen.getByLabelText("Weight unit"), "kg");
+    expect(saveSettings).toHaveBeenLastCalledWith({ weightUnit: "kg" });
+    await userEvent.selectOptions(screen.getByLabelText("Time zone"), "Europe/London");
+    expect(saveSettings).toHaveBeenLastCalledWith({ timeZone: "Europe/London" });
+    saveSettings.mockClear();
+    await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
+    expect(saveSettings).not.toHaveBeenCalled();
+    expect(loadPreferences()).toMatchObject({ theme: "dark", timeZone: "Europe/London", weightUnit: "kg" });
+  });
+
+  it("[AC-SET-08.9] says it is saved on this device only when the account could not be reached, and does not undo the choice", async () => {
+    open(async () => Promise.reject(new Error("down")));
+    await userEvent.selectOptions(screen.getByLabelText("Weight unit"), "kg");
+    expect((await screen.findByRole("alert")).textContent).toContain("saved on this device, but it could not be saved to your account");
+    expect(loadPreferences().weightUnit).toBe("kg");
+  });
+});
