@@ -447,11 +447,18 @@ It is built in steps (OPS-08):
 
 **Amendment while building SET-08 permanent delete (2026-12-02).**
 - **One routine** (`personDataService.deleteEverything`) erases a person for both the admin's "Delete data" and the person's own "Delete my data". It decides nothing about who may ask: the callers do.
-- **Order.** (1) Block the person, so nothing new arrives while it runs. (2) Delete their documents in R2. (3) Delete every row of every person table, their invitations and the person in one all-or-nothing database step. If any step fails before step 3 finishes, the person's rows are all still there (they stay blocked) and running it again is safe. A file saved by a request that was already running is removed after step 3.
+- **Order.** (1) Delete their documents in R2. (2) Delete every row of every person table, their invitations and the person in one all-or-nothing database step. If a step fails before step 2 finishes, the person's rows are all still there, they can still sign in, and running it again is safe. Nothing is blocked while it runs: a row added meanwhile goes with the rest, a row added after is refused by the database because its person is gone, and a document saved by a request that was already running is removed after step 2.
 - **Every table is covered or a test fails.** The routine walks `PERSON_TABLES` (`api/src/db/personTables.ts`); the integration test seeds a row in each listed table, and a test fails if a table holding a person's data is not listed.
 - **Typed confirmation is checked by the server**, not only by the page: the request carries the person's email and it must match. An admin cannot be deleted, whoever asks and whatever is typed.
 - **Audit log.** The deletion is recorded first (admin id, action `delete_data`, target id). When the person is deleted the record keeps its other fields and loses the pointer to them (`ON DELETE SET NULL`). A person's own deletion is not an admin action and is not written to the admin log.
 - **Backups.** Deleted data stays in Neon's restore window until it passes (docs/privacy.md).
+
+**Amendment while building SET-09 self-service delete (2026-12-02).**
+- **No id in the request.** `POST /api/me/delete` takes only the typed email and always acts on the signed-in person, so there is no way to name someone else. It uses the same routine as the admin's delete. An admin is refused (`409 cannot_delete_admin`).
+- **Nothing is blocked while deleting** (this changes the SET-08 note above): a person whose file store call fails is still signed in and presses the button again.
+- **After deleting** the session cookie is cleared, the browser clears the grocery list kept on the device, and the person lands on `/data-deleted?on=<date>`, a page outside the app that shows only the date. Signing in again is the ordinary refusal (no invitation, no account).
+- **Privacy page** in the app at `/privacy`, outside the app shell, with the same text as docs/privacy.md (a test keeps key sentences in step).
+- **Demo:** the demo person is the sample owner (an admin), so the demo API refuses deleting; a test builds the demo API with an ordinary person to show the flow. SET-10 decides who the public demo person is.
 
 ## ADR-0027: The grocery list is kept on the device so it works with no signal
 

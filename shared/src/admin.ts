@@ -71,3 +71,16 @@ export type DeleteDataResult = { status: "deleted" } | { status: "cannot_delete_
 export function deletionMessage(date: string): string {
   return `Your Life Tracker account and all the data in it were deleted on ${date}. Deleted data cannot be brought back. If you want to use Life Tracker again, ask for a new invite.`;
 }
+
+/** "Delete my data" (SET-09): the person types the Google email they sign in with. The server compares it with their own row. */
+export const deleteMyDataRequestSchema = z.object({ email: z.string().trim().toLowerCase().min(1).max(254) });
+export type DeleteMyDataRequest = z.infer<typeof deleteMyDataRequestSchema>;
+
+/** The answer to a deletion: the day it was done (a date only, "2026-12-02", in UTC), which the "Data deleted" page repeats. */
+export const deleteMyDataResponseSchema = z.object({ deleted: z.literal(true), on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
+export type DeleteMyDataResponse = z.infer<typeof deleteMyDataResponseSchema>;
+
+export type DeleteMyDataResult = { status: "deleted"; on: string } | { status: "cannot_delete_admin" } | { status: "confirmation_mismatch" };
+
+/** Where the person lands once their data is gone. It shows no data, only the date it was done. */
+export const DATA_DELETED_PATH = "/data-deleted";

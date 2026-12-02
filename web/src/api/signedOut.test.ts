@@ -20,9 +20,9 @@ describe("a signed-out answer (SET-07)", () => {
     expect(onSignedOut).not.toHaveBeenCalled();
   });
 
-  it("[AC-SET-07.5] by default a 401 sends the browser to the login page, but never from the login page or the no-access page", async () => {
+  it("[AC-SET-07.5] by default a 401 sends the browser to the login page, but never from the login, no-access, data-deleted or privacy pages", async () => {
     const assign = vi.fn();
-    for (const [path, expected] of [["/health", 1], ["/login", 0], ["/no-access", 0]] as const) {
+    for (const [path, expected] of [["/health", 1], ["/login", 0], ["/no-access", 0], ["/data-deleted", 0], ["/privacy", 0]] as const) {
       assign.mockClear();
       vi.stubGlobal("window", { location: { pathname: path, assign } });
       await createClient(answer(401), { retryDelayMs: 0 }).listGifts().catch(() => undefined);

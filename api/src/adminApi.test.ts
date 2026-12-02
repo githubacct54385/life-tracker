@@ -257,7 +257,7 @@ describe("deleting a person's data (SET-08)", () => {
     expect((await call("POST", `/api/admin/people/${friend.id}/delete`, { owner: true }, {})).status).toBe(400);
     expect((await call("POST", `/api/admin/people/${friend.id}/delete`, { owner: true })).status).toBe(400);
     expect(users.rows.find((r) => r.id === friend.id)?.status).toBe("active");
-    expect(data.calls).toEqual([]); // not even blocked
+    expect(data.calls).toEqual([]); // not even looked at
   });
 
   it("[AC-SET-08.5] an admin's data cannot be deleted: not their own, and not another admin's, even with the right email typed", async () => {

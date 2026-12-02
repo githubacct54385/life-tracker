@@ -155,8 +155,10 @@ function seedWorkouts(): WorkoutRecord[] {
  * It must never call `fetch` or any other network function (hard rule 7, AC-DEM-01.2).
  * All data here is synthetic (AC-DEM-01.3).
  */
-export function createDemoApi(options: { now?: () => Date } = {}): Api {
+export function createDemoApi(options: { now?: () => Date; role?: "admin" | "user" } = {}): Api {
   const now = options.now ?? (() => new Date());
+  // The demo person is the sample owner, an admin, so the Admin page works on sample people. A test can ask for an ordinary person, to show the rest.
+  const role = options.role ?? "admin";
   let readings = seedReadings();
   let nextId = 200;
   let gifts = seedGifts();
@@ -474,7 +476,7 @@ export function createDemoApi(options: { now?: () => Date } = {}): Api {
     },
 
     async getMe() {
-      return { role: "admin" as const };
+      return { role };
     },
 
     async listPeople() {
@@ -508,6 +510,12 @@ export function createDemoApi(options: { now?: () => Date } = {}): Api {
       people = people.filter((p) => p.id !== id); // only in this page's memory: the demo deletes nothing real
       invites = invites.filter((i) => i.email !== found.email);
       return { status: "deleted" };
+    },
+
+    async deleteMyData(email) {
+      // Nothing is deleted or sent anywhere: the demo only shows how it works. An admin is refused like the real one.
+      if (role === "admin") return { status: "cannot_delete_admin" };
+      return email.trim().toLowerCase() === "sample.person@example.test" ? { status: "deleted", on: now().toISOString().slice(0, 10) } : { status: "confirmation_mismatch" };
     },
 
     async listServiceIntervals() {

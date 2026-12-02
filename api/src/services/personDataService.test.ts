@@ -15,18 +15,18 @@ async function setup() {
     order.push(`file ${key}`);
     return realDelete(key);
   };
-  const service = createPersonDataService({ ...data, lockOut: (id) => (order.push("lock"), data.lockOut(id)), eraseRows: (id) => (order.push("erase rows"), data.eraseRows(id)) }, store);
+  const service = createPersonDataService({ ...data, exists: (id) => (order.push("exists"), data.exists(id)), eraseRows: (id) => (order.push("erase rows"), data.eraseRows(id)) }, store);
   return { users, person, data, store, service, order };
 }
 
 describe("erasing one person (SET-08, SET-09)", () => {
-  it("[AC-SET-08.5] blocks the person first, then deletes their files, then every row and the person in one step", async () => {
+  it("[AC-SET-08.5] checks the person is there, then deletes their files, then every row and the person in one step", async () => {
     const { service, person, data, store, order, users } = await setup();
     data.documents.set(person.id, ["1/a", "1/b"]);
     store.files.set("1/a", { bytes: new Uint8Array([1]), contentType: "application/pdf" });
     store.files.set("1/b", { bytes: new Uint8Array([2]), contentType: "application/pdf" });
     expect(await service.deleteEverything(person.id)).toBe("deleted");
-    expect(order).toEqual(["lock", "file 1/a", "file 1/b", "erase rows"]);
+    expect(order).toEqual(["exists", "file 1/a", "file 1/b", "erase rows"]);
     expect([...store.files.keys()]).toEqual([]);
     expect(users.rows).toEqual([]);
   });
@@ -34,7 +34,7 @@ describe("erasing one person (SET-08, SET-09)", () => {
   it("[AC-SET-08.5] a person who is not there is 'not_found' and nothing is touched", async () => {
     const { service, order, store } = await setup();
     expect(await service.deleteEverything(999)).toBe("not_found");
-    expect(order).toEqual(["lock"]);
+    expect(order).toEqual(["exists"]);
     expect(store.files.size).toBe(0);
   });
 
@@ -46,7 +46,7 @@ describe("erasing one person (SET-08, SET-09)", () => {
     await expect(service.deleteEverything(person.id)).rejects.toThrow("storage unavailable");
     expect(users.rows).toHaveLength(1);
     expect(data.documents.get(person.id)).toEqual(["1/a"]);
-    expect(users.rows[0]!.status).toBe("removed"); // blocked, so nothing new arrives, and still there to finish
+    expect(users.rows[0]!.status).toBe("active"); // still there and still able to sign in, to try again
     store.failDeletes = false;
     expect(await service.deleteEverything(person.id)).toBe("deleted");
     expect(users.rows).toEqual([]);
@@ -68,7 +68,7 @@ describe("erasing one person (SET-08, SET-09)", () => {
     data.lateKeys = ["1/late"];
     store.files.set("1/late", { bytes: new Uint8Array([3]), contentType: "application/pdf" });
     await service.deleteEverything(person.id);
-    expect(order).toEqual(["lock", "erase rows", "file 1/late"]);
+    expect(order).toEqual(["exists", "erase rows", "file 1/late"]);
     expect(store.files.size).toBe(0);
   });
 

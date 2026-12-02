@@ -3,6 +3,7 @@ import {
   adminPersonSchema,
   availabilityResponseSchema,
   inviteResponseSchema,
+  deleteMyDataResponseSchema,
   meResponseSchema,
   documentListResponseSchema,
   giftListResponseSchema,
@@ -62,7 +63,7 @@ export interface ClientOptions {
 }
 
 /** Where a signed-out person goes. Not from the pages that are for signed-out people, so they do not loop. */
-const SIGNED_OUT_PAGES = ["/login", "/no-access"];
+const SIGNED_OUT_PAGES = ["/login", "/no-access", "/data-deleted", "/privacy"];
 function goToLogin(): void {
   if (typeof window !== "undefined" && !SIGNED_OUT_PAGES.includes(window.location.pathname)) window.location.assign("/login");
 }
@@ -277,6 +278,13 @@ export function createClient(
       if (response.status === 400) return { status: "confirmation_mismatch" };
       if (response.status === 409) return { status: ((await response.json()) as { error?: string }).error === "cannot_delete_admin" ? "cannot_delete_admin" : "confirmation_mismatch" };
       return { status: "deleted" };
+    },
+    async deleteMyData(email) {
+      const response = await send("/api/me/delete", jsonBody("POST", { email }), [400, 404, 409]);
+      if (response.status === 404) return { status: "confirmation_mismatch" }; // not told apart: nothing was deleted
+      if (response.status === 400) return { status: "confirmation_mismatch" };
+      if (response.status === 409) return { status: ((await response.json()) as { error?: string }).error === "cannot_delete_admin" ? "cannot_delete_admin" : "confirmation_mismatch" };
+      return { status: "deleted", on: deleteMyDataResponseSchema.parse(await response.json()).on };
     },
     async listServiceIntervals() {
       return serviceIntervalListResponseSchema.parse(await request("/api/maintenance/intervals"));
