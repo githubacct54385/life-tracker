@@ -282,3 +282,25 @@ describe("cancelling an invitation on the Admin page (SET-08)", () => {
     expect(screen.queryByRole("alert")).toBeNull(); // the failure note went away with the next action
   });
 });
+
+describe("inviting again after cancelling, and renewing, on the Admin page (SET-08)", () => {
+  it("[AC-SET-08.10][AC-SET-08.2] after Cancel invite, inviting the same address again works and shows the message to copy again", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole("button", { name: "Cancel invite for waiting.person@example.test" }));
+    await screen.findByText("The invitation for waiting.person@example.test was cancelled.");
+    await user.type(screen.getByLabelText("Their Google email"), "waiting.person@example.test");
+    await user.click(screen.getByRole("button", { name: "Invite" }));
+    expect((await screen.findAllByRole("status"))[0]!.textContent).toContain("Invited waiting.person@example.test");
+    expect((screen.getByLabelText("Message to send to waiting.person@example.test") as HTMLTextAreaElement).value).toBe(inviteMessage(SITE, "waiting.person@example.test", 14));
+    expect(screen.getByText("waiting.person@example.test", { selector: "p" })).toBeTruthy(); // it is back under Invitations
+  });
+
+  it("[AC-SET-08.2] Renew invite on a waiting invitation shows the message to copy again, and does not add a second invitation", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole("button", { name: "Renew invite for waiting.person@example.test" }));
+    expect((screen.getByLabelText("Message to send to waiting.person@example.test") as HTMLTextAreaElement).value).toBe(inviteMessage(SITE, "waiting.person@example.test", 14));
+    expect(screen.getAllByText("waiting.person@example.test", { selector: "p" })).toHaveLength(1);
+  });
+});

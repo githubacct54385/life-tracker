@@ -375,3 +375,44 @@ describe("cancelling an invitation (SET-08)", () => {
     expect(await waiting(call)).toEqual(["stays@example.test"]);
   });
 });
+
+describe("inviting again after cancelling, and renewing (SET-08)", () => {
+  const invite = (call: ReturnType<typeof setup>["call"], email: string) => call("POST", "/api/admin/invites", { owner: true }, { email });
+  type Listed = { invites: { id: number; email: string; state: string; expiresAt: string }[] };
+  const listed = async (call: ReturnType<typeof setup>["call"]) => ((await (await call("GET", "/api/admin/people", { owner: true })).json()) as Listed).invites;
+
+  it("[AC-SET-08.10][AC-SET-08.2] after an invitation is cancelled the same address can be invited again at once, with a fresh 14 days, and then signs in", async () => {
+    const clock = { now: new Date("2026-12-01T12:00:00Z") };
+    const { call, users } = setup(clock);
+    const first = (await (await invite(call, "again@example.test")).json()) as { invite: { id: number } };
+    expect((await call("POST", `/api/admin/invites/${first.invite.id}/cancel`, { owner: true })).status).toBe(200);
+    clock.now = new Date(clock.now.getTime() + 3 * DAY);
+    const second = await invite(call, "again@example.test");
+    expect(second.status).toBe(201);
+    expect(((await second.json()) as { invite: { expiresAt: string } }).invite.expiresAt).toBe("2026-12-18T12:00:00.000Z"); // 14 days from the new invitation, not the old one
+    expect(await listed(call)).toEqual([expect.objectContaining({ email: "again@example.test", state: "open" })]);
+    expect(await users.redeem("again@example.test")).toBeDefined(); // the cancelled address can sign in with the new invitation
+  });
+
+  it("[AC-SET-08.10][AC-SET-08.2] an expired invitation can be cancelled and the address invited again, with no 'already invited' refusal", async () => {
+    const clock = { now: new Date("2026-12-01T12:00:00Z") };
+    const { call } = setup(clock);
+    const first = (await (await invite(call, "late@example.test")).json()) as { invite: { id: number } };
+    clock.now = new Date(clock.now.getTime() + 15 * DAY);
+    expect((await listed(call))[0]!.state).toBe("expired");
+    expect((await call("POST", `/api/admin/invites/${first.invite.id}/cancel`, { owner: true })).status).toBe(200);
+    expect((await invite(call, "late@example.test")).status).toBe(201);
+    expect(await listed(call)).toEqual([expect.objectContaining({ email: "late@example.test", state: "open", expiresAt: "2026-12-30T12:00:00.000Z" })]);
+  });
+
+  it("[AC-SET-08.2] renewing an open invitation keeps one invitation, with the same id, and gives it a fresh 14 days", async () => {
+    const clock = { now: new Date("2026-12-01T12:00:00Z") };
+    const { call, users } = setup(clock);
+    const first = (await (await invite(call, "renew@example.test")).json()) as { invite: { id: number } };
+    clock.now = new Date(clock.now.getTime() + 5 * DAY);
+    const again = await invite(call, "renew@example.test");
+    expect(again.status).toBe(201);
+    expect(((await again.json()) as { invite: { id: number; expiresAt: string } }).invite).toMatchObject({ id: first.invite.id, expiresAt: "2026-12-20T12:00:00.000Z" });
+    expect(users.invites).toHaveLength(1);
+  });
+});
