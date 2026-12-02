@@ -2,7 +2,7 @@
 // check comes first for every admin route and every method: anyone who is not an admin gets "not found", the same answer as a path
 // that does not exist, so nobody learns the page is there (AC-SET-08.1). The role is read from the person's row on every request.
 import { Hono } from "hono";
-import { adminPeopleResponseSchema, adminPersonSchema, inviteRequestSchema, inviteResponseSchema, meResponseSchema } from "@life-tracker/shared";
+import { deleteDataRequestSchema, adminPeopleResponseSchema, adminPersonSchema, inviteRequestSchema, inviteResponseSchema, meResponseSchema } from "@life-tracker/shared";
 import type { AdminService } from "../services/adminService.js";
 import type { PeopleService } from "../services/peopleService.js";
 import type { Logger } from "../telemetry/logger.js";
@@ -14,7 +14,7 @@ export interface AdminDeps {
 }
 
 const parseId = (raw: string): number | undefined => (/^[1-9]\d{0,15}$/.test(raw) ? Number(raw) : undefined);
-const REFUSALS = { not_found: 404, cannot_remove_admin: 409, already_a_person: 409 } as const;
+const REFUSALS = { not_found: 404, cannot_remove_admin: 409, already_a_person: 409, cannot_delete_admin: 409, confirmation_mismatch: 409 } as const;
 
 /** Who the signed-in person is: just the role, so a screen knows whether to show the Admin entry. It decides nothing on its own. */
 export function meRoutes({ people }: Pick<AdminDeps, "people">): Hono {
@@ -63,6 +63,16 @@ export function adminRoutes({ logger, admin, people }: AdminDeps): Hono {
       return c.json(adminPersonSchema.parse(result.value));
     });
   }
+
+  routes.post("/people/:id/delete", async (c) => {
+    const id = parseId(c.req.param("id"));
+    const body = deleteDataRequestSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (id === undefined || !body.success) return c.json({ error: "invalid_request" }, 400);
+    const result = await admin.deleteData(id, body.data.email);
+    if (!result.ok) return c.json({ error: result.error }, REFUSALS[result.error]);
+    logger.info("admin.delete_data");
+    return c.json({ deleted: true });
+  });
 
   return routes;
 }

@@ -1,11 +1,14 @@
 // SET-08: the Admin routes through the whole API, with in-memory people. An admin is the owner (Cloudflare Access today) and an ordinary
 // person is signed in with a session cookie made with the test's own key. Synthetic data only.
-import { REQUEST_GUARD_HEADER, REQUEST_GUARD_VALUE, adminPeopleResponseSchema, inviteMessage } from "@life-tracker/shared";
+import { REQUEST_GUARD_HEADER, REQUEST_GUARD_VALUE, adminPeopleResponseSchema, deletionMessage, inviteMessage } from "@life-tracker/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 import { readGoogleConfig } from "./auth/google/oidc.js";
 import { startSession } from "./auth/google/session.js";
 import { createAdminService } from "./services/adminService.js";
+import { createPersonDataService } from "./services/personDataService.js";
+import { fakeDocumentStore } from "./testing/fakeDocuments.js";
+import { fakePersonData } from "./testing/fakePersonData.js";
 import { createGiftService } from "./services/giftService.js";
 import { createMaintenanceService } from "./services/maintenanceService.js";
 import { createOdometerService } from "./services/odometerService.js";
@@ -36,6 +39,8 @@ beforeAll(async () => {
 function setup(clock: { now: Date } = { now: new Date() }) {
   const lines: string[] = [];
   const users = fakeUsers(() => clock.now);
+  const data = fakePersonData(users);
+  const store = fakeDocumentStore();
   const app = createApp({
     logger: createLogger((_level: string, line: string) => lines.push(line)),
     checkDatabase: async () => true,
@@ -46,7 +51,7 @@ function setup(clock: { now: Date } = { now: new Date() }) {
     maintenance: createMaintenanceService(fakeMaintenanceRepo()),
     people: createPeopleService(users),
     signIn: createSignInService(users, users, { now: () => clock.now }),
-    admin: createAdminService(users, users, users, { now: () => clock.now }),
+    admin: createAdminService(users, users, users, createPersonDataService(data, store), { now: () => clock.now }),
     keys: issuer.keys,
   });
   type As = { owner?: true; session?: string };
@@ -65,7 +70,7 @@ function setup(clock: { now: Date } = { now: new Date() }) {
     const line = await startSession(made.id, readGoogleConfig(SETTINGS)!.sessionKey);
     return { id: made.id, session: `lt_session=${line.split(";")[0]!.split("=").slice(1).join("=")}` };
   }
-  return { app, call, users, lines, person, clock };
+  return { app, call, users, lines, person, clock, data, store };
 }
 
 describe("the Admin page's API is for admins only (SET-08)", () => {
@@ -225,5 +230,86 @@ describe("the audit log (SET-08)", () => {
     await call("POST", "/api/admin/people/999/remove", { owner: true });
     await call("POST", "/api/admin/invites", { owner: true }, { email: "bad" });
     expect(users.audit).toEqual([]);
+  });
+});
+
+describe("deleting a person's data (SET-08)", () => {
+  it("[AC-SET-08.5] an admin types the person's email and everything about them goes: their row, their documents' files and their invitation, and the answer says so", async () => {
+    const { call, users, person, data, store } = setup();
+    const friend = await person("friend@example.test");
+    data.documents.set(friend.id, [`${friend.id}/one`]);
+    store.files.set(`${friend.id}/one`, { bytes: new Uint8Array([1]), contentType: "application/pdf" });
+    const response = await call("POST", `/api/admin/people/${friend.id}/delete`, { owner: true }, { email: "  Friend@Example.TEST " });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ deleted: true });
+    expect(users.rows.find((r) => r.id === friend.id)).toBeUndefined();
+    expect(store.files.size).toBe(0);
+    expect((await call("GET", "/api/odometer", { session: friend.session })).status).toBe(401); // the session now names no one
+  });
+
+  it("[AC-SET-08.5] the typed email must match: a different one, or none, deletes nothing", async () => {
+    const { call, users, person, data } = setup();
+    const friend = await person("friend@example.test");
+    for (const email of ["other@example.test", "friend@example", ""]) {
+      const response = await call("POST", `/api/admin/people/${friend.id}/delete`, { owner: true }, { email });
+      expect(response.status, email).toBe(email === "" ? 400 : 409);
+    }
+    expect((await call("POST", `/api/admin/people/${friend.id}/delete`, { owner: true }, {})).status).toBe(400);
+    expect((await call("POST", `/api/admin/people/${friend.id}/delete`, { owner: true })).status).toBe(400);
+    expect(users.rows.find((r) => r.id === friend.id)?.status).toBe("active");
+    expect(data.calls).toEqual([]); // not even blocked
+  });
+
+  it("[AC-SET-08.5] an admin's data cannot be deleted: not their own, and not another admin's, even with the right email typed", async () => {
+    const { call, users, person, data } = setup();
+    await call("GET", "/api/admin/people", { owner: true });
+    const ownerId = users.rows.find((r) => r.email === OWNER)!.id;
+    const second = await person("second-admin@example.test", "admin");
+    for (const [who, target, email] of [
+      [{ owner: true as const }, ownerId, OWNER],
+      [{ owner: true as const }, second.id, "second-admin@example.test"],
+      [{ session: second.session }, ownerId, OWNER],
+      [{ session: second.session }, second.id, "second-admin@example.test"],
+    ] as const) {
+      const response = await call("POST", `/api/admin/people/${target}/delete`, who, { email });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: "cannot_delete_admin" });
+    }
+    expect(users.rows).toHaveLength(2 + 0);
+    expect(data.calls).toEqual([]);
+  });
+
+  it("[AC-SET-08.5] a person who does not exist, or an id that is not an id, is refused", async () => {
+    const { call } = setup();
+    expect((await call("POST", "/api/admin/people/999/delete", { owner: true }, { email: "x@example.test" })).status).toBe(404);
+    for (const id of ["0", "abc", "1.5"]) expect((await call("POST", `/api/admin/people/${id}/delete`, { owner: true }, { email: "x@example.test" })).status, id).toBe(400);
+  });
+
+  it("[AC-SET-08.6] the deletion is recorded by user id, with no email, and a refused one leaves no record", async () => {
+    const { call, users, person, lines } = setup();
+    const friend = await person("friend@example.test");
+    await call("POST", `/api/admin/people/${friend.id}/delete`, { owner: true }, { email: "wrong@example.test" });
+    expect(users.audit).toEqual([]);
+    await call("POST", `/api/admin/people/${friend.id}/delete`, { owner: true }, { email: "friend@example.test" });
+    expect(users.audit.map((a) => [a.action, a.targetId])).toEqual([["delete_data", friend.id]]);
+    expect(JSON.stringify(users.audit)).not.toContain("@");
+    expect(lines.join("\n")).not.toMatch(/@example\.test/);
+  });
+
+  it("[AC-SET-08.5] if the file store is down, the answer is 'unavailable', the person is not deleted, and trying again works", async () => {
+    const { call, users, person, data, store } = setup();
+    const friend = await person("friend@example.test");
+    data.documents.set(friend.id, [`${friend.id}/one`]);
+    store.failDeletes = true;
+    const first = await call("POST", `/api/admin/people/${friend.id}/delete`, { owner: true }, { email: "friend@example.test" });
+    expect(first.status).toBeGreaterThanOrEqual(500);
+    expect(users.rows.find((r) => r.id === friend.id)).toBeDefined();
+    store.failDeletes = false;
+    expect((await call("POST", `/api/admin/people/${friend.id}/delete`, { owner: true }, { email: "friend@example.test" })).status).toBe(200);
+    expect(users.rows.find((r) => r.id === friend.id)).toBeUndefined();
+  });
+
+  it("[AC-SET-08.5] the message to copy gives the date and says deleted data cannot come back", () => {
+    expect(deletionMessage("Dec 2, 2026")).toBe("Your Life Tracker account and all the data in it were deleted on Dec 2, 2026. Deleted data cannot be brought back. If you want to use Life Tracker again, ask for a new invite.");
   });
 });

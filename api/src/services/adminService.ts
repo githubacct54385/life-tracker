@@ -5,12 +5,13 @@ import { INVITE_OPEN_DAYS, type AdminInvite, type AdminPeopleResponse, type Admi
 import { currentUserId } from "../repositories/requestPerson.js";
 import { auditRepository, type AuditRepository } from "../repositories/auditRepository.js";
 import { inviteRepository, type InviteRepository, type InviteRow } from "../repositories/inviteRepository.js";
+import { personDataService, type PersonDataService } from "./personDataService.js";
 import { userRepository, type UserRepository } from "../repositories/userRepository.js";
 
 const DAY_MS = 86_400_000;
 
 /** Why an admin action was refused. The handler turns each into a fixed answer. */
-export type AdminRefusal = "not_found" | "cannot_remove_admin" | "already_a_person";
+export type AdminRefusal = "not_found" | "cannot_remove_admin" | "already_a_person" | "cannot_delete_admin" | "confirmation_mismatch";
 export type AdminResult<T> = { ok: true; value: T } | { ok: false; error: AdminRefusal };
 
 export interface AdminService {
@@ -22,9 +23,15 @@ export interface AdminService {
   removeAccess(targetId: number): Promise<AdminResult<AdminPerson>>;
   /** Lets a removed person back in. */
   restoreAccess(targetId: number): Promise<AdminResult<AdminPerson>>;
+  /**
+   * Permanently deletes a person's data and the person (AC-SET-08.5). `typedEmail` must be the person's own email. Never an admin: not
+   * another admin, and not the admin asking (an admin leaves only by the owner changing the database, ADR-0026). The action is recorded
+   * first, so a person whose data is gone still leaves a line (by user id; the line loses its pointer to them when they are deleted).
+   */
+  deleteData(targetId: number, typedEmail: string): Promise<AdminResult<null>>;
 }
 
-export function createAdminService(users: UserRepository, invites: InviteRepository, audit: AuditRepository, options: { now?: () => Date } = {}): AdminService {
+export function createAdminService(users: UserRepository, invites: InviteRepository, audit: AuditRepository, personData: PersonDataService, options: { now?: () => Date } = {}): AdminService {
   const now = options.now ?? (() => new Date());
   const toInvite = (row: InviteRow): AdminInvite => ({
     id: row.id,
@@ -75,7 +82,16 @@ export function createAdminService(users: UserRepository, invites: InviteReposit
       await audit.record(currentUserId(), "restore_access", targetId);
       return { ok: true, value: (await personById(targetId))! };
     },
+
+    async deleteData(targetId, typedEmail) {
+      const target = (await users.listForAdmin()).find((p) => p.id === targetId);
+      if (!target) return { ok: false, error: "not_found" };
+      if (target.role === "admin") return { ok: false, error: "cannot_delete_admin" };
+      if (typedEmail.trim().toLowerCase() !== target.email) return { ok: false, error: "confirmation_mismatch" };
+      await audit.record(currentUserId(), "delete_data", targetId);
+      return (await personData.deleteEverything(targetId)) === "deleted" ? { ok: true, value: null } : { ok: false, error: "not_found" };
+    },
   };
 }
 
-export const adminService = createAdminService(userRepository, inviteRepository, auditRepository);
+export const adminService = createAdminService(userRepository, inviteRepository, auditRepository, personDataService);

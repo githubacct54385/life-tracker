@@ -55,8 +55,19 @@ export function inviteMessage(siteAddress: string, email: string, days: number =
 }
 
 /** Why an admin action was refused, as a fixed word, so the page can say it in plain language. */
-export const adminRefusalSchema = z.object({ error: z.enum(["not_found", "invalid_request", "cannot_remove_admin", "already_a_person"]) });
+export const adminRefusalSchema = z.object({ error: z.enum(["not_found", "invalid_request", "cannot_remove_admin", "already_a_person", "cannot_delete_admin", "confirmation_mismatch"]) });
 
 /** What the browser gets back from the Admin actions. A refusal is an answer, not a failure, so the page can say it in plain words. */
 export type InvitePersonResult = { status: "invited"; invite: AdminInvite } | { status: "already_a_person" } | { status: "invalid" };
 export type AccessChangeResult = { status: "changed"; person: AdminPerson } | { status: "cannot_remove_admin" } | { status: "not_found" };
+
+/** What an admin sends to delete a person's data: the person's email, typed again, so a wrong click cannot delete anyone (AC-SET-08.5). */
+export const deleteDataRequestSchema = z.object({ email: z.string().trim().toLowerCase().min(1).max(254) });
+export type DeleteDataRequest = z.infer<typeof deleteDataRequestSchema>;
+
+export type DeleteDataResult = { status: "deleted" } | { status: "cannot_delete_admin" } | { status: "confirmation_mismatch" } | { status: "not_found" };
+
+/** The message the admin copies to tell the person that their data is gone (the app sends them nothing). `date` is already written out, for example "Dec 2, 2026". */
+export function deletionMessage(date: string): string {
+  return `Your Life Tracker account and all the data in it were deleted on ${date}. Deleted data cannot be brought back. If you want to use Life Tracker again, ask for a new invite.`;
+}

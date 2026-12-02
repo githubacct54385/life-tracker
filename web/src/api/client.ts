@@ -271,6 +271,13 @@ export function createClient(
     async restoreAccess(id) {
       return changeAccess(id, "restore");
     },
+    async deletePersonData(id, email) {
+      const response = await send(`/api/admin/people/${id}/delete`, jsonBody("POST", { email }), [400, 404, 409]);
+      if (response.status === 404) return { status: "not_found" };
+      if (response.status === 400) return { status: "confirmation_mismatch" };
+      if (response.status === 409) return { status: ((await response.json()) as { error?: string }).error === "cannot_delete_admin" ? "cannot_delete_admin" : "confirmation_mismatch" };
+      return { status: "deleted" };
+    },
     async listServiceIntervals() {
       return serviceIntervalListResponseSchema.parse(await request("/api/maintenance/intervals"));
     },

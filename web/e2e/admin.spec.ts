@@ -24,6 +24,7 @@ async function mock(page: Page) {
   ];
   await page.route("**/api/me", (r) => r.fulfill({ json: { role: "admin" } }));
   await page.route("**/api/admin/people", (r) => r.fulfill({ json: { people, invites } }));
+  await page.route("**/api/admin/people/*/delete", (r) => r.fulfill({ json: { deleted: true } }));
   await page.route("**/api/admin/invites", (r) => r.fulfill({ status: 201, json: { invite: { id: 9, email: "friend@example.test", createdAt: iso(0), expiresAt: iso(-14), state: "open" } } }));
 }
 
@@ -39,6 +40,8 @@ test("[AC-SET-08.8] the Admin page fits at 360, 768 and 1280 px with nothing scr
     await page.getByLabel("Their Google email").fill("friend@example.test");
     await page.getByRole("button", { name: "Invite", exact: true }).click();
     await expect(page.getByLabel("Message to send to friend@example.test")).toBeVisible();
+    await page.getByRole("button", { name: "Delete data for sample.person@example.test" }).click(); // the typed-email confirmation fits too
+    await expect(page.getByRole("form", { name: "Confirm deleting the data of sample.person@example.test" })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `${width}px`).toBeLessThanOrEqual(0);
   }
@@ -50,7 +53,7 @@ test("[AC-SET-08.8] every control on the Admin page can be reached and used with
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/settings/admin");
   await expect(page.getByRole("heading", { name: "Admin" })).toBeVisible();
-  const wanted = ["Their Google email", "Invite", "Remove access for sample.person@example.test", "Restore access for former.member@example.test", "Renew invite for waiting.person@example.test", "Invite again for late.person@example.test"];
+  const wanted = ["Their Google email", "Invite", "Remove access for sample.person@example.test", "Restore access for former.member@example.test", "Renew invite for waiting.person@example.test", "Invite again for late.person@example.test", "Delete data for sample.person@example.test", "Delete data for former.member@example.test"];
   const reached = new Set<string>();
   // The Invite button waits for something to be typed, so type first; then Tab through everything from the field.
   await page.getByLabel("Their Google email").fill("friend@example.test");
@@ -68,6 +71,16 @@ test("[AC-SET-08.8] every control on the Admin page can be reached and used with
   await page.getByLabel("Their Google email").fill("friend@example.test");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("status")).toContainText("Invited friend@example.test");
+  // Deleting a person's data is also done without a mouse: open the confirmation, type their email, and press the button.
+  await page.getByRole("button", { name: "Delete data for sample.person@example.test" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab"); // the confirmation opens right after the button, so the next stop is its field
+  await expect(page.getByLabel("Type sample.person@example.test to confirm")).toBeFocused();
+  await page.keyboard.type("sample.person@example.test");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Delete data permanently" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText("Deleted sample.person@example.test's data and account");
   // Each control is big enough to tap.
   for (const name of wanted.slice(1)) expect((await page.getByRole("button", { name }).first().boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
 });
@@ -82,6 +95,8 @@ for (const scheme of ["light", "dark"] as const) {
     await page.getByLabel("Their Google email").fill("friend@example.test");
     await page.getByRole("button", { name: "Invite", exact: true }).click();
     await expect(page.getByLabel("Message to send to friend@example.test")).toBeVisible();
+    await page.getByRole("button", { name: "Delete data for sample.person@example.test" }).click(); // with the confirmation open
+    await expect(page.getByRole("form", { name: "Confirm deleting the data of sample.person@example.test" })).toBeVisible();
     const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(result.violations.map((v) => `${scheme}: ${v.id}: ${v.nodes[0]?.html.slice(0, 90)}`)).toEqual([]);
   });
