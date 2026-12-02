@@ -21,7 +21,7 @@ The smoke test identity (ADR-0023) must keep working through step 6. Decide in S
 - **Step 1 and 2:** seed owner-shaped rows **before** migrating (a reading, a service with a document), run the migration, and check the backfill left every row with the owner's `user_id` and the app still shows all of it. The seed script supports a reset to try again.
 - **Step 3:** run the `NOT NULL` migration against a database that has rows from two people (done by `requirePersonMigration.int.test.ts` in CI). On staging, open the staging site once as the owner before the Release, so the admin row exists.
 - **Step 4 to 7:** sign in with a second Google account, invite it, remove it, delete its data, and check the owner's data is untouched. Run the "person A cannot reach person B" tests against the real database.
-- **Cutover (step 6):** staging keeps Access in front as an extra layer. The cutover is therefore rehearsed on a second Worker route or by temporarily disabling the staging Access application, then re-enabling it.
+- **Cutover (step 6):** staging keeps Access in front as an extra layer. The cutover is rehearsed on staging by adding a **Bypass for everyone** rule below the smoke token's Service Auth rule on the staging Access application (steps in `docs/staging-setup.md` section 11), and undone by deleting that rule. On staging, Sign out already goes to the login page; production keeps the Access sign-out until its own cutover.
 
 ## Checks before each production Release
 

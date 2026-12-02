@@ -8,7 +8,7 @@ import { Page } from "../pages/Page";
 import { Button } from "../ui/Button";
 import { BUILD, versionText, type BuildInfo } from "../version";
 import {
-  SIGN_OUT_URL,
+  signOutUrl,
   applyTheme,
   loadPreferences,
   savePreferences,
@@ -221,7 +221,7 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
             )}
           </p>
           <a
-            href={SIGN_OUT_URL}
+            href={signOutUrl(build.environment)}
             // The saved grocery list is deleted from this phone before signing out (ADR-0027, AC-GRO-02.5). Then the Google sign-in session
             // is ended (SET-07, AC-SET-07.3), and then the Cloudflare Access sign-out as before: Access is still the outer door until the cutover,
             // when this will go to the login page instead (docs/multi-person-plan.md step 6).
@@ -230,7 +230,7 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
               void clearGroceryDevice(groceries)
                 .then(() => api.signOut())
                 .catch(() => undefined)
-                .finally(() => navigate(SIGN_OUT_URL));
+                .finally(() => navigate(signOutUrl(build.environment)));
             }}
             className="block rounded-lg border border-line px-4 py-2.5 text-center font-bold text-ink">
             Sign out

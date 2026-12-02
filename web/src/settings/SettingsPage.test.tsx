@@ -46,6 +46,31 @@ describe("settings", () => {
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/cdn-cgi/access/logout"));
   });
 
+  it("[AC-SET-07.10] on staging, Sign out ends the session and goes to the login page (even if ending it fails); production and local builds still go to the Access sign-out", async () => {
+    const where = async (environment: "production" | "staging" | "local", signOut: Api["signOut"]) => {
+      const navigate = vi.fn();
+      render(
+        <MemoryRouter>
+          <ApiProvider api={{ ...createDemoApi(), signOut }}>
+            <SettingsPage navigate={navigate} build={buildInfo({ VITE_APP_ENV: environment })} />
+          </ApiProvider>
+        </MemoryRouter>,
+      );
+      const link = screen.getByRole("link", { name: "Sign out" });
+      await userEvent.click(link);
+      await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+      const result = { href: link.getAttribute("href"), went: navigate.mock.calls[0]![0] as string };
+      cleanup();
+      return result;
+    };
+    const ended = vi.fn(async () => undefined);
+    expect(await where("staging", ended)).toEqual({ href: "/login", went: "/login" });
+    expect(ended).toHaveBeenCalledTimes(1); // the app's own session is ended first
+    expect(await where("staging", async () => Promise.reject(new Error("offline")))).toEqual({ href: "/login", went: "/login" });
+    expect(await where("production", async () => undefined)).toEqual({ href: "/cdn-cgi/access/logout", went: "/cdn-cgi/access/logout" });
+    expect(await where("local", async () => undefined)).toEqual({ href: "/cdn-cgi/access/logout", went: "/cdn-cgi/access/logout" });
+  });
+
   it("[AC-SET-01.1] in demo mode settings never touches the network, so it works there (the Admin check goes to the demo API)", async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
