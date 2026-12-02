@@ -30,7 +30,7 @@ If these documents conflict with a request, say so and ask. Do not silently pick
 6. **No private data in logs or telemetry.** All logging goes through `telemetry/logger.ts` and its field allow-list.
 7. **Demo mode never calls the real API.**
 8. Commit with the GitHub noreply email only. `scripts/check-hygiene.sh` checks this in CI.
-9. **No test-only bypass in auth code.** The auth guard (`ownerGuard` today, the session guard after SET-07) never reads an environment flag. Tests sign synthetic tokens (Cloudflare Access now, Google ID tokens later) with a throwaway key and pass that key in (`api/src/testing/accessTokens.ts`, `web/e2e/support/accessKeys.mjs`).
+9. **No test-only bypass in auth code.** The auth guard (`ownerGuard` today, the session guard after SET-07) never reads an environment flag. Tests sign synthetic tokens (Cloudflare Access now, Google and Microsoft ID tokens later) with a throwaway key and pass that key in (`api/src/testing/accessTokens.ts`, `web/e2e/support/accessKeys.mjs`).
 10. **Never apply migrations from the app.** Only the release workflow (or a developer against a local database) runs them.
 
 ## Git, pull requests, and release

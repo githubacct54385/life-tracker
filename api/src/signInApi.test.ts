@@ -306,7 +306,7 @@ describe("sign in with Google, through the Worker (SET-07)", () => {
 });
 
 describe("the public surface (SET-07, SET-10)", () => {
-  it("[AC-SET-07.5] besides the health check, the only routes open to a signed-out visitor are the three sign-in routes, and every other route refuses with a 401", async () => {
+  it("[AC-SET-07.5][AC-SET-11.3] besides the health check, the only routes open to a signed-out visitor are the sign-in routes (Google and Microsoft) and sign-out, and every other route refuses with a 401", async () => {
     const users = fakeUsers();
     const app = createApp({
       logger: createLogger(() => {}),
@@ -323,7 +323,7 @@ describe("the public surface (SET-07, SET-10)", () => {
     });
     const routes = app.routes.filter((r) => r.method !== "ALL").map((r) => `${r.method} ${r.path}`);
     const open = routes.filter((r) => r.includes("/api/auth/") || r.includes("/api/health"));
-    expect(open.filter((r) => r.includes("/api/auth/")).sort()).toEqual(["GET /api/auth/google/callback", "GET /api/auth/google/start", "POST /api/auth/signout"]);
+    expect(open.filter((r) => r.includes("/api/auth/")).sort()).toEqual(["GET /api/auth/google/callback", "GET /api/auth/google/start", "GET /api/auth/microsoft/callback", "GET /api/auth/microsoft/start", "POST /api/auth/signout"]);
     const closed = routes.filter((r) => !open.includes(r));
     expect(closed.length).toBeGreaterThan(30);
     for (const route of closed) {

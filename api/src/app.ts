@@ -5,6 +5,7 @@ import { authenticate, remoteKeys, type KeySource } from "./auth/accessGuard.js"
 import type { AccessSettings } from "./auth/accessConfig.js";
 import { requestGuard } from "./auth/requestGuard.js";
 import { readGoogleConfig, type GoogleDeps, type GoogleSettings } from "./auth/google/oidc.js";
+import type { MicrosoftSettings } from "./auth/microsoft/oidc.js";
 import { readSession } from "./auth/google/session.js";
 import { authRoutes } from "./handlers/authHandler.js";
 import { adminRoutes, meRoutes } from "./handlers/adminHandler.js";
@@ -61,10 +62,12 @@ export interface AppDeps {
   accessRequests?: AccessRequestService;
   /** Where to reach Google, and the clock, for the sign-in routes. Defaults to the real ones; tests pass their own token server and keys. */
   google?: Partial<GoogleDeps>;
+  /** The same for Microsoft sign-in (SET-11). */
+  microsoft?: Partial<GoogleDeps>;
 }
 
 /** The settings the app reads from the Worker: Cloudflare Access (the gate until the cutover) and Google sign-in (SET-07). */
-export type AppBindings = AccessSettings & GoogleSettings & AccessRequestSettings;
+export type AppBindings = AccessSettings & GoogleSettings & MicrosoftSettings & AccessRequestSettings;
 
 /** Route pattern as a log label: "/api/health" -> "api/health". Never the real URL, which could carry data. */
 function routeLabel(routePath: string, matched: boolean): string {
@@ -90,7 +93,7 @@ export function createApp(deps: AppDeps): Hono<{ Bindings: AppBindings }> {
 
   // SET-07: the routes a signed-out visitor needs to sign in. They are registered before the identity check on purpose: nobody has a
   // session yet. They read and write nothing but the sign-in cookies, and a test lists them as the only public routes besides health.
-  if (deps.signIn) app.route("/auth", authRoutes({ logger: deps.logger, signIn: deps.signIn, ...(deps.google ? { google: deps.google } : {}) }));
+  if (deps.signIn) app.route("/auth", authRoutes({ logger: deps.logger, signIn: deps.signIn, ...(deps.google ? { google: deps.google } : {}), ...(deps.microsoft ? { microsoft: deps.microsoft } : {}) }));
 
   // SET-05: the one public write route (and the read that tells the page whether the door is open). Like the sign-in routes it comes before
   // the identity check on purpose, and a test lists it as the only public write.

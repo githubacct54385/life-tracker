@@ -21,13 +21,14 @@ const at = (path: string) =>
   );
 
 describe("the login page (SET-07)", () => {
-  it("[AC-SET-10.2][AC-SET-07.1] has one way forward, 'Sign in with Google', which goes to the sign-in address, and says access is by invitation", () => {
+  it("[AC-SET-10.2][AC-SET-07.1][AC-SET-11.1] has two ways forward, Google and Microsoft, which go to their sign-in addresses, one way back, and says access is by invitation", () => {
     at("/login");
     expect(screen.getByRole("heading", { name: "Sign in to your account" })).toBeTruthy();
     const links = screen.getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual(["Sign in with Google", "Back to the homepage"]); // one way forward, and one way back
+    expect(links.map((l) => l.textContent)).toEqual(["Sign in with Google", "Sign in with Microsoft", "Back to the homepage"]); // two ways forward, and one way back
     expect(links[0]!.getAttribute("href")).toBe("/api/auth/google/start");
-    expect(links[1]!.getAttribute("href")).toBe("/");
+    expect(links[1]!.getAttribute("href")).toBe("/api/auth/microsoft/start");
+    expect(links[2]!.getAttribute("href")).toBe("/");
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(screen.getByText("Access is by invitation only.")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -162,7 +163,7 @@ describe("the privacy page (SET-09)", () => {
     for (const sentence of [
       "Deleted data can remain in those backups until the window passes.",
       "An admin cannot open anyone's health, mileage, giving or documents through the app.",
-      "The app stores no password (Google handles sign-in)",
+      "The app stores no password (Google or Microsoft handles sign-in)",
       "You see your own data and nobody else's.",
       "It holds no health data and no email",
       "Ask the person who invited you. They can delete your data from the Admin page.",

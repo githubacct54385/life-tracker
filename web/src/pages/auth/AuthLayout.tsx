@@ -21,3 +21,6 @@ export function AuthLayout({ title, children }: { title: string; children: React
 /** A link that looks like the app's primary button. It is a link because it takes the whole page to Google and back. */
 export const buttonLink = "inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-g700 px-4 py-3 font-bold text-white";
 export const SIGN_IN_PATH = "/api/auth/google/start";
+export const MICROSOFT_SIGN_IN_PATH = "/api/auth/microsoft/start";
+/** A link that looks like the app's secondary button: the second way in (SET-11). */
+export const secondaryLink = "inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-line px-4 py-3 font-bold text-ink";

@@ -3,6 +3,7 @@
 import { createApp, type AppDeps } from "./app.js";
 import type { AccessSettings } from "./auth/accessConfig.js";
 import type { GoogleSettings } from "./auth/google/oidc.js";
+import type { MicrosoftSettings } from "./auth/microsoft/oidc.js";
 import { signInService } from "./services/signInService.js";
 import { settingsService } from "./services/settingsService.js";
 import { accountService } from "./services/accountService.js";
@@ -23,7 +24,7 @@ import { peopleService } from "./services/peopleService.js";
 import { runWithDatabase, runWithDocuments, type DocumentBucket } from "./services/requestScope.js";
 import { logger } from "./telemetry/logger.js";
 
-export interface Env extends AccessSettings, GoogleSettings, AccessRequestSettings {
+export interface Env extends AccessSettings, GoogleSettings, MicrosoftSettings, AccessRequestSettings {
   /** Neon connection string for the app role. A Worker secret (never in the repo, never logged). */
   DATABASE_URL?: string;
   /** The private R2 bucket for maintenance documents (ADR-0024), bound by wrangler.jsonc. Never public. */

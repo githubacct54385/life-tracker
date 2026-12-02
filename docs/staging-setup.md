@@ -230,3 +230,22 @@ Both are free. The app works without them, but then "Request access" says "Reque
 
    `OWNER_EMAIL` (already set) is where the notice goes. Keep the two secrets out of every file and message. If one leaks, make a new one in the same place and set it again.
 4. Run the manual check AC-SET-05.8 in `docs/manual-checks.md`. Production gets its own widget and the same three settings in the Release that turns sign-in on for everyone ([multi-person-plan.md](multi-person-plan.md)).
+
+## 10. Microsoft sign-in (SET-11)
+
+The app can also sign people in with a **personal Microsoft account** (Outlook, Hotmail, Live, or any address registered as a Microsoft account). Work or school accounts are refused on purpose. It is free. Do it on **staging first**. Microsoft's pages change names now and then, so if a label differs, look for the same idea.
+
+1. Open the [Microsoft Entra admin center](https://entra.microsoft.com/) signed in with a personal Microsoft account (you can use yours). If it asks you to set up a directory, accept the free default. Go to **Entra ID, App registrations, New registration**.
+2. Name `Life Tracker staging`. Under **Supported account types** choose **Personal Microsoft accounts only**. Under **Redirect URI** choose the platform **Web** and enter the staging address followed by `/api/auth/microsoft/callback`, for example `https://life-tracker-staging.<your-subdomain>.workers.dev/api/auth/microsoft/callback`. Press **Register**.
+3. On the app's overview page copy the **Application (client) ID**.
+4. Open **Certificates & secrets, New client secret**. Give it a name and the longest lifetime offered. Copy the secret's **Value** at once (Microsoft shows it only once; do not copy the "Secret ID"). Put a reminder in your calendar for just before it expires: after that date Microsoft sign-in stops until you make a new secret.
+5. Open **API permissions** and check that Microsoft Graph has the delegated permissions `email`, `openid` and `profile` (add them if they are missing). No admin consent is needed for these.
+6. Give the staging Worker two new secrets, the same way as section 8 step 4 (`SESSION_KEY` is already there and is shared with Google sign-in):
+
+   | Name | Value |
+   |---|---|
+   | `MICROSOFT_CLIENT_ID` | the Application (client) ID from step 3 |
+   | `MICROSOFT_CLIENT_SECRET` | the secret's Value from step 4 |
+
+   Keep the secret out of every file and message. If it leaks, delete it in the same screen, make a new one and set the Worker secret again. Until both secrets are set, the "Sign in with Microsoft" button leads to "Sign-in is not available right now" and Google sign-in is unaffected.
+7. Run the manual check AC-SET-11.7 in `docs/manual-checks.md`. Production gets its own app registration later (with the live address in step 2), in the same Release that turns sign-in on for everyone. Do not reuse the staging registration for production.
