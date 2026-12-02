@@ -98,7 +98,7 @@ export function createClient(
       }
     }
     if (response.status === WAKE_STATUS) await noteUnavailable(response);
-    if (response.status === 401) onSignedOut();
+    if (response.status === 401 && !accepted.includes(401)) onSignedOut(); // a caller that accepts 401 is asking "am I signed in?", so it is not sent to the login page
     if (!response.ok && !accepted.includes(response.status)) throw new ApiError(response.status);
     return response;
   }
@@ -255,6 +255,11 @@ export function createClient(
     },
     async signOut() {
       await send("/api/auth/signout", { method: "POST" });
+    },
+    async checkSignedIn() {
+      const response = await send("/api/me", {}, [401]);
+      await response.text().catch(() => undefined); // read the body to the end, so the request is finished and the browser's network goes quiet
+      return response.ok;
     },
     async getMe() {
       return meResponseSchema.parse(await request("/api/me"));

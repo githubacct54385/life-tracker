@@ -44,7 +44,7 @@ test("[AC-SET-05.1][AC-SET-05.2][AC-SET-05.3][AC-SET-05.6] a visitor asks for ac
   expect(((await (await page.request.get("/api/admin/requests")).json()) as { requests: unknown[] }).requests).toEqual([]);
 });
 
-test("[AC-SET-05.5] a signed-out visitor can reach only the request routes, and the admin routes refuse them", { tag: "@AC-SET-05.5" }, async ({ browser }) => {
+test("[AC-SET-05.5][AC-SET-10.5] a signed-out visitor can reach only the request routes, and the admin routes refuse them", { tag: ["@AC-SET-05.5", "@AC-SET-10.5"] }, async ({ browser }) => {
   const visitor = await browser.newContext({ baseURL: "http://127.0.0.1:8788" });
   const api = visitor.request;
   expect((await api.get("/api/access-requests/form")).status()).toBe(200);

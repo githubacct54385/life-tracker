@@ -32,7 +32,10 @@ export function DemoApp() {
   return (
     <>
       <div role="status" style={{ background: "#2F6B4F", color: "#fff", padding: "8px 16px", textAlign: "center", fontWeight: 600 }}>
-        Demo, fake data
+        Demo, fake data. Nothing here can be changed.{" "}
+        <a href="/request-access" style={{ color: "#fff", textDecoration: "underline" }}>
+          Request access
+        </a>
       </div>
       <main style={{ padding: 16 }}>
         <h1>{APP_NAME}</h1>

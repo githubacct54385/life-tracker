@@ -43,3 +43,17 @@ describe("signing out (SET-07)", () => {
     expect(sent).toEqual([{ url: "/api/auth/signout", method: "POST", guard: REQUEST_GUARD_VALUE }]);
   });
 });
+
+describe("asking whether anyone is signed in (SET-10)", () => {
+  it("[AC-SET-10.4] a 401 is a plain 'no' that does not send the browser to the login page, and a 200 is a 'yes'", async () => {
+    const onSignedOut = vi.fn();
+    expect(await createClient(answer(401), { onSignedOut, retryDelayMs: 0 }).checkSignedIn()).toBe(false);
+    expect(onSignedOut).not.toHaveBeenCalled();
+    const ok = (async () => Response.json({ role: "user" })) as unknown as typeof fetch;
+    expect(await createClient(ok, { onSignedOut, retryDelayMs: 0 }).checkSignedIn()).toBe(true);
+  });
+
+  it("[AC-SET-10.4] any other answer is an error, not a 'no', so a server problem is not shown as being signed out", async () => {
+    await expect(createClient(answer(500), { onSignedOut: vi.fn(), retryDelayMs: 0 }).checkSignedIn()).rejects.toMatchObject({ status: 500 });
+  });
+});

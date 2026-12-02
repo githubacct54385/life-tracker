@@ -90,6 +90,8 @@ export interface Api {
   /** How often each type of service is due (MIL-09). A type with no interval is never shown as due. */
   /** Ends this person's sign-in session (SET-07). Harmless when there is none, for example while Cloudflare Access is the only way in. */
   signOut(): Promise<void>;
+  /** Whether anyone is signed in. A signed-out answer is a plain "no", never a redirect to the login page, so the homepage can use it (SET-10). */
+  checkSignedIn(): Promise<boolean>;
   /** Who the signed-in person is: their role, so the Settings page knows whether to show the Admin entry (SET-08). */
   getMe(): Promise<MeResponse>;
   /** Admin only: everyone, and the invitations waiting or run out. Anyone else gets "not found" (an ApiError 404). */

@@ -25,9 +25,10 @@ describe("the login page (SET-07)", () => {
     at("/login");
     expect(screen.getByRole("heading", { name: "Sign in to your account" })).toBeTruthy();
     const links = screen.getAllByRole("link");
-    expect(links).toHaveLength(1);
-    expect(links[0]!.textContent).toBe("Sign in with Google");
+    expect(links.map((l) => l.textContent)).toEqual(["Sign in with Google", "Back to the homepage"]); // one way forward, and one way back
     expect(links[0]!.getAttribute("href")).toBe("/api/auth/google/start");
+    expect(links[1]!.getAttribute("href")).toBe("/");
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(screen.getByText("Access is by invitation only.")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(document.title).toBe("Sign in · Life Tracker");
