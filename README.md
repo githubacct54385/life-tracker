@@ -24,7 +24,7 @@ Sample data only, made up in code. These pictures are rebuilt automatically when
 - **Home:** one phone-sized dashboard with the latest weight, last week's miles, workouts this week and giving so far this year, a weekly summary, and any service that is due soon, plus quick actions.
 - **Groceries:** one shopping list, grouped by store section, tick items off as you find them, and finish the trip to clear it. It keeps working with no signal in the shop and sends your changes when the signal returns.
 - **Everywhere:** installable as a PWA, works at phone, tablet and desktop widths, and has light, dark and system themes. If the database, document storage or sign-in is down, a banner says which part, and the page says so in place instead of failing silently.
-- **Demo:** a mileage import walkthrough and the grocery list, on made-up data, running entirely in the browser at `/demo`. A full demo of every screen is planned (SET-10).
+- **Demo:** the Home, Giving, Health and Car screens on made-up data, with all the charts, running entirely in the browser at `/demo`. It is read-only: pressing a save or delete button shows a note and changes nothing.
 
 ## What I would point to
 

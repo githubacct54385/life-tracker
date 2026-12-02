@@ -278,7 +278,7 @@ Answered (see DECISIONS.md): navigation, wireframes, and accent color (forest gr
 3. **(Removed) Finance MVP:** out of scope, moved to a separate private repository (ADR-0021).
 4. **Giving MVP:** gift log and yearly totals.
 5. **Health MVP:** weight, workouts, Apple Health import.
-6. **Dashboard and polish:** home screen, theme, accessibility, demo import walkthrough.
+6. **Dashboard and polish:** home screen, theme, accessibility, a read-only demo of Home, Giving, Health and Car (SET-10).
 7. **Next features:** fuel and maintenance, Family module, goals, data export and delete.
 
 Scope note: for a portfolio, a few polished modules beat many half-built ones. Everything in 6.8 is optional.

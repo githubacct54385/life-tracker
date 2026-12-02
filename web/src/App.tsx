@@ -22,6 +22,7 @@ import { PrivacyPage } from "./pages/auth/PrivacyPage";
 import { RequestAccessPage } from "./pages/auth/RequestAccessPage";
 import { NoAccessPage } from "./pages/auth/NoAccessPage";
 import { Skeleton } from "./ui/Skeleton";
+import { useDemoMode } from "./ui/demoNote";
 
 // The two pages that draw a chart load their code only when opened, so the chart library stays out of the first screen (OPS-13).
 const LogWeightPage = lazy(() => import("./pages/health/LogWeightPage").then((m) => ({ default: m.LogWeightPage })));
@@ -32,15 +33,21 @@ function More() {
   return useNavKind() === "sidebar" ? <Navigate to="/settings" replace /> : <MorePage />;
 }
 
+/**
+ * Every page of the app. Inside the demo (SET-10) the same routes are used, so the demo shows the real screens, but only Home, Giving, Health
+ * and Car are offered: the sign-in pages, Settings, Admin, Groceries, More and the mileage import are not part of the demo, and their addresses
+ * lead back to its Home screen.
+ */
 export function App() {
+  const demo = useDemoMode();
   return (
     <Routes>
       {/* What a signed-out person sees: no navigation, no data, no calls to the API (SET-07). */}
-      <Route path="login" element={<LoginPage />} />
-      <Route path="no-access" element={<NoAccessPage />} />
-      <Route path="request-access" element={<RequestAccessPage />} />
-      <Route path="data-deleted" element={<DataDeletedPage />} />
-      <Route path="privacy" element={<PrivacyPage />} />
+      {!demo && <Route path="login" element={<LoginPage />} />}
+      {!demo && <Route path="no-access" element={<NoAccessPage />} />}
+      {!demo && <Route path="request-access" element={<RequestAccessPage />} />}
+      {!demo && <Route path="data-deleted" element={<DataDeletedPage />} />}
+      {!demo && <Route path="privacy" element={<PrivacyPage />} />}
       {/* The app frame. At the main address it shows the public homepage to a visitor instead (SET-10). */}
       <Route element={<ShellGate />}>
         <Route index element={<DashboardPage />} />
@@ -54,11 +61,11 @@ export function App() {
         <Route path="car/log" element={<LogOdometerPage />} />
         <Route path="car/maintenance" element={<MaintenancePage />} />
         <Route path="car/stats" element={<Suspense fallback={<Skeleton lines={4} />}><MileageStatsPage /></Suspense>} />
-        <Route path="car/import" element={<ImportMileagePage />} />
-        <Route path="groceries" element={<GroceriesPage />} />
-        <Route path="more" element={<More />} />
-        <Route path="settings" element={<SettingsPage />} />
-        <Route path="settings/admin" element={<AdminPage />} />
+        {!demo && <Route path="car/import" element={<ImportMileagePage />} />}
+        {!demo && <Route path="groceries" element={<GroceriesPage />} />}
+        {!demo && <Route path="more" element={<More />} />}
+        {!demo && <Route path="settings" element={<SettingsPage />} />}
+        {!demo && <Route path="settings/admin" element={<AdminPage />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

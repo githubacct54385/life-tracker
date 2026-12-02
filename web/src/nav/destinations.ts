@@ -18,6 +18,9 @@ export const COMPACT_NAV: Destination[] = [HOME, GIVING, HEALTH, CAR, MORE];
 /** Desktop sidebar: everything is one click away. */
 export const WIDE_NAV: Destination[] = [HOME, GIVING, HEALTH, CAR, SETTINGS];
 
+/** The public demo offers only these four screens (SET-10). */
+export const DEMO_NAV: Destination[] = [HOME, GIVING, HEALTH, CAR];
+
 export type NavKind = "tabs" | "rail" | "sidebar";
 
 // Breakpoints from AGENTS.md: phone under 640, tablet 640 to 1023, desktop 1024 and up.

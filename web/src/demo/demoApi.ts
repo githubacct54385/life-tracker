@@ -1,3 +1,5 @@
+import { announceDemoNote, DemoReadOnlyError } from "../ui/demoNote";
+import { rollingSeed } from "./rollingSeed";
 import {
   adminPeopleResponseSchema,
   adminAccessRequestsResponseSchema,
@@ -158,26 +160,28 @@ function seedWorkouts(): WorkoutRecord[] {
  * It must never call `fetch` or any other network function (hard rule 7, AC-DEM-01.2).
  * All data here is synthetic (AC-DEM-01.3).
  */
-export function createDemoApi(options: { now?: () => Date; role?: "admin" | "user" } = {}): Api {
+export function createDemoApi(options: { now?: () => Date; role?: "admin" | "user"; readOnly?: boolean; rolling?: boolean } = {}): Api {
   const now = options.now ?? (() => new Date());
   // The demo person is the sample owner, an admin, so the Admin page works on sample people. A test can ask for an ordinary person, to show the rest.
   const role = options.role ?? "admin";
-  let readings = seedReadings();
+  // The public demo (SET-10) is read-only and its data is dated from today. Everything else (tests, the contract suite) keeps the fixed sample.
+  const seed = options.rolling ? rollingSeed(now()) : undefined;
+  let readings = seed?.readings ?? seedReadings();
   let nextId = 200;
-  let gifts = seedGifts();
+  let gifts = seed?.gifts ?? seedGifts();
   let nextGiftId = 5;
-  let special = seedSpecial();
+  let special = seed?.special ?? seedSpecial();
   let nextSpecialId = 3;
-  let weights = seedWeights();
+  let weights = seed?.weights ?? seedWeights();
   let nextWeightId = 15;
   const newestWeights = () => [...weights].sort((a, b) => (a.date < b.date ? 1 : -1));
-  let groceries = seedGroceries();
-  let workouts = seedWorkouts();
+  let groceries = seed ? [] : seedGroceries(); // the public demo has no grocery list (SET-10)
+  let workouts = seed?.workouts ?? seedWorkouts();
   let nextWorkoutId = 4;
-  let workoutGoal: number | null = null;
-  let places: ServicePlace[] = [{ id: 1, name: "Joe's Garage" }];
+  let workoutGoal: number | null = seed?.workoutGoal ?? null;
+  let places: ServicePlace[] = seed?.places ?? [{ id: 1, name: "Joe's Garage" }];
   let nextPlaceId = 2;
-  let services: MaintenanceRecord[] = [
+  let services: MaintenanceRecord[] = seed?.services ?? [
     { id: 2, date: "2026-11-03", services: ["Oil change", "Air filter"], doneBy: "shop", place: { id: 1, name: "Joe's Garage" }, costCents: 8999, odometerMiles: 48_150, note: null },
     { id: 1, date: "2026-10-12", services: ["Wipers"], doneBy: "home", place: null, costCents: 1800, odometerMiles: 47_700, note: "Front pair" },
   ];
@@ -233,7 +237,7 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
   const newestWorkouts = () => [...workouts].sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1));
   const newestFirst = () => [...readings].sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1));
 
-  return {
+  const api: Api = {
     async health() {
       return healthResponseSchema.parse({ status: "ok" });
     },
@@ -598,4 +602,28 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
     documentUrl: (document) => documentUrls.get(document.id),
     documentDownloadUrl: (document) => documentUrls.get(document.id),
   };
+  return options.readOnly ? readOnlyDemo(api) : api;
+}
+
+/**
+ * Every method of the interface that changes something (SET-10, AC-SET-10.14). In the public demo each of these changes nothing: it shows the
+ * demo note and rejects. A test checks that every method that is not listed here is a read, so a new write cannot be added without a decision.
+ */
+export const DEMO_WRITES = [
+  "logReading", "editReading", "deleteReading", "importReadings", "logGift", "editGift", "deleteGift", "logWeight", "editWeight", "deleteWeight",
+  "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries",
+  "logWorkout", "editWorkout", "deleteWorkout", "saveWorkoutGoal", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace",
+  "deleteServicePlace", "saveServiceInterval", "deleteServiceInterval", "uploadDocument", "deleteDocument", "invitePerson", "removeAccess",
+  "restoreAccess", "deletePersonData", "deleteMyData", "decideAccessRequest",
+] as const satisfies ReadonlyArray<keyof Api>;
+
+function readOnlyDemo(api: Api): Api {
+  const guarded: Record<string, unknown> = { ...api };
+  for (const name of DEMO_WRITES) {
+    guarded[name] = async () => {
+      announceDemoNote();
+      throw new DemoReadOnlyError();
+    };
+  }
+  return guarded as unknown as Api;
 }
