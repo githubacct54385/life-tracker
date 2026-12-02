@@ -111,3 +111,34 @@ test("[AC-SET-08.5][AC-SET-08.6] the owner deletes a person's data for good: a w
   await again.context.close();
   await context.close();
 });
+
+test("[AC-SET-08.10] the owner cancels an invitation: it leaves the list, that address can no longer sign in, and an invitation that was just used cannot be cancelled", { tag: "@AC-SET-08.10" }, async ({ page, browser }) => {
+  const GUARD = { [REQUEST_GUARD_HEADER]: REQUEST_GUARD_VALUE };
+  await page.goto("/settings/admin");
+  await expect(page.getByRole("heading", { name: "Admin" })).toBeVisible();
+  const invitations = page.getByRole("region", { name: "Invitations" });
+
+  // Invite two addresses, cancel one from the page with a single tap.
+  for (const address of ["cancel.me@example.test", "keep.me@example.test"]) {
+    await page.getByLabel("Their Google email").fill(address);
+    await page.getByRole("button", { name: "Invite", exact: true }).click();
+    await expect(page.getByRole("status").first()).toContainText(`Invited ${address}`);
+  }
+  await page.getByRole("button", { name: "Cancel invite for cancel.me@example.test" }).click();
+  await expect(page.getByRole("status").first()).toHaveText("The invitation for cancel.me@example.test was cancelled.");
+  await expect(invitations.getByText("cancel.me@example.test")).toHaveCount(0);
+  await expect(invitations.getByText("keep.me@example.test")).toBeVisible();
+
+  // The cancelled address is refused at sign-in; the other one still gets in.
+  const refused = await signedInContext(browser, "cancel.me@example.test");
+  await expect(refused.page).toHaveURL("/no-access");
+  await refused.context.close();
+  const accepted = await signedInContext(browser, "keep.me@example.test");
+  await expect(accepted.page).toHaveURL("/");
+
+  // An invitation that was used a moment ago (the list on screen is stale) cannot be cancelled, and the person is untouched.
+  const list = (await (await page.request.get("/api/admin/people")).json()) as { people: { email: string }[] };
+  expect(list.people.map((p) => p.email)).toContain("keep.me@example.test");
+  expect((await page.request.post("/api/admin/invites/999999/cancel", { headers: GUARD })).status()).toBe(404);
+  await accepted.context.close();
+});

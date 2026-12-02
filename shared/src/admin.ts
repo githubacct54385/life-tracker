@@ -59,6 +59,8 @@ export const adminRefusalSchema = z.object({ error: z.enum(["not_found", "invali
 
 /** What the browser gets back from the Admin actions. A refusal is an answer, not a failure, so the page can say it in plain words. */
 export type InvitePersonResult = { status: "invited"; invite: AdminInvite } | { status: "already_a_person" } | { status: "invalid" };
+/** What the browser gets back from cancelling an invitation. "not_found": it was already used, already cancelled, or never existed. */
+export type CancelInviteResult = { status: "cancelled" } | { status: "not_found" };
 export type AccessChangeResult = { status: "changed"; person: AdminPerson } | { status: "cannot_remove_admin" } | { status: "not_found" };
 
 /** What an admin sends to delete a person's data: the person's email, typed again, so a wrong click cannot delete anyone (AC-SET-08.5). */

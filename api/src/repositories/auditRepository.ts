@@ -1,6 +1,6 @@
 import { getPool } from "../db/connection.js";
 
-export type AuditAction = "invite" | "remove_access" | "restore_access" | "delete_data" | "decline_request";
+export type AuditAction = "invite" | "remove_access" | "restore_access" | "delete_data" | "decline_request" | "cancel_invite";
 
 export interface AuditRow {
   id: number;

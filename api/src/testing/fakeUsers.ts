@@ -62,6 +62,12 @@ export function fakeUsers(now: () => Date = () => new Date()): FakeUsers {
       invites.push(row);
       return toInvite(row);
     },
+    async cancel(id) {
+      const at = invites.findIndex((i) => i.id === id && !i.usedAt);
+      if (at < 0) return false;
+      invites.splice(at, 1);
+      return true;
+    },
     async listUnused() {
       return invites.filter((i) => !i.usedAt).map(toInvite).reverse();
     },

@@ -459,6 +459,11 @@ It is built in steps (OPS-08):
 - **Audit log.** The deletion is recorded first (admin id, action `delete_data`, target id). When the person is deleted the record keeps its other fields and loses the pointer to them (`ON DELETE SET NULL`). A person's own deletion is not an admin action and is not written to the admin log.
 - **Backups.** Deleted data stays in Neon's restore window until it passes (docs/privacy.md).
 
+**Amendment while building SET-08 cancel invite (2026-12-02).**
+- **One tap, no confirmation** (the owner's choice): an invitation is easy to make again, so cancelling is reversible. `POST /api/admin/invites/:id/cancel` deletes an invitation that is still waiting, open or expired (`DELETE ... WHERE used_at IS NULL`), so a used invitation is never touched. If it is already used, already cancelled or never existed the answer is `404 not_found` and the page says it is no longer waiting. Only admins can reach it, like every admin route.
+- **Audit.** Cancelling writes `cancel_invite` with no target and no address, like `invite`. Migration 0022 adds the word to the allowed actions (the list only grows).
+- The button is on each row of "Invitations" next to "Renew invite", with the name "Cancel invite for <address>" so it matches what is on screen. It also works on the sample people in the demo's own memory, and is blocked in the read-only public demo.
+
 **Amendment while building SET-08 per-person settings (2026-12-02).**
 - **Which settings.** The time zone and weight unit follow a person between devices (table `user_settings`, one row per person, null for a value never saved; migration 0020; listed in `PERSON_TABLES`, so deleting a person deletes it). The theme stays on each device, because a phone and a laptop can differ. The weekly workout goal already had its own per-person route.
 - **Routes.** `GET` and `PUT /api/me/settings` always act on the signed-in person and name no one else. A save keeps a value that is left out, refuses a time zone that is not a real one and a unit that is not lb or kg, and logs `account.save_settings` with no fields.

@@ -241,3 +241,44 @@ describe("requests for access on the Admin page (SET-05)", () => {
     expect(await screen.findByText(/No requests waiting/)).toBeTruthy();
   });
 });
+
+describe("cancelling an invitation on the Admin page (SET-08)", () => {
+  const inviteItem = (email: string) => screen.getByText(email, { selector: "p" }).closest("li") as HTMLElement;
+
+  it("[AC-SET-08.10] each waiting invitation, open or expired, has a Cancel invite button that removes it in one tap and says so", async () => {
+    const user = userEvent.setup();
+    open();
+    await screen.findByRole("heading", { name: "Admin" });
+    expect(within(inviteItem("waiting.person@example.test")).getByRole("button", { name: "Cancel invite for waiting.person@example.test" })).toBeTruthy(); // open
+    expect(within(inviteItem("late.person@example.test")).getByRole("button", { name: "Cancel invite for late.person@example.test" })).toBeTruthy(); // expired
+    await user.click(screen.getByRole("button", { name: "Cancel invite for waiting.person@example.test" }));
+    expect((await screen.findByRole("status")).textContent).toBe("The invitation for waiting.person@example.test was cancelled.");
+    expect(screen.queryByText("waiting.person@example.test", { selector: "p" })).toBeNull();
+    expect(inviteItem("late.person@example.test")).toBeTruthy(); // the other invitation is untouched
+    await user.click(screen.getByRole("button", { name: "Cancel invite for late.person@example.test" }));
+    await screen.findByText("No invitations waiting.");
+  });
+
+  it("[AC-SET-08.10] when the invitation was used a moment ago, says it is no longer waiting, and the list is refreshed", async () => {
+    const user = userEvent.setup();
+    const api = createDemoApi({ now: () => NOW });
+    open({ cancelInvite: async () => ({ status: "not_found" }) }, { ...api, cancelInvite: async () => ({ status: "not_found" }) });
+    await user.click(await screen.findByRole("button", { name: "Cancel invite for waiting.person@example.test" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("The invitation for waiting.person@example.test is no longer waiting. They may have signed in already.");
+  });
+
+  it("[AC-SET-08.10] if cancelling fails, the invitation stays, the page says so, and the next try works", async () => {
+    const user = userEvent.setup();
+    const real = createDemoApi({ now: () => NOW });
+    let calls = 0;
+    const api: Api = { ...real, cancelInvite: async (id) => (++calls === 1 ? Promise.reject(new Error("down")) : real.cancelInvite(id)) };
+    open({}, api);
+    await user.click(await screen.findByRole("button", { name: "Cancel invite for waiting.person@example.test" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("That could not be cancelled. Try again.");
+    expect(inviteItem("waiting.person@example.test")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Cancel invite for waiting.person@example.test" }));
+    expect((await screen.findByRole("status")).textContent).toContain("was cancelled");
+    expect(screen.queryByText("waiting.person@example.test", { selector: "p" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull(); // the failure note went away with the next action
+  });
+});

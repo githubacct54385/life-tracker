@@ -82,6 +82,8 @@ function fakeNetwork(sent: { method?: string; body?: string; guard?: string | nu
       if (email === "bad") return Response.json({ error: "invalid_request" }, { status: 400 });
       return Response.json({ invite: { ...INVITE, email } }, { status: 201 });
     }
+    if (input === "/api/admin/invites/1/cancel" && init?.method === "POST") return Response.json({ cancelled: true });
+    if (input === "/api/admin/invites/9/cancel" && init?.method === "POST") return Response.json({ error: "not_found" }, { status: 404 });
     if (input === "/api/admin/people/2/remove" && init?.method === "POST") return Response.json({ ...PERSON, status: "removed" });
     if (input === "/api/admin/people/2/restore" && init?.method === "POST") return Response.json(PERSON);
     const deletion = /^\/api\/admin\/people\/(\d+)\/delete$/.exec(input);
@@ -130,7 +132,7 @@ const implementations: Array<[string, () => Api]> = [
 const SPECIAL = { id: 3, dateGiven: "2026-03-29", occasion: "Spring offering", cents: 10_000, method: "card" };
 const GROCERY = { id: "11111111-1111-4111-8111-111111111111", name: "Milk", quantity: "2", note: "", section: "Dairy and eggs", found: false };
 const WEIGHT = { id: 5, date: "2026-11-18", pounds: 172.4 };
-const METHODS = ["health", "getAvailability", "listReadings", "listAllReadings", "logReading", "editReading", "deleteReading", "listGifts", "logGift", "editGift", "deleteGift", "listWeights", "logWeight", "editWeight", "deleteWeight", "listSpecialContributions", "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "importReadings", "listGroceries", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries", "listWorkouts", "logWorkout", "editWorkout", "deleteWorkout", "getWorkoutGoal", "saveWorkoutGoal", "listMaintenance", "listServicePlaces", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace", "deleteServicePlace", "signOut", "checkSignedIn", "getSettings", "saveSettings", "importWorkouts", "getMe", "listPeople", "invitePerson", "removeAccess", "restoreAccess", "deletePersonData", "deleteMyData", "getAccessForm", "requestAccess", "listAccessRequests", "decideAccessRequest", "listServiceIntervals", "saveServiceInterval", "deleteServiceInterval", "listDocuments", "uploadDocument", "deleteDocument", "documentUrl", "documentDownloadUrl"] as const satisfies ReadonlyArray<keyof Api>;
+const METHODS = ["health", "getAvailability", "listReadings", "listAllReadings", "logReading", "editReading", "deleteReading", "listGifts", "logGift", "editGift", "deleteGift", "listWeights", "logWeight", "editWeight", "deleteWeight", "listSpecialContributions", "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "importReadings", "listGroceries", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries", "listWorkouts", "logWorkout", "editWorkout", "deleteWorkout", "getWorkoutGoal", "saveWorkoutGoal", "listMaintenance", "listServicePlaces", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace", "deleteServicePlace", "signOut", "checkSignedIn", "getSettings", "saveSettings", "importWorkouts", "getMe", "listPeople", "invitePerson", "cancelInvite", "removeAccess", "restoreAccess", "deletePersonData", "deleteMyData", "getAccessForm", "requestAccess", "listAccessRequests", "decideAccessRequest", "listServiceIntervals", "saveServiceInterval", "deleteServiceInterval", "listDocuments", "uploadDocument", "deleteDocument", "documentUrl", "documentDownloadUrl"] as const satisfies ReadonlyArray<keyof Api>;
 
 describe.each(implementations)("[AC-DEM-01.5] API contract: %s", (_name, make) => {
   it("[AC-DEM-01.5] has every method of the shared interface", () => {
@@ -809,6 +811,12 @@ describe.each(implementations)("[AC-SET-08.2][AC-SET-08.3][AC-SET-08.4] Admin co
     expect(await api.invitePerson("bad")).toEqual({ status: "invalid" });
     const existing = name === "demoApi.ts" ? "sample.person@example.test" : "taken@example.test";
     expect(await api.invitePerson(existing)).toEqual({ status: "already_a_person" });
+  });
+
+  it("[AC-SET-08.10] cancels a waiting invitation, and says so when there is no such invitation", async () => {
+    const api = make();
+    expect(await api.cancelInvite(1)).toEqual({ status: "cancelled" });
+    expect(await api.cancelInvite(9)).toEqual({ status: "not_found" });
   });
 
   it("removes and restores access, and refuses an admin or a person who does not exist", async () => {

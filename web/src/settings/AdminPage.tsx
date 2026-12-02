@@ -95,6 +95,22 @@ export function AdminPage({ siteAddress = window.location.origin }: { siteAddres
     }
   }
 
+  async function cancelInvite(item: AdminInvite) {
+    setBusy(`cancel:${item.id}`);
+    setMessage(null);
+    setProblem(null);
+    try {
+      const result = await api.cancelInvite(item.id);
+      if (result.status === "cancelled") setMessage(`The invitation for ${item.email} was cancelled.`);
+      else setProblem(`The invitation for ${item.email} is no longer waiting. They may have signed in already.`);
+      await refresh();
+    } catch {
+      setProblem("That could not be cancelled. Try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function change(person: AdminPerson, action: "remove" | "restore") {
     setBusy(`${action}:${person.id}`);
     setMessage(null);
@@ -323,9 +339,14 @@ export function AdminPage({ siteAddress = window.location.origin }: { siteAddres
                     <li key={item.id} className="rounded-lg border border-line p-3">
                       <p className="break-words font-bold text-ink">{item.email}</p>
                       <p className="mt-1 text-sm">{item.state === "open" ? `Invited. Open until ${day(item.expiresAt)}.` : `Expired on ${day(item.expiresAt)}.`}</p>
-                      <Button className="mt-3" variant="ghost" busy={busy === `invite:${item.email}`} onClick={() => void invite(item.email)} aria-label={`${item.state === "open" ? "Renew invite" : "Invite again"} for ${item.email}`}>
-                        {item.state === "open" ? "Renew invite" : "Invite again"}
-                      </Button>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button variant="ghost" busy={busy === `invite:${item.email}`} onClick={() => void invite(item.email)} aria-label={`${item.state === "open" ? "Renew invite" : "Invite again"} for ${item.email}`}>
+                          {item.state === "open" ? "Renew invite" : "Invite again"}
+                        </Button>
+                        <Button variant="ghost" busy={busy === `cancel:${item.id}`} onClick={() => void cancelInvite(item)} aria-label={`Cancel invite for ${item.email}`}>
+                          Cancel invite
+                        </Button>
+                      </div>
                     </li>
                   ))}
                 </ul>
