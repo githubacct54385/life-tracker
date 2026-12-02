@@ -501,6 +501,12 @@ It is built in steps (OPS-08):
 - **Privacy page** in the app at `/privacy`, outside the app shell, with the same text as docs/privacy.md (a test keeps key sentences in step).
 - **Demo:** the demo person is the sample owner (an admin), so the demo API refuses deleting; a test builds the demo API with an ordinary person to show the flow. SET-10 decides who the public demo person is.
 
+**Amendment while rehearsing the cutover on staging (2026-12-02).**
+- **Why.** Cloudflare Access in front of staging meant an invited person had to pass a second login (GitHub) before reaching the app's own sign-in. The owner asked to remove it, which is step 6 of `docs/multi-person-plan.md`. It is done on staging first.
+- **How, with no code in the gate.** The Worker already names the person by the session and refuses everything else, so nothing in the gate changes. On the staging Access application the owner keeps the smoke token's **Service Auth** rule first and adds a **Bypass for everyone** rule below it (`docs/staging-setup.md` section 11). The smoke test (ADR-0023) still arrives with a signed Access token and still reads data; visitors arrive with none and meet only the open routes. Rolling back is deleting the Bypass rule.
+- **Sign out** is chosen by the build: staging ends the app's session and goes to `/login`; production and local builds keep the Access sign-out until production's own cutover, which changes one line (`signOutUrl` in `web/src/settings/preferences.ts`). The owner signs in with Google or Microsoft as the same admin row, matched by address (AC-SET-07.10).
+- **Not decided here.** What replaces the smoke token on production when its Access application is removed (a public-only smoke test, or a dedicated read-only smoke person). Decide that before the production cutover.
+
 ## ADR-0027: The grocery list is kept on the device so it works with no signal
 
 **Decision.** The grocery list (GRO-01) is the one exception to "the app stores nothing about a person on the device" (SPEC 6.10, AC-FND-05.2). The phone keeps two things in the browser's IndexedDB, in one small database used by one module (`web/src/groceries/offlineStore.ts`):

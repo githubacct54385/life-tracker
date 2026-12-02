@@ -1,5 +1,6 @@
 import { REQUEST_GUARD_HEADER, REQUEST_GUARD_VALUE } from "@life-tracker/shared";
-import { APP_URL, GOOGLE_BASE } from "../googleSignIn";
+import { APP_URL, GOOGLE_BASE, signedInContext } from "../googleSignIn";
+import { OWNER } from "../signIn";
 import { expect, test } from "../support/stack";
 
 // SET-07 part 2, full stack: the login page and the button, the real Worker and a real Postgres, and a pretend Google (support/fakeGoogle.mjs)
@@ -53,5 +54,18 @@ test("[AC-SET-07.2][AC-SET-07.5] a Google account that was not invited reaches t
   expect((await stranger.request.get("/api/admin/people")).status()).toBe(401);
   // The way back works: the same button, and Google (the pretend one) is asked again.
   await expect(stranger.getByRole("link", { name: "Try another account" })).toHaveAttribute("href", "/api/auth/google/start");
+  await context.close();
+});
+
+test("[AC-SET-07.10] the owner can sign in with Google with no Cloudflare Access at all, as the same admin, and sees the Admin page", { tag: "@AC-SET-07.10" }, async ({ page, browser }) => {
+  // The owner's person row exists already (the first request through Access made it); a window with no Access token signs in as that same address.
+  expect((await page.request.get("/api/me")).status()).toBe(200);
+  const { context, page: owner } = await signedInContext(browser, OWNER.email);
+  await expect(owner).toHaveURL("/");
+  await owner.goto("/settings");
+  await expect(owner.getByRole("region", { name: "Account" })).toContainText(`Signed in as ${OWNER.email} (owner)`);
+  await expect(owner.getByRole("link", { name: "Open Admin" })).toBeVisible();
+  expect((await owner.request.get("/api/admin/people")).status()).toBe(200); // by the session alone: there is no Access token in this window
+  expect((await context.cookies()).map((c) => c.name)).toEqual(["lt_session"]);
   await context.close();
 });

@@ -7,7 +7,14 @@ export interface Preferences {
   weightUnit: WeightUnit;
 }
 
-export const SIGN_OUT_URL = "/cdn-cgi/access/logout";
+/** Cloudflare Access's own sign-out, which is still the outer door on production and on local builds until the cutover (docs/multi-person-plan.md step 6). */
+export const ACCESS_SIGN_OUT_URL = "/cdn-cgi/access/logout";
+/**
+ * Where Sign out goes after the app's own session has ended. On staging the Access application lets everyone through (a Bypass rule), so
+ * there is no Access session to end and the login page is the right place to land. Production keeps the Access sign-out until its own
+ * cutover; that Release changes this one line to "/login" for production too.
+ */
+export const signOutUrl = (environment: "production" | "staging" | "local"): string => (environment === "staging" ? "/login" : ACCESS_SIGN_OUT_URL);
 const KEY = "life-tracker.preferences";
 
 export function detectTimeZone(): string {
