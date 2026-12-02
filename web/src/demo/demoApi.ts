@@ -487,6 +487,20 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
       // The demo has no session: nothing to end.
     },
 
+    async importWorkouts(rows) {
+      // Nothing is saved in the demo: the rows only show up in this page's memory.
+      const seen = new Set(workouts.map((w) => `${w.date}|${w.type}|${w.minutes}`));
+      let imported = 0;
+      for (const row of rows) {
+        const key = `${row.date}|${row.type}|${row.minutes}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        workouts = [{ id: nextWorkoutId++, date: row.date, type: row.type, minutes: row.minutes, reps: null, note: null, source: "apple_watch" }, ...workouts];
+        imported++;
+      }
+      return { imported, duplicates: rows.length - imported };
+    },
+
     async getSettings() {
       return { ...settings };
     },
@@ -625,7 +639,7 @@ export const DEMO_WRITES = [
   "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries",
   "logWorkout", "editWorkout", "deleteWorkout", "saveWorkoutGoal", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace",
   "deleteServicePlace", "saveServiceInterval", "deleteServiceInterval", "uploadDocument", "deleteDocument", "invitePerson", "removeAccess",
-  "restoreAccess", "deletePersonData", "deleteMyData", "decideAccessRequest", "saveSettings",
+  "restoreAccess", "deletePersonData", "deleteMyData", "decideAccessRequest", "saveSettings", "importWorkouts",
 ] as const satisfies ReadonlyArray<keyof Api>;
 
 function readOnlyDemo(api: Api): Api {

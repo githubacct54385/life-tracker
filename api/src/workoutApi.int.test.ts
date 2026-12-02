@@ -125,6 +125,23 @@ describe.skipIf(!server)("/api/workouts (real Postgres)", () => {
     expect((await call("PUT", "/api/workouts/goal", { perWeek: 3 }, null)).status).toBe(401);
   });
 
+  it("[AC-HLT-03.2][AC-HLT-03.6] imports watch workouts over the real unique index: a repeat adds nothing, a different minute count does, and manual workouts are never matched", async () => {
+    const row = { startedAt: "2026-11-05T13:12:33Z", date: "2026-11-05", type: "Run", minutes: 32 };
+    await call("POST", "/api/workouts", { type: "Run", minutes: 32 }); // a manual workout of the same type and length has no start time
+    expect(await (await call("POST", "/api/workouts/import", { rows: [row, { ...row, minutes: 33 }] })).json()).toEqual({ imported: 2, duplicates: 0 });
+    expect(await (await call("POST", "/api/workouts/import", { rows: [row, { ...row, type: "Walk" }] })).json()).toEqual({ imported: 1, duplicates: 1 });
+    const list = (await (await call("GET", "/api/workouts")).json()) as { workouts: { source: string; date: string; minutes: number }[] };
+    expect(list.workouts.filter((w) => w.source === "apple_watch")).toHaveLength(3);
+    expect(list.workouts.filter((w) => w.source === "manual")).toHaveLength(1);
+    expect(list.workouts.find((w) => w.source === "apple_watch")?.date).toBe("2026-11-05");
+  });
+
+  it("[AC-HLT-03.6] a batch of 500 is accepted in one request, and one row that breaks a rule refuses the whole batch", async () => {
+    const rows = Array.from({ length: 500 }, (_, i) => ({ startedAt: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(), date: "2026-01-01", type: "Walk", minutes: 20 }));
+    expect(await (await call("POST", "/api/workouts/import", { rows })).json()).toEqual({ imported: 500, duplicates: 0 });
+    expect((await call("POST", "/api/workouts/import", { rows: [...rows.slice(0, 2), { ...rows[2], minutes: 0 }] })).status).toBe(400);
+  });
+
   it("[AC-HLT-02.1] answers 401 without the owner's token", async () => {
     expect((await call("GET", "/api/workouts", undefined, null)).status).toBe(401);
   });

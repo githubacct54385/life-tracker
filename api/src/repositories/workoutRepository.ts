@@ -36,6 +36,11 @@ export interface WorkoutRepository {
   insert(workout: Omit<StoredWorkout, "id">): Promise<StoredWorkout>;
   /** Changes type, minutes, reps and note only; the date and source are never touched. Undefined when there is no such workout. */
   update(id: number, fields: { type: string; minutes: number | null; reps: number | null; note: string | null }): Promise<StoredWorkout | undefined>;
+  /**
+   * Adds workouts read from Apple Health (HLT-03) in one transaction. A row whose start time, type and minutes match a workout the person already has (or
+   * an earlier row of the same call) is skipped, so sending the same rows again adds nothing. Returns how many were added.
+   */
+  importMany(rows: readonly { startedAt: string; date: string; type: string; minutes: number }[]): Promise<number>;
   /** True when a workout was removed. */
   remove(id: number): Promise<boolean>;
   /** The person's weekly goal, or null when none is set (HLT-05). */
@@ -64,6 +69,18 @@ export const workoutRepository: WorkoutRepository = {
       [id, type, minutes, reps, note, currentUserId()],
     );
     return result.rows[0] ? toWorkout(result.rows[0]) : undefined;
+  },
+
+  async importMany(rows) {
+    // One statement is one transaction. The unique index makes a repeated row a no-op, so the count of returned ids is exactly the rows added.
+    const result = await getPool().query(
+      `INSERT INTO workouts (user_id, workout_date, workout_type, minutes, source, started_at)
+       SELECT $1, r.d, r.t, r.m, 'apple_watch', r.s FROM unnest($2::date[], $3::text[], $4::int[], $5::timestamptz[]) AS r(d, t, m, s)
+       ON CONFLICT (user_id, started_at, workout_type, minutes) WHERE started_at IS NOT NULL DO NOTHING
+       RETURNING id`,
+      [currentUserId(), rows.map((r) => r.date), rows.map((r) => r.type), rows.map((r) => r.minutes), rows.map((r) => r.startedAt)],
+    );
+    return result.rowCount ?? 0;
   },
 
   async remove(id) {
