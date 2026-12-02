@@ -118,14 +118,19 @@ describe("the request-access page: edge cases (SET-05)", () => {
 
   it("[AC-SET-05.4] loads Cloudflare's script once however many times the page opens, and draws the check when it arrives", async () => {
     const render1 = vi.fn(() => "w1");
+    // React runs a component's setup step a moment after the screen shows it, and a test that goes on at once can get ahead of it. Waiting for
+    // React to finish (an empty act) makes sure the script has been added, and its listener attached, before the test looks or fires the event.
+    const settle = () => act(async () => {});
     for (let visit = 0; visit < 2; visit++) {
       open({ getAccessForm: async () => ({ available: true, siteKey: "public-key" }) });
       await screen.findByLabelText("Your email");
+      await settle();
       cleanup();
     }
     expect(document.querySelectorAll(SCRIPT)).toHaveLength(1);
     open({ getAccessForm: async () => ({ available: true, siteKey: "public-key" }) });
     await screen.findByLabelText("Your email");
+    await settle();
     vi.stubGlobal("turnstile", { render: render1, reset: vi.fn() });
     act(() => document.querySelector(SCRIPT)!.dispatchEvent(new Event("load"))); // the script has arrived
     expect(render1).toHaveBeenCalledTimes(1);
