@@ -19,12 +19,9 @@ export function fakePersonData(users: FakeUsers): FakePersonData {
     calls: [],
     lateKeys: [],
     failErase: false,
-    async lockOut(personId) {
-      fake.calls.push("lock");
-      const row = users.rows.find((r) => r.id === personId);
-      if (!row) return false;
-      row.status = "removed";
-      return true;
+    async exists(personId) {
+      fake.calls.push("exists");
+      return users.rows.some((r) => r.id === personId);
     },
     async documentKeys(personId) {
       fake.calls.push("keys");

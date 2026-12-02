@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { DATA_DELETED_PATH, type PersonRole } from "@life-tracker/shared";
 import { Link } from "react-router";
 import { useApi } from "../api/ApiContext";
 import { useGroceryStore } from "../groceries/GroceryStoreContext";
 import { clearGroceryDevice } from "../groceries/offlineStore";
 import { Page } from "../pages/Page";
+import { Button } from "../ui/Button";
 import { BUILD, versionText, type BuildInfo } from "../version";
 import {
   SIGN_OUT_URL,
@@ -26,21 +28,26 @@ const card = "rounded-xl border border-line bg-card p-4";
 const heading = "mb-3 text-sm font-bold text-ink";
 const select = "min-h-11 w-full rounded-lg border border-line bg-bg p-2.5 text-ink";
 
-/** The Admin entry, shown only to an admin (SET-08). The server decides who is an admin: this only asks, and shows nothing if it cannot tell. */
-function AdminEntry() {
+/** The signed-in person's role, or undefined while it is not known or if asking fails. The server decides every real permission: this only decides what to show. */
+function useRole(): PersonRole | undefined {
   const api = useApi();
-  const [admin, setAdmin] = useState(false);
+  const [role, setRole] = useState<PersonRole>();
   useEffect(() => {
     let current = true;
     api
       .getMe()
-      .then((me) => current && setAdmin(me.role === "admin"))
+      .then((me) => current && setRole(me.role))
       .catch(() => undefined);
     return () => {
       current = false;
     };
   }, [api]);
-  if (!admin) return null;
+  return role;
+}
+
+/** The Admin entry, shown only to an admin (SET-08). */
+function AdminEntry({ role }: { role: PersonRole | undefined }) {
+  if (role !== "admin") return null;
   return (
     <section className={card} aria-labelledby="set-admin">
       <h2 id="set-admin" className={heading}>Admin</h2>
@@ -52,6 +59,68 @@ function AdminEntry() {
   );
 }
 
+/**
+ * "Delete my data" (SET-09): for a person who is not an admin. They type the Google email they sign in with, the server checks it, and
+ * everything they saved, their documents and their account are deleted for good. The grocery list kept on this phone goes too, and the
+ * person ends on the "Data deleted" page with the date. An admin never sees this (an admin leaves only by the owner changing the database).
+ */
+function DeleteMyData({ navigate }: { navigate: (url: string) => void }) {
+  const api = useApi();
+  const groceries = useGroceryStore();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function remove() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const result = await api.deleteMyData(typed);
+      if (result.status === "deleted") {
+        await clearGroceryDevice(groceries).catch(() => undefined); // the list kept on this phone goes with the rest (ADR-0027, AC-GRO-02.5)
+        navigate(`${DATA_DELETED_PATH}?on=${result.on}`);
+        return;
+      }
+      setProblem(result.status === "cannot_delete_admin" ? "An admin's data cannot be deleted here." : "That is not the email of this account. Nothing was deleted.");
+    } catch {
+      setProblem("Your data could not be deleted. Nothing is lost: try again.");
+    }
+    setBusy(false);
+  }
+
+  return (
+    <>
+      <Button variant="ghost" aria-expanded={open} onClick={() => { setOpen(!open); setTyped(""); setProblem(null); }}>
+        Delete my data
+      </Button>
+      {open && (
+        <form
+          noValidate
+          aria-label="Confirm deleting all my data"
+          className="grid gap-3 rounded-lg border border-ink bg-sunk p-3"
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            void remove();
+          }}
+        >
+          <p className="text-sm text-ink">
+            This permanently deletes everything you have saved, your documents and your account, and signs you out. It cannot be undone. Deleted data stays in backups until the restore window ends. <Link to="/privacy" className="font-bold underline">Read the privacy note</Link>.
+          </p>
+          <label className="grid gap-1 text-sm text-muted">
+            Type your Google email to confirm
+            <input type="email" autoComplete="off" autoCapitalize="off" spellCheck={false} value={typed} onChange={(event) => setTyped(event.target.value)} className="min-h-11 w-full rounded-lg border border-line bg-bg p-2.5 text-ink" />
+          </label>
+          {problem && <p role="alert" className="text-sm text-ink">{problem}</p>}
+          <Button type="submit" busy={busy} disabled={typed.trim() === ""}>
+            Delete my data permanently
+          </Button>
+        </form>
+      )}
+    </>
+  );
+}
+
 const ENVIRONMENT_NAME = { production: "Production", staging: "Staging", local: "Local" } as const;
 
 /** `navigate` and `build` are props only so a test can see where sign out goes and try each environment. */
@@ -59,6 +128,7 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
   const groceries = useGroceryStore();
   const api = useApi();
   const [prefs, setPrefs] = useState<Preferences>(loadPreferences);
+  const role = useRole();
 
   function update(patch: Partial<Preferences>) {
     const next = { ...prefs, ...patch };
@@ -116,7 +186,7 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
           </div>
         </section>
 
-        <AdminEntry />
+        <AdminEntry role={role} />
 
         <section className={card} aria-labelledby="set-account">
           <h2 id="set-account" className={heading}>Account</h2>
@@ -149,14 +219,12 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
         </section>
 
         <section className={card} aria-labelledby="set-data">
-          <h2 id="set-data" className={heading}>Your data (coming later)</h2>
+          <h2 id="set-data" className={heading}>Your data</h2>
           <div className="grid gap-2">
             <button type="button" disabled className="rounded-lg border border-line px-4 py-2.5 text-muted opacity-60">
-              Export all my data
+              Export all my data (coming later)
             </button>
-            <button type="button" disabled className="rounded-lg border border-line px-4 py-2.5 text-muted opacity-60">
-              Delete all my data
-            </button>
+            {role === "user" && <DeleteMyData navigate={navigate} />}
           </div>
         </section>
       </div>

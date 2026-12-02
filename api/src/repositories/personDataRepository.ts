@@ -7,8 +7,8 @@ import { PERSON_TABLES } from "../db/personTables.js";
  * argument on purpose: who may call it is decided above (the admin service and the self-service route), never here.
  */
 export interface PersonDataRepository {
-  /** Blocks the person on their next request (the reversible step of removing access), so nothing new is added while their data is being deleted. False when there is no such person. */
-  lockOut(personId: number): Promise<boolean>;
+  /** Whether there is such a person. */
+  exists(personId: number): Promise<boolean>;
   /** The storage keys of the person's documents. */
   documentKeys(personId: number): Promise<string[]>;
   /**
@@ -19,8 +19,8 @@ export interface PersonDataRepository {
 }
 
 export const personDataRepository: PersonDataRepository = {
-  async lockOut(personId) {
-    const result = await getPool().query("UPDATE users SET status = 'removed' WHERE id = $1", [personId]);
+  async exists(personId) {
+    const result = await getPool().query("SELECT 1 FROM users WHERE id = $1", [personId]);
     return (result.rowCount ?? 0) > 0;
   },
 

@@ -1,10 +1,12 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import { ApiProvider } from "../api/ApiContext";
 import type { Api } from "../api/types";
 import { createDemoApi } from "../demo/demoApi";
+import { GroceryStoreProvider } from "../groceries/GroceryStoreContext";
+import { memoryStore } from "../groceries/offlineStore";
 import { SettingsPage } from "./SettingsPage";
 import { loadPreferences } from "./preferences";
 import { buildInfo } from "../version";
@@ -118,5 +120,88 @@ describe("settings", () => {
     expect(screen.getByRole("heading", { name: "About" })).toBeTruthy();
     expect(screen.getByText("v2026.11.25.1 · 1543dbb")).toBeTruthy();
     expect(screen.getByText("Production")).toBeTruthy();
+  });
+
+  const asUser = (api: Partial<Api> = {}, navigate: (url: string) => void = () => {}, store = memoryStore()) =>
+    render(
+      <MemoryRouter>
+        <GroceryStoreProvider store={store}>
+          <ApiProvider api={{ ...createDemoApi({ role: "user", now: () => new Date("2026-12-02T12:00:00Z") }), ...api }}>
+            <SettingsPage navigate={navigate} />
+          </ApiProvider>
+        </GroceryStoreProvider>
+      </MemoryRouter>,
+    );
+
+  it("[AC-SET-09.1] 'Delete my data' is offered to an ordinary person, and never to an admin, nor while the role is not known or when asking fails", async () => {
+    asUser();
+    expect(await screen.findByRole("button", { name: "Delete my data" })).toBeTruthy();
+    cleanup();
+    for (const getMe of [async () => ({ role: "admin" as const }), async () => Promise.reject(new Error("down"))]) {
+      asUser({ getMe });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(screen.queryByRole("button", { name: "Delete my data" })).toBeNull();
+      cleanup();
+    }
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    ); // no API at all: nothing is offered
+    expect(screen.queryByRole("button", { name: "Delete my data" })).toBeNull();
+  });
+
+  it("[AC-SET-09.2][AC-SET-09.7] the confirmation says it is permanent, that backups keep it for a while, links to the privacy note, and waits for the email to be typed", async () => {
+    asUser();
+    await userEvent.click(await screen.findByRole("button", { name: "Delete my data" }));
+    const form = screen.getByRole("form", { name: "Confirm deleting all my data" });
+    expect(within(form).getByText(/permanently deletes everything you have saved.*cannot be undone.*stays in backups until the restore window ends/)).toBeTruthy();
+    expect(within(form).getByRole("link", { name: "Read the privacy note" }).getAttribute("href")).toBe("/privacy");
+    expect(within(form).getByRole("button", { name: "Delete my data permanently" }).hasAttribute("disabled")).toBe(true);
+    await userEvent.type(within(form).getByLabelText("Type your Google email to confirm"), "x");
+    expect(within(form).getByRole("button", { name: "Delete my data permanently" }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("[AC-SET-09.2][AC-SET-09.9] deleting clears the grocery list kept on this phone, and then goes to the 'Data deleted' page with the date", async () => {
+    const store = memoryStore();
+    await store.write({ items: [{ id: "11111111-1111-4111-8111-111111111111", name: "Milk", quantity: "", note: "", section: "Dairy and eggs", found: false }], queue: [{ kind: "clear" }] });
+    const navigate = vi.fn();
+    asUser({}, navigate, store);
+    await userEvent.click(await screen.findByRole("button", { name: "Delete my data" }));
+    await userEvent.type(screen.getByLabelText("Type your Google email to confirm"), "sample.person@example.test");
+    await userEvent.click(screen.getByRole("button", { name: "Delete my data permanently" }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/data-deleted?on=2026-12-02"));
+    expect(await store.read()).toBeUndefined(); // the saved list and its waiting changes are gone
+  });
+
+  it("[AC-SET-09.2] a wrong email says so and deletes nothing; a failure says nothing is lost; the confirmation stays so the person can try again", async () => {
+    const navigate = vi.fn();
+    const store = memoryStore();
+    await store.write({ items: [], queue: [] });
+    const deleteMyData = vi.fn<Api["deleteMyData"]>().mockResolvedValueOnce({ status: "confirmation_mismatch" }).mockRejectedValueOnce(new Error("down")).mockResolvedValueOnce({ status: "cannot_delete_admin" });
+    asUser({ deleteMyData }, navigate, store);
+    await userEvent.click(await screen.findByRole("button", { name: "Delete my data" }));
+    await userEvent.type(screen.getByLabelText("Type your Google email to confirm"), "someone.else@example.test");
+    const answers = ["That is not the email of this account. Nothing was deleted.", "Your data could not be deleted. Nothing is lost: try again.", "An admin's data cannot be deleted here."];
+    for (const answer of answers) {
+      await userEvent.click(screen.getByRole("button", { name: "Delete my data permanently" }));
+      await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(answer));
+    }
+    expect(navigate).not.toHaveBeenCalled();
+    expect(await store.read()).toBeDefined(); // the list on this phone is only cleared once the data is really gone
+    await userEvent.click(screen.getByRole("button", { name: "Delete my data" })); // pressing the button again closes it
+    expect(screen.queryByRole("form")).toBeNull();
+  });
+
+  it("[AC-SET-09.8] in demo mode the flow works on sample data and deletes nothing: nothing is sent anywhere", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const navigate = vi.fn();
+    asUser({}, navigate);
+    await userEvent.click(await screen.findByRole("button", { name: "Delete my data" }));
+    await userEvent.type(screen.getByLabelText("Type your Google email to confirm"), "sample.person@example.test");
+    await userEvent.click(screen.getByRole("button", { name: "Delete my data permanently" }));
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

@@ -28,6 +28,8 @@ export interface UserRepository {
   createOwner(email: string): Promise<Person>;
   /** The person with this id, or undefined. The session names a person by id and the row is read on every request (SET-07). */
   findById(id: number): Promise<Person | undefined>;
+  /** The person's own email, for checking what they typed to confirm deleting their data (SET-09). Never sent anywhere else. */
+  emailOf(id: number): Promise<string | undefined>;
   /** Records a sign-in: the person's last login time is now. */
   touchLogin(id: number): Promise<void>;
   /** Everyone who has a person row, oldest first, for the Admin page (SET-08). Only the columns of `users`: never a person's data. */
@@ -60,6 +62,11 @@ export const userRepository: UserRepository = {
   async findById(id) {
     const result = await getPool().query<Row>("SELECT id, role, status FROM users WHERE id = $1", [id]);
     return result.rows[0] ? toPerson(result.rows[0]) : undefined;
+  },
+
+  async emailOf(id) {
+    const result = await getPool().query<{ email: string }>("SELECT email FROM users WHERE id = $1", [id]);
+    return result.rows[0]?.email;
   },
 
   async touchLogin(id) {

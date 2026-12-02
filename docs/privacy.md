@@ -24,7 +24,7 @@ The app stores no password (Google handles sign-in) and no raw uploaded spreadsh
 
 ## Deleting your data
 
-- **Yourself:** Settings, "Delete my data" (SET-09). You confirm by typing your email. The app deletes all your rows and your documents, ends your session and shows a confirmation with the date. In version 1 this is for people who are not admins.
+- **Yourself:** Settings, "Delete my data" (SET-09). You confirm by typing your email. The app deletes all your rows and your documents, ends your session and shows a confirmation with the date. In version 1 this is for people who are not admins. The same note is in the app at `/privacy`, and a test keeps its key sentences in step with this file.
 - **An admin:** can remove your access (reversible, keeps your data) or delete your data (permanent). The admin types your email to confirm. Everything goes: your rows, your documents in storage, any invitation that was sent to your address, and your account. The audit log keeps a line that a deletion happened, by user id only, with no pointer back to you. An admin cannot do this to their own data or another admin's.
 - **Request for access:** a declined or unanswered request is deleted (after 30 days at most).
 

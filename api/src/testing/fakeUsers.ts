@@ -36,6 +36,9 @@ export function fakeUsers(now: () => Date = () => new Date()): FakeUsers {
       const row = rows.find((r) => r.id === id);
       return row ? toPerson(row) : undefined;
     },
+    async emailOf(id) {
+      return rows.find((r) => r.id === id)?.email;
+    },
     async touchLogin(id) {
       const row = rows.find((r) => r.id === id);
       if (row) row.lastLoginAt = now();

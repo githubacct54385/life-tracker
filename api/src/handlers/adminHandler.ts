@@ -3,6 +3,9 @@
 // that does not exist, so nobody learns the page is there (AC-SET-08.1). The role is read from the person's row on every request.
 import { Hono } from "hono";
 import { deleteDataRequestSchema, adminPeopleResponseSchema, adminPersonSchema, inviteRequestSchema, inviteResponseSchema, meResponseSchema } from "@life-tracker/shared";
+import { deleteMyDataRequestSchema, deleteMyDataResponseSchema } from "@life-tracker/shared";
+import { endSessionCookie } from "../auth/google/session.js";
+import type { AccountService } from "../services/accountService.js";
 import type { AdminService } from "../services/adminService.js";
 import type { PeopleService } from "../services/peopleService.js";
 import type { Logger } from "../telemetry/logger.js";
@@ -17,12 +20,26 @@ const parseId = (raw: string): number | undefined => (/^[1-9]\d{0,15}$/.test(raw
 const REFUSALS = { not_found: 404, cannot_remove_admin: 409, already_a_person: 409, cannot_delete_admin: 409, confirmation_mismatch: 409 } as const;
 
 /** Who the signed-in person is: just the role, so a screen knows whether to show the Admin entry. It decides nothing on its own. */
-export function meRoutes({ people }: Pick<AdminDeps, "people">): Hono {
+export function meRoutes({ people, account, logger }: Pick<AdminDeps, "people"> & { account?: AccountService; logger?: Logger }): Hono {
   const routes = new Hono();
   routes.get("/", async (c) => {
     const person = await people.current();
     return person ? c.json(meResponseSchema.parse({ role: person.role })) : c.json({ error: "not_found" }, 404);
   });
+
+  // Delete all of my data (SET-09). It names no person: it is always the signed-in one. The sign-in session ends with it.
+  if (account) {
+    routes.post("/delete", async (c) => {
+      const body = deleteMyDataRequestSchema.safeParse(await c.req.json().catch(() => undefined));
+      if (!body.success) return c.json({ error: "invalid_request" }, 400);
+      const result = await account.deleteMyData(body.data.email);
+      if (!result.ok) return c.json({ error: result.error }, result.error === "not_found" ? 404 : 409);
+      logger?.info("account.delete_data");
+      c.header("Set-Cookie", endSessionCookie);
+      c.header("Cache-Control", "no-store");
+      return c.json(deleteMyDataResponseSchema.parse({ deleted: true, on: result.value.on }));
+    });
+  }
   return routes;
 }
 

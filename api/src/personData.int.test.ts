@@ -2,6 +2,11 @@
 import { REQUEST_GUARD_HEADER, REQUEST_GUARD_VALUE } from "@life-tracker/shared";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { createApp } from "./app.js";
+import { readGoogleConfig } from "./auth/google/oidc.js";
+import { startSession } from "./auth/google/session.js";
+import { TEST_GOOGLE_SETTINGS } from "./testing/fakeGoogle.js";
+import { createAccountService } from "./services/accountService.js";
+import { signInService } from "./services/signInService.js";
 import { auditRepository } from "./repositories/auditRepository.js";
 import { inviteRepository } from "./repositories/inviteRepository.js";
 import { connectFreshAppDatabase, disconnectAppDatabase } from "./repositories/odometerTestDatabase.js";
@@ -92,15 +97,14 @@ describe.skipIf(!server)("erasing a person with a real Postgres (SET-08)", () =>
     expect((await q("SELECT id FROM users WHERE id = $1", [friend])).rows).toEqual([]);
   });
 
-  it("[AC-SET-08.5] locking out blocks the person without deleting anything, and the keys list only that person's files", async () => {
-    const friend = await addTestPerson("locked@example.test");
-    const other = await addTestPerson("other.locked@example.test");
+  it("[AC-SET-08.5] knowing a person exists deletes nothing, and the keys list only that person's files", async () => {
+    const friend = await addTestPerson("keys@example.test");
+    const other = await addTestPerson("other.keys@example.test");
     await seed(friend);
     await seed(other);
-    expect(await personDataRepository.lockOut(friend)).toBe(true);
-    expect(await personDataRepository.lockOut(999_999)).toBe(false);
-    expect((await userRepository.findById(friend))?.status).toBe("removed");
-    expect((await userRepository.findById(other))?.status).toBe("active");
+    expect(await personDataRepository.exists(friend)).toBe(true);
+    expect(await personDataRepository.exists(999_999)).toBe(false);
+    expect((await userRepository.findById(friend))?.status).toBe("active");
     expect(await personDataRepository.documentKeys(friend)).toEqual([expect.stringMatching(new RegExp(`^${friend}/`))]);
     expect(await count("weight_entries", friend)).toBe(1);
   });
@@ -140,5 +144,47 @@ describe.skipIf(!server)("erasing a person with a real Postgres (SET-08)", () =>
     expect((await q("SELECT id FROM users WHERE id = $1", [friend])).rows).toEqual([]);
     const line = (await auditRepository.recent(1))[0]!;
     expect([line.adminId, line.action, line.targetId]).toEqual([owner, "delete_data", null]); // kept as a record; the pointer to the deleted person is gone
+  });
+
+  it("[AC-SET-09.2][AC-SET-09.5][AC-SET-09.9] through Delete my data: a signed-in person's own rows, grocery list and files go, their session ends, and another person's data stays", async () => {
+    const settings = { ...TEST_SETTINGS, ...TEST_GOOGLE_SETTINGS };
+    const issuer = await createTestIssuer();
+    const store = fakeDocumentStore();
+    const app = createApp({
+      logger: createLogger(() => {}),
+      checkDatabase: async () => true,
+      odometer: createOdometerService(fakeRepo()),
+      gifts: createGiftService(fakeGiftRepo()),
+      workouts: createWorkoutService(fakeWorkoutRepo()),
+      weight: createWeightService(fakeWeightRepo()),
+      maintenance: createMaintenanceService(fakeMaintenanceRepo()),
+      people: peopleService,
+      signIn: signInService,
+      account: createAccountService(userRepository, createPersonDataService(personDataRepository, store)),
+      keys: issuer.keys,
+    });
+    await signInService.invite("self.delete@example.test");
+    const me = (await signInService.admit("self.delete@example.test", undefined))!;
+    const other = await addTestPerson("self.other@example.test");
+    await seed(me.id);
+    await seed(other);
+    const [key] = await personDataRepository.documentKeys(me.id);
+    store.files.set(key!, { bytes: new Uint8Array([1]), contentType: "application/pdf" });
+    const cookie = `lt_session=${(await startSession(me.id, readGoogleConfig(settings)!.sessionKey)).split(";")[0]!.split("=").slice(1).join("=")}`;
+    const post = (body: unknown) => Promise.resolve(app.request("/api/me/delete", { method: "POST", headers: { cookie, "content-type": "application/json", [REQUEST_GUARD_HEADER]: REQUEST_GUARD_VALUE }, body: JSON.stringify(body) }, settings));
+
+    expect((await post({ email: "self.other@example.test" })).status).toBe(409); // another person's email: refused, nothing deleted
+    expect(await count("grocery_items", me.id)).toBe(1);
+    expect((await post({ email: "self.delete@example.test" })).status).toBe(200);
+    expect(store.files.size).toBe(0);
+    for (const table of PERSON_TABLES) {
+      expect(await count(table, me.id), `${table} of the person who deleted`).toBe(0);
+      expect(await count(table, other), `${table} of the other person`).toBe(1);
+    }
+    expect(await count("grocery_items", me.id)).toBe(0);
+    expect((await q("SELECT id FROM users WHERE id = $1", [me.id])).rows).toEqual([]);
+    expect((await q("SELECT count(*)::int AS n FROM invites WHERE email = 'self.delete@example.test'")).rows[0].n).toBe(0);
+    expect((await signInService.admit("self.delete@example.test", undefined))).toBeUndefined(); // signing in again is a refusal
+    expect((await post({ email: "self.delete@example.test" })).status).toBe(401); // the old cookie names no one
   });
 });
