@@ -22,7 +22,7 @@ async function mock(page: Page) {
     { id: 1, email: "waiting.person@example.test", createdAt: iso(3), expiresAt: iso(-11), state: "open" },
     { id: 2, email: "late.person@example.test", createdAt: iso(30), expiresAt: iso(16), state: "expired" },
   ];
-  await page.route("**/api/me", (r) => r.fulfill({ json: { role: "admin" } }));
+  await page.route("**/api/me", (r) => r.fulfill({ json: { role: "admin", email: "an.owner.with.a.rather.long.address@example.test" } }));
   await page.route("**/api/admin/people", (r) => r.fulfill({ json: { people, invites } }));
   await page.route("**/api/admin/people/*/delete", (r) => r.fulfill({ json: { deleted: true } }));
   await page.route("**/api/admin/invites", (r) => r.fulfill({ status: 201, json: { invite: { id: 9, email: "friend@example.test", createdAt: iso(0), expiresAt: iso(-14), state: "open" } } }));
