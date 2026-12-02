@@ -74,7 +74,7 @@ function fakeNetwork(sent: { method?: string; body?: string; guard?: string | nu
       const patch = JSON.parse(String(init.body)) as { timeZone?: string; weightUnit?: string };
       return Response.json({ timeZone: patch.timeZone ?? null, weightUnit: patch.weightUnit ?? null });
     }
-    if (input === "/api/me" && init?.method === "GET") return Response.json({ role: "admin" });
+    if (input === "/api/me" && init?.method === "GET") return Response.json({ role: "admin", email: "sample.owner@example.test" });
     if (input === "/api/admin/people" && init?.method === "GET") return Response.json({ people: [PERSON], invites: [INVITE] });
     if (input === "/api/admin/invites" && init?.method === "POST") {
       const email = JSON.parse(init.body as string).email as string;
@@ -797,7 +797,7 @@ describe("demo grocery behaviour", () => {
 describe.each(implementations)("[AC-SET-08.2][AC-SET-08.3][AC-SET-08.4] Admin contract: %s", (name, make) => {
   it("says the role, and lists people with the shared shape and the invitations that are waiting or run out", async () => {
     const api = make();
-    expect(await api.getMe()).toEqual({ role: "admin" });
+    expect(await api.getMe()).toEqual({ role: "admin", email: expect.stringContaining("@") });
     const { people, invites } = await api.listPeople();
     expect(people.length).toBeGreaterThan(0);
     expect(people[0]).toMatchObject({ id: expect.any(Number), email: expect.stringContaining("@"), role: expect.stringMatching(/^(admin|user)$/), status: expect.stringMatching(/^(active|removed)$/), joinedAt: expect.any(String) });

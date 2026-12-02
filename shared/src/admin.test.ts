@@ -7,8 +7,10 @@ const invite = { id: 1, email: "a@b.co", createdAt: "2026-11-01T00:00:00.000Z", 
 describe("the Admin page shapes (SET-08)", () => {
   it("[AC-SET-08.1] knows two roles, and says only the role to a screen", () => {
     expect(personRoleSchema.options).toEqual(["admin", "user"]);
-    expect(meResponseSchema.parse({ role: "admin" })).toEqual({ role: "admin" });
-    expect(meResponseSchema.safeParse({ role: "owner" }).success).toBe(false);
+    expect(meResponseSchema.parse({ role: "admin", email: "a@b.co" })).toEqual({ role: "admin", email: "a@b.co" });
+    expect(meResponseSchema.safeParse({ role: "owner", email: "a@b.co" }).success).toBe(false);
+    expect(meResponseSchema.safeParse({ role: "admin" }).success).toBe(false);
+    expect(meResponseSchema.safeParse({ role: "admin", email: "" }).success).toBe(false);
   });
 
   it("[AC-SET-08.3] lists people with email, role, status, when they joined and when they last signed in (or never)", () => {

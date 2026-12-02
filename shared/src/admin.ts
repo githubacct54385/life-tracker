@@ -7,7 +7,8 @@ export const personRoleSchema = z.enum(["admin", "user"]);
 export type PersonRole = z.infer<typeof personRoleSchema>;
 
 /** Who the signed-in person is, as far as the screens need: whether to show the Admin entry. The server decides every real permission itself. */
-export const meResponseSchema = z.object({ role: personRoleSchema });
+/** Who the signed-in person is: their role, and their own address so they can see which account they are in (SET-11). Only ever their own. */
+export const meResponseSchema = z.object({ role: personRoleSchema, email: z.string().min(1).max(320) });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 
 const emailSchema = z.string().trim().toLowerCase().min(3).max(254).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "That does not look like an email address.");

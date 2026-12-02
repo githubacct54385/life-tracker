@@ -15,7 +15,7 @@ const PAGES = [
 ] as const;
 
 async function asOrdinaryPerson(page: Page) {
-  await page.route("**/api/me", (r) => r.fulfill({ json: { role: "user" } }));
+  await page.route("**/api/me", (r) => r.fulfill({ json: { role: "user", email: "an.invited.person.with.a.rather.long.address@example.test" } }));
   await page.route("**/api/me/delete", (r) => r.fulfill({ status: 409, json: { error: "confirmation_mismatch" } }));
 }
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

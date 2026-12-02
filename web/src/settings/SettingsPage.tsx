@@ -28,21 +28,21 @@ const card = "rounded-xl border border-line bg-card p-4";
 const heading = "mb-3 text-sm font-bold text-ink";
 const select = "min-h-11 w-full rounded-lg border border-line bg-bg p-2.5 text-ink";
 
-/** The signed-in person's role, or undefined while it is not known or if asking fails. The server decides every real permission: this only decides what to show. */
-function useRole(): PersonRole | undefined {
+/** The signed-in person's role and own address, or undefined while they are not known or if asking fails. The server decides every real permission: this only decides what to show. */
+function useMe(): { role: PersonRole; email: string } | undefined {
   const api = useApi();
-  const [role, setRole] = useState<PersonRole>();
+  const [me, setMe] = useState<{ role: PersonRole; email: string }>();
   useEffect(() => {
     let current = true;
     api
       .getMe()
-      .then((me) => current && setRole(me.role))
+      .then((answer) => current && setMe({ role: answer.role, email: answer.email }))
       .catch(() => undefined);
     return () => {
       current = false;
     };
   }, [api]);
-  return role;
+  return me;
 }
 
 /** The Admin entry, shown only to an admin (SET-08). */
@@ -139,7 +139,8 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
   const groceries = useGroceryStore();
   const api = useApi();
   const [prefs, setPrefs] = useState<Preferences>(loadPreferences);
-  const role = useRole();
+  const me = useMe();
+  const role = me?.role;
   const [syncProblem, setSyncProblem] = useState(false);
 
   function update(patch: Partial<Preferences>) {
@@ -209,7 +210,16 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
 
         <section className={card} aria-labelledby="set-account">
           <h2 id="set-account" className={heading}>Account</h2>
-          <p className="mb-3 text-sm text-muted">Signed in as the owner.</p>
+          <p className="mb-3 break-words text-sm text-muted">
+            {me ? (
+              <>
+                Signed in as <strong className="break-all font-bold text-ink">{me.email}</strong>
+                {me.role === "admin" ? " (owner)" : ""}
+              </>
+            ) : (
+              "Signed in."
+            )}
+          </p>
           <a
             href={SIGN_OUT_URL}
             // The saved grocery list is deleted from this phone before signing out (ADR-0027, AC-GRO-02.5). Then the Google sign-in session

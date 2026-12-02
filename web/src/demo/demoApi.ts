@@ -515,7 +515,7 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
     },
 
     async getMe() {
-      return { role };
+      return { role, email: "demo@example.com" };
     },
 
     async listPeople() {

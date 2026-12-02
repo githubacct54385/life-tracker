@@ -25,12 +25,13 @@ export interface AdminDeps {
 const parseId = (raw: string): number | undefined => (/^[1-9]\d{0,15}$/.test(raw) ? Number(raw) : undefined);
 const REFUSALS = { not_found: 404, cannot_remove_admin: 409, already_a_person: 409, cannot_delete_admin: 409, confirmation_mismatch: 409 } as const;
 
-/** Who the signed-in person is: just the role, so a screen knows whether to show the Admin entry. It decides nothing on its own. */
+/** Who the signed-in person is: the role (so a screen knows whether to show the Admin entry) and their own address (SET-11). It decides nothing on its own. */
 export function meRoutes({ people, account, settings, logger }: Pick<AdminDeps, "people"> & { account?: AccountService; settings?: SettingsService; logger?: Logger }): Hono {
   const routes = new Hono();
   routes.get("/", async (c) => {
     const person = await people.current();
-    return person ? c.json(meResponseSchema.parse({ role: person.role })) : c.json({ error: "not_found" }, 404);
+    const email = person ? await people.currentEmail() : undefined;
+    return person && email ? c.json(meResponseSchema.parse({ role: person.role, email })) : c.json({ error: "not_found" }, 404);
   });
 
   // The settings that follow a person between devices (SET-08, AC-SET-08.9): always the signed-in person's own, never one named in the request.
