@@ -221,7 +221,11 @@ describe("sign in with Google, through the Worker (SET-07)", () => {
     const cookies = [
       "lt_session=",
       "lt_session=1.2",
-      `lt_session=${body}.${signature.replace(/.$/, signature.endsWith("A") ? "B" : "A")}`,
+      // The FIRST character of the signature carries six whole bits, so changing it always changes the decoded bytes. (The last character carries
+      // only some of its bits, and changing it can leave the bytes the same: that made this test fail by chance about one run in sixteen.)
+      `lt_session=${body}.${signature.replace(/^./, signature.startsWith("A") ? "B" : "A")}`,
+      `lt_session=${body}.${signature.slice(0, -4)}`, // a signature that is cut short
+      `lt_session=${body}.${signature.replace(/./g, (ch) => (ch === "A" ? "B" : "A"))}`, // every character changed
       `lt_session=${Buffer.from(JSON.stringify({ u: 1, e: 99_999_999_999 })).toString("base64url")}.${signature}`,
     ];
     for (const cookie of cookies) expect((await call("GET", "/api/odometer", { cookie })).status, cookie).toBe(401);
