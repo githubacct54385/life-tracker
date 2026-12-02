@@ -15,6 +15,8 @@ export interface PeopleService {
   byId(personId: number): Promise<Person | undefined>;
   /** The person this request is for, read fresh from their row. Undefined if the row is gone. Throws if no person is set (fail closed). */
   current(): Promise<Person | undefined>;
+  /** The address of the person this request is for (their own, never anyone else's). Undefined if the row is gone. */
+  currentEmail(): Promise<string | undefined>;
 }
 
 export function createPeopleService(repo: UserRepository): PeopleService {
@@ -26,6 +28,7 @@ export function createPeopleService(repo: UserRepository): PeopleService {
     runAs: (personId, run) => withRequestUser(personId, run),
     byId: (personId) => repo.findById(personId),
     current: () => repo.findById(currentUserId()),
+    currentEmail: () => repo.emailOf(currentUserId()),
   };
 }
 

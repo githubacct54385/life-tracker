@@ -99,11 +99,35 @@ describe("the Admin page's API is for admins only (SET-08)", () => {
     const { call, users, person } = setup();
     const second = await person("second-admin@example.test", "admin");
     const friend = await person("friend@example.test");
-    expect(await (await call("GET", "/api/me", { session: friend.session })).json()).toEqual({ role: "user" });
-    expect(await (await call("GET", "/api/me", { session: second.session })).json()).toEqual({ role: "admin" });
+    expect(await (await call("GET", "/api/me", { session: friend.session })).json()).toEqual({ role: "user", email: "friend@example.test" });
+    expect(await (await call("GET", "/api/me", { session: second.session })).json()).toEqual({ role: "admin", email: "second-admin@example.test" });
     expect((await call("GET", "/api/admin/people", { session: second.session })).status).toBe(200);
     users.rows.find((r) => r.id === second.id)!.status = "removed";
     expect((await call("GET", "/api/admin/people", { session: second.session })).status).toBe(401); // removed: not even a person
+  });
+});
+
+describe("the person's own address (SET-11)", () => {
+  it("[AC-SET-11.9] /api/me gives each person only their own address, in lower case, and nothing to a visitor who is not signed in", async () => {
+    const { call, person } = setup();
+    const friend = await person("friend@example.test");
+    const other = await person("other@example.test");
+    const mine = await (await call("GET", "/api/me", { session: friend.session })).json();
+    expect(mine).toEqual({ role: "user", email: "friend@example.test" }); // the stored address (always lower-case, see ensureOwner and the invite routes)
+    const theirs = await (await call("GET", "/api/me", { session: other.session })).json();
+    expect(JSON.stringify(mine)).not.toContain("other@");
+    expect(JSON.stringify(theirs)).not.toContain("friend@");
+    const nobody = await call("GET", "/api/me", {});
+    expect(nobody.status).toBe(401);
+    expect(JSON.stringify(await nobody.json())).not.toContain("@");
+  });
+
+  it("[AC-SET-11.9] the address is never written to a log, however the request goes", async () => {
+    const { call, person, lines } = setup();
+    const friend = await person("log.check@example.test");
+    await call("GET", "/api/me", { session: friend.session });
+    await call("GET", "/api/me", {});
+    expect(lines.join("\n")).not.toContain("log.check@example.test");
   });
 });
 

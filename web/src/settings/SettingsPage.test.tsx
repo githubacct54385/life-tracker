@@ -70,7 +70,7 @@ describe("settings", () => {
         </ApiProvider>
       </MemoryRouter>
     );
-    render(asking({ getMe: async () => ({ role: "user" }) }));
+    render(asking({ getMe: async () => ({ role: "user", email: "friend@example.test" }) }));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.queryByRole("link", { name: "Open Admin" })).toBeNull();
     cleanup();
@@ -78,11 +78,12 @@ describe("settings", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.queryByRole("link", { name: "Open Admin" })).toBeNull();
     cleanup();
-    render(asking({ getMe: async () => ({ role: "admin" }) }));
+    render(asking({ getMe: async () => ({ role: "admin", email: "owner@example.test" }) }));
     expect(await screen.findByRole("link", { name: "Open Admin" })).toBeTruthy();
   });
 
-  it("[AC-SET-11.3] the Account section says 'owner' only for an admin, and just 'Signed in.' for an invited person or while the role is not known", async () => {
+  it("[AC-SET-11.9] the Account section shows the person's own address, with '(owner)' only for an admin, and just 'Signed in.' when it is not known or asking fails", async () => {
+    const account = () => screen.getByRole("region", { name: "Account" });
     const asking = (api: Partial<Api>) => (
       <MemoryRouter>
         <ApiProvider api={{ ...createDemoApi(), ...api }}>
@@ -90,17 +91,43 @@ describe("settings", () => {
         </ApiProvider>
       </MemoryRouter>
     );
-    render(asking({ getMe: async () => ({ role: "user" }) }));
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(screen.queryByText("Signed in as the owner.")).toBeNull();
-    expect(screen.getByText("Signed in.")).toBeTruthy();
+    render(asking({ getMe: async () => ({ role: "user", email: "friend@example.test" }) }));
+    await within(account()).findByText("friend@example.test");
+    expect(account().textContent).toContain("Signed in as friend@example.test");
+    expect(account().textContent).not.toContain("(owner)");
     cleanup();
     render(asking({ getMe: async () => Promise.reject(new Error("down")) }));
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(screen.queryByText("Signed in as the owner.")).toBeNull();
+    expect(within(account()).getByText("Signed in.")).toBeTruthy();
+    expect(account().textContent).not.toContain("@");
     cleanup();
-    render(asking({ getMe: async () => ({ role: "admin" }) }));
-    expect(await screen.findByText("Signed in as the owner.")).toBeTruthy();
+    render(asking({ getMe: async () => ({ role: "admin", email: "owner@example.test" }) }));
+    await within(account()).findByText("owner@example.test");
+    expect(account().textContent).toContain("Signed in as owner@example.test (owner)");
+  });
+
+  it("[AC-SET-11.9] a very long address stays in the page: it can break onto the next line instead of pushing the page wider", async () => {
+    const long = `${"a".repeat(60)}@${"b".repeat(60)}.example.test`;
+    render(
+      <MemoryRouter>
+        <ApiProvider api={{ ...createDemoApi(), getMe: async () => ({ role: "user", email: long }) }}>
+          <SettingsPage />
+        </ApiProvider>
+      </MemoryRouter>,
+    );
+    const address = await screen.findByText(long);
+    expect(address.className).toContain("break-all");
+  });
+
+  it("[AC-SET-11.9] the demo shows a made-up address", async () => {
+    render(
+      <MemoryRouter>
+        <ApiProvider api={createDemoApi()}>
+          <SettingsPage />
+        </ApiProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("demo@example.com")).toBeTruthy();
   });
 
   it("[AC-SET-01.3] the theme switch offers light, dark and system, and applies the choice", async () => {
@@ -158,7 +185,7 @@ describe("settings", () => {
     asUser();
     expect(await screen.findByRole("button", { name: "Delete my data" })).toBeTruthy();
     cleanup();
-    for (const getMe of [async () => ({ role: "admin" as const }), async () => Promise.reject(new Error("down"))]) {
+    for (const getMe of [async () => ({ role: "admin" as const, email: "owner@example.test" }), async () => Promise.reject(new Error("down"))]) {
       asUser({ getMe });
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(screen.queryByRole("button", { name: "Delete my data" })).toBeNull();
@@ -241,7 +268,7 @@ describe("the Admin entry count (SET-05)", () => {
     const listAccessRequests = vi.fn();
     render(
       <MemoryRouter>
-        <ApiProvider api={{ ...createDemoApi(), getMe: async () => ({ role: "user" }), listAccessRequests }}>
+        <ApiProvider api={{ ...createDemoApi(), getMe: async () => ({ role: "user", email: "friend@example.test" }), listAccessRequests }}>
           <SettingsPage />
         </ApiProvider>
       </MemoryRouter>,

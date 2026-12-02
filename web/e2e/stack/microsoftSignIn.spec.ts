@@ -11,7 +11,7 @@ const WORK_TENANT = "11111111-2222-3333-4444-555555555555";
 const people = async (owner: Page) => ((await (await owner.request.get("/api/admin/people")).json()) as { people: { id: number; email: string }[] }).people;
 const invite = async (owner: Page, email: string) => expect((await owner.request.post("/api/admin/invites", { data: { email }, headers: GUARD })).status()).toBe(201);
 
-test("[AC-SET-11.1][AC-SET-11.3][AC-SET-11.5] a person with a Microsoft account signs in from the login page and uses the app, and the retry loop works every time: delete their data, invite again, sign in again", { tag: "@AC-SET-11.3" }, async ({ page, browser }) => {
+test("[AC-SET-11.1][AC-SET-11.3][AC-SET-11.5][AC-SET-11.9] a person with a Microsoft account signs in from the login page and uses the app, and the retry loop works every time: delete their data, invite again, sign in again", { tag: "@AC-SET-11.3" }, async ({ page, browser }) => {
   const ADDRESS = "ms.person@example.test";
   // The login page offers both ways in, with nothing else added.
   const visitor = await (await browser.newContext({ baseURL: APP_URL })).newPage();
@@ -35,6 +35,10 @@ test("[AC-SET-11.1][AC-SET-11.3][AC-SET-11.5] a person with a Microsoft account 
     await person.getByLabel(/^Weight \(/).fill(`17${round}.4`);
     await person.getByRole("button", { name: "Save weight" }).click();
     await expect(person.getByRole("status").filter({ hasText: `Saved 17${round}.4` })).toBeVisible();
+    // Settings says who they are signed in as: their own address in lower case (Microsoft wrote capitals), and no "(owner)".
+    await person.goto("/settings");
+    await expect(person.getByRole("region", { name: "Account" })).toContainText(`Signed in as ${ADDRESS}`);
+    await expect(person.getByRole("region", { name: "Account" })).not.toContainText("(owner)");
     expect((await context.cookies()).map((c) => [c.name, c.httpOnly, c.secure, c.sameSite])).toEqual([["lt_session", true, true, "Lax"]]);
 
     // The owner sees one person with that address, then deletes their data for good, which ends their session.
