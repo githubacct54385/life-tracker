@@ -57,3 +57,22 @@ for (const scheme of ["light", "dark"] as const) {
     }
   });
 }
+
+test("[AC-SET-11.1][AC-SET-11.7] the login page's two buttons are reached in order with the keyboard, are both big enough to tap at every width, and the page does not scroll sideways", { tag: ["@AC-SET-11.7"] }, async ({ page }) => {
+  for (const { width, height } of [{ width: 360, height: 740 }, { width: 768, height: 1024 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/login");
+    await expect(page.getByRole("link", { name: "Sign in with Microsoft" })).toBeVisible();
+    for (const name of ["Sign in with Google", "Sign in with Microsoft"]) expect((await page.getByRole("link", { name }).boundingBox())!.height, `${name} at ${width}px`).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/login");
+  await expect(page.getByRole("link", { name: "Sign in with Microsoft" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Sign in with Google" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Sign in with Microsoft" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Back to the homepage" })).toBeFocused();
+});

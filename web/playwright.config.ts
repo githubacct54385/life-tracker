@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test";
-import { GOOGLE_BASE, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_PORT, SESSION_KEY } from "./e2e/googleSignIn";
+import { GOOGLE_BASE, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_PORT, MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET, SESSION_KEY } from "./e2e/googleSignIn";
 import { AUDIENCE, OWNER, TEAM_DOMAIN } from "./e2e/signIn";
 
 // The built site is served by `wrangler dev`, the same Worker that runs in production. Cloudflare Access is
@@ -23,7 +23,7 @@ export default defineConfig({
     },
     {
       // A pretend Google for the sign-in tests (SET-07, SET-08). The Worker may use it only because its address is on this computer.
-      command: `node e2e/support/fakeGoogle.mjs ${GOOGLE_PORT} ${GOOGLE_CLIENT_ID} ${GOOGLE_CLIENT_SECRET}`,
+      command: `node e2e/support/fakeGoogle.mjs ${GOOGLE_PORT} ${GOOGLE_CLIENT_ID} ${GOOGLE_CLIENT_SECRET} ${MICROSOFT_CLIENT_ID} ${MICROSOFT_CLIENT_SECRET}`,
       url: `${GOOGLE_BASE}/keys`,
       reuseExistingServer: !process.env.CI,
     },
@@ -33,6 +33,7 @@ export default defineConfig({
         `node e2e/support/prepareDatabase.mjs && pnpm build && pnpm --filter @life-tracker/api exec wrangler dev --port 8788 ` +
         `--var ACCESS_TEAM_DOMAIN:${TEAM_DOMAIN} --var ACCESS_AUD:${AUDIENCE} --var OWNER_EMAIL:${OWNER.email} ` +
         `--var GOOGLE_CLIENT_ID:${GOOGLE_CLIENT_ID} --var GOOGLE_CLIENT_SECRET:${GOOGLE_CLIENT_SECRET} --var SESSION_KEY:${SESSION_KEY} --var GOOGLE_BASE_URL:${GOOGLE_BASE} ` +
+        `--var MICROSOFT_CLIENT_ID:${MICROSOFT_CLIENT_ID} --var MICROSOFT_CLIENT_SECRET:${MICROSOFT_CLIENT_SECRET} --var MICROSOFT_BASE_URL:${GOOGLE_BASE} ` +
         `--var TURNSTILE_SECRET:e2e-turnstile-secret --var TURNSTILE_SITE_KEY:e2e-site-key --var TURNSTILE_VERIFY_URL:${GOOGLE_BASE}/turnstile/verify`,
       url: "http://127.0.0.1:8788/",
       reuseExistingServer: !process.env.CI,

@@ -1,9 +1,10 @@
 // Sign in with Google: OpenID Connect, authorization-code flow with PKCE (ADR-0026, SET-07, AC-SET-07.1).
 // Two steps. `startSignIn` makes the Google address to send the browser to, and a short-lived signed cookie that remembers the
 // random `state`, `nonce` and PKCE verifier. `finishSignIn` checks the answer: the state matches, the code is exchanged for an ID
-// token, and the token's signature, issuer, audience, expiry and nonce are verified and the email is verified by Google.
+// token, and the token's signature, issuer, audience, expiry and nonce are verified and the email is vouched for by the provider
+// (a ProviderProfile says what that takes: Google's email_verified, or a personal Microsoft account).
 // It reads no environment variable and has no test-only path: tests pass their own token server and keys in (hard rule 9).
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import { createRemoteJWKSet, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from "jose";
 import { isKeyFetchFailure } from "../ownerGuard.js";
 import { cookieLine } from "./session.js";
 import { readCookie, signValue, toBase64Url, verifyValue } from "./signedValue.js";
@@ -65,6 +66,33 @@ export const GOOGLE_AUTH_URL = REAL_ENDPOINTS.auth;
 export const GOOGLE_TOKEN_URL = REAL_ENDPOINTS.token;
 export const GOOGLE_KEYS_URL = REAL_ENDPOINTS.keys;
 
+/**
+ * What differs between the sign-in providers (Google, Microsoft): what to ask for, any extra parameter on the address, and what a verified
+ * token has to prove before its email is believed. Everything else about the flow (code and PKCE, state, nonce, signature, issuer, audience
+ * and expiry) is the same code for every provider.
+ */
+export interface ProviderProfile {
+  /** Kept in the sign-in cookie, so a sign-in started with one provider cannot be finished with another. */
+  name: "google" | "microsoft";
+  scope: string;
+  /** Extra parameters on the address the browser is sent to. */
+  params: Record<string, string>;
+  /** The email this verified token vouches for, lower-case, or undefined when it must be refused. */
+  emailOf(payload: JWTPayload): string | undefined;
+}
+
+export const GOOGLE_PROFILE: ProviderProfile = {
+  name: "google",
+  scope: "openid email",
+  params: { prompt: "select_account" },
+  // Google says whether it checked the address itself. An address it did not check is not believed.
+  emailOf(payload) {
+    const email = payload["email"];
+    if (payload["email_verified"] !== true || typeof email !== "string" || email.trim() === "") return undefined;
+    return email.trim().toLowerCase();
+  },
+};
+
 export const OAUTH_COOKIE = "lt_oauth";
 const OAUTH_SECONDS = 10 * 60;
 
@@ -91,6 +119,8 @@ export function googlePublicKeys(url: string = GOOGLE_KEYS_URL): JWTVerifyGetKey
 const random = (bytes: number) => toBase64Url(crypto.getRandomValues(new Uint8Array(bytes)));
 
 interface PendingSignIn {
+  /** The provider this attempt was started with. A cookie from before there were two providers has none, and is Google's. */
+  p?: string;
   /** `state`, the nonce, the PKCE verifier, and when this attempt stops being valid. */
   s: string;
   n: string;
@@ -105,23 +135,23 @@ export interface StartedSignIn {
   setCookie: string;
 }
 
-export async function startSignIn(config: GoogleConfig, redirectUri: string, now: Date = new Date()): Promise<StartedSignIn> {
+export async function startSignIn(config: GoogleConfig, redirectUri: string, now: Date = new Date(), profile: ProviderProfile = GOOGLE_PROFILE): Promise<StartedSignIn> {
   const state = random(32);
   const nonce = random(32);
   const verifier = random(48); // 64 characters, within PKCE's 43 to 128
   const challenge = toBase64Url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
-  const pending: PendingSignIn = { s: state, n: nonce, v: verifier, e: Math.floor(now.getTime() / 1000) + OAUTH_SECONDS };
+  const pending: PendingSignIn = { p: profile.name, s: state, n: nonce, v: verifier, e: Math.floor(now.getTime() / 1000) + OAUTH_SECONDS };
   const url = new URL(config.endpoints.auth);
   url.search = new URLSearchParams({
     client_id: config.clientId,
     redirect_uri: redirectUri,
     response_type: "code",
-    scope: "openid email",
+    scope: profile.scope,
     state,
     nonce,
     code_challenge: challenge,
     code_challenge_method: "S256",
-    prompt: "select_account",
+    ...profile.params,
   }).toString();
   return { location: url.toString(), setCookie: cookieLine(OAUTH_COOKIE, await signValue(pending, config.sessionKey), OAUTH_SECONDS) };
 }
@@ -140,12 +170,14 @@ export async function finishSignIn(
   config: GoogleConfig,
   redirectUri: string,
   deps: GoogleDeps,
+  profile: ProviderProfile = GOOGLE_PROFILE,
 ): Promise<FinishResult> {
   const stored = readCookie(cookieHeader, OAUTH_COOKIE);
   if (!stored || !answer.code || !answer.state) return denied;
   const pending = (await verifyValue(stored, config.sessionKey)) as Partial<PendingSignIn> | undefined;
   if (!pending || typeof pending.s !== "string" || typeof pending.n !== "string" || typeof pending.v !== "string" || typeof pending.e !== "number") return denied;
   if (pending.e <= Math.floor(deps.now().getTime() / 1000)) return denied;
+  if ((pending.p ?? "google") !== profile.name) return denied;
   if (pending.s !== answer.state) return denied;
 
   let idToken: unknown;
@@ -179,10 +211,8 @@ export async function finishSignIn(
       requiredClaims: ["exp", "iat"],
     });
     if (payload["nonce"] !== pending.n) return denied;
-    if (payload["email_verified"] !== true) return denied;
-    const email = payload["email"];
-    if (typeof email !== "string" || email.trim() === "") return denied;
-    return { ok: true, email: email.trim().toLowerCase() };
+    const email = profile.emailOf(payload);
+    return email === undefined ? denied : { ok: true, email };
   } catch (error) {
     return isKeyFetchFailure(error) ? { ok: false, reason: "unavailable" } : denied;
   }

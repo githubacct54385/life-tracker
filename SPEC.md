@@ -40,9 +40,9 @@ A web app (installable on a phone) for tracking health, mileage, and charitable 
 | Admin (the owner) | Everything a person can do with their own data, plus the Admin page: invite people, see each person's last sign-in, remove access, delete another non-admin's data |
 | Person (invited) | Sign in with Google, use the app with their own data only, delete all their own data |
 | Anonymous visitor | See the homepage and the demo with fake data (in the browser only), sign in, or request access |
-| Anyone else who signs in with Google | Gets a "no access" page, stores nothing, and cannot tell whether an account exists |
+| Anyone else who signs in with Google or Microsoft | Gets a "no access" page, stores nothing, and cannot tell whether an account exists |
 
-- **Google is the only sign-in for version 1** (OpenID Connect). There are no passwords in the app. The app checks the verified email from Google against its own list of people.
+- **Google and personal Microsoft accounts are the two sign-ins** (OpenID Connect; Microsoft added by SET-11). There are no passwords in the app. The app checks the verified email from Google against its own list of people.
 - **The app owns the list of people** (a `users` table, roles admin and user, status active or removed). Access is by invitation: an admin types a Google email on the Admin page, or approves a request made from the public homepage. The owner never needs the Cloudflare dashboard.
 - **Sessions.** A signed, `HttpOnly` cookie. The person's row is checked on every request, so removing access blocks the very next request.
 - **Roles.** An admin cannot delete their own data or another admin's data from the Admin page. A person can delete their own data (not an admin, in version 1).

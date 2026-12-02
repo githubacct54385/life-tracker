@@ -17,6 +17,12 @@ const kid = "e2e-google-key";
 const publicJwk = { ...(await exportJWK(publicKey)), kid, alg: "RS256", use: "sig" };
 
 let nextEmail = "nobody@example.test";
+// The pretend Microsoft (SET-11) is served by the same process under /ms. Its test control is POST /__next-ms with a JSON body: { email, tid?, omitEmail? }.
+const msClientId = process.argv[5] ?? "e2e-microsoft-client";
+const msClientSecret = process.argv[6] ?? "e2e-microsoft-secret";
+const PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
+let nextMs = { email: "nobody@example.test", tid: PERSONAL_TENANT, omitEmail: false };
+const msCodes = new Map();
 let counter = 0;
 const codes = new Map();
 const b64url = (buffer) => buffer.toString("base64url");
@@ -37,6 +43,41 @@ createServer(async (req, res) => {
   if (req.method === "POST" && url.pathname === "/__next") {
     nextEmail = (await readBody(req)).trim();
     return send(res, 204, "");
+  }
+  if (req.method === "POST" && url.pathname === "/__next-ms") {
+    nextMs = { email: "nobody@example.test", tid: PERSONAL_TENANT, omitEmail: false, ...JSON.parse(await readBody(req)) };
+    return send(res, 204, "");
+  }
+  if (url.pathname === "/ms/keys") return send(res, 200, { keys: [publicJwk] });
+  if (url.pathname === "/ms/authorize") {
+    const q = url.searchParams;
+    if (q.get("client_id") !== msClientId || q.get("response_type") !== "code" || q.get("code_challenge_method") !== "S256") return send(res, 400, { error: "invalid_request" });
+    const code = `e2e-ms-code-${++counter}`;
+    msCodes.set(code, { ...nextMs, nonce: q.get("nonce"), challenge: q.get("code_challenge"), redirectUri: q.get("redirect_uri") });
+    const back = new URL(q.get("redirect_uri") ?? "");
+    back.search = new URLSearchParams({ code, state: q.get("state") ?? "" }).toString();
+    res.writeHead(302, { location: back.toString() });
+    return res.end();
+  }
+  if (req.method === "POST" && url.pathname === "/ms/token") {
+    const form = new URLSearchParams(await readBody(req));
+    const grant = msCodes.get(form.get("code") ?? "");
+    msCodes.delete(form.get("code") ?? "");
+    const bad = (error) => send(res, 400, { error });
+    if (!grant) return bad("invalid_grant");
+    if (form.get("client_id") !== msClientId || form.get("client_secret") !== msClientSecret) return bad("invalid_client");
+    if (form.get("redirect_uri") !== grant.redirectUri) return bad("redirect_uri_mismatch");
+    const verifier = form.get("code_verifier") ?? "";
+    if (verifier === "" || b64url(createHash("sha256").update(verifier).digest()) !== grant.challenge) return bad("invalid_grant");
+    const idToken = await new SignJWT({ ...(grant.omitEmail ? {} : { email: grant.email }), tid: grant.tid, nonce: grant.nonce })
+      .setProtectedHeader({ alg: "RS256", kid })
+      .setIssuer(`${base}/ms`)
+      .setAudience(msClientId)
+      .setSubject("e2e-ms-subject")
+      .setIssuedAt()
+      .setExpirationTime(Math.floor(Date.now() / 1000) + 300)
+      .sign(privateKey);
+    return send(res, 200, { id_token: idToken, token_type: "Bearer", expires_in: 3599 });
   }
   // A pretend Turnstile check (SET-05): it says yes only to the token "e2e-human" and nothing else, as the real one says no to a bad token.
   if (req.method === "POST" && url.pathname === "/turnstile/verify") {
