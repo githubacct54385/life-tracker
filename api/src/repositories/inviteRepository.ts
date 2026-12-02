@@ -12,6 +12,8 @@ export interface InviteRow {
 export interface InviteRepository {
   /** Makes (or renews) the one open invite for this email, valid until `expiresAt`, and returns it. */
   create(email: string, expiresAt: Date): Promise<InviteRow>;
+  /** Deletes an invitation that has not been used, open or expired, and says whether there was one. A used invitation is never touched. */
+  cancel(id: number): Promise<boolean>;
   /** Invitations that have not been used, newest first, expired ones included (the caller says which are which). */
   listUnused(): Promise<InviteRow[]>;
   /**
@@ -43,6 +45,11 @@ export const inviteRepository: InviteRepository = {
       [email, expiresAt],
     );
     return toInvite(result.rows[0]!);
+  },
+
+  async cancel(id) {
+    const result = await getPool().query("DELETE FROM invites WHERE id = $1 AND used_at IS NULL", [id]);
+    return (result.rowCount ?? 0) > 0;
   },
 
   async listUnused() {

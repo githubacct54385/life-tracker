@@ -533,6 +533,12 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
       return { status: "invited", invite };
     },
 
+    async cancelInvite(id) {
+      if (!invites.some((i) => i.id === id)) return { status: "not_found" };
+      invites = invites.filter((i) => i.id !== id); // only in this page's memory: the demo cancels nothing real
+      return { status: "cancelled" };
+    },
+
     async removeAccess(id) {
       return setStatus(id, "removed");
     },
@@ -638,7 +644,7 @@ export const DEMO_WRITES = [
   "logReading", "editReading", "deleteReading", "importReadings", "logGift", "editGift", "deleteGift", "logWeight", "editWeight", "deleteWeight",
   "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries",
   "logWorkout", "editWorkout", "deleteWorkout", "saveWorkoutGoal", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace",
-  "deleteServicePlace", "saveServiceInterval", "deleteServiceInterval", "uploadDocument", "deleteDocument", "invitePerson", "removeAccess",
+  "deleteServicePlace", "saveServiceInterval", "deleteServiceInterval", "uploadDocument", "deleteDocument", "invitePerson", "cancelInvite", "removeAccess",
   "restoreAccess", "deletePersonData", "deleteMyData", "decideAccessRequest", "saveSettings", "importWorkouts",
 ] as const satisfies ReadonlyArray<keyof Api>;
 

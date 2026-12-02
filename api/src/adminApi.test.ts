@@ -313,3 +313,106 @@ describe("deleting a person's data (SET-08)", () => {
     expect(deletionMessage("Dec 2, 2026")).toBe("Your Life Tracker account and all the data in it were deleted on Dec 2, 2026. Deleted data cannot be brought back. If you want to use Life Tracker again, ask for a new invite.");
   });
 });
+
+describe("cancelling an invitation (SET-08)", () => {
+  const invite = async (call: ReturnType<typeof setup>["call"], email: string) => ((await (await call("POST", "/api/admin/invites", { owner: true }, { email })).json()) as { invite: { id: number } }).invite.id;
+  const waiting = async (call: ReturnType<typeof setup>["call"]) => ((await (await call("GET", "/api/admin/people", { owner: true })).json()) as { invites: { email: string }[] }).invites.map((i) => i.email);
+
+  it("[AC-SET-08.10] an admin cancels an open invitation and an expired one: both leave the list, that address can no longer sign in, and each leaves one audit line with no email", async () => {
+    const clock = { now: new Date("2026-12-01T12:00:00Z") };
+    const { call, users } = setup(clock);
+    const old = await invite(call, "old@example.test");
+    clock.now = new Date(clock.now.getTime() + 15 * DAY); // the first invitation has run out
+    const fresh = await invite(call, "fresh@example.test");
+    expect(await waiting(call)).toEqual(["fresh@example.test", "old@example.test"]);
+    for (const id of [old, fresh]) {
+      const response = await call("POST", `/api/admin/invites/${id}/cancel`, { owner: true });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ cancelled: true });
+    }
+    expect(await waiting(call)).toEqual([]);
+    expect(await users.redeem("old@example.test")).toBeUndefined(); // signing in with either address is now refused
+    expect(await users.redeem("fresh@example.test")).toBeUndefined();
+    const cancels = users.audit.filter((line) => line.action === "cancel_invite");
+    expect(cancels).toHaveLength(2);
+    expect(cancels.every((line) => line.targetId === null)).toBe(true);
+    expect(JSON.stringify(users.audit)).not.toContain("example.test");
+  });
+
+  it("[AC-SET-08.10] an invitation that was used a moment ago cannot be cancelled: the answer is 'not found', the person is untouched and no audit line is written", async () => {
+    const { call, users } = setup();
+    const id = await invite(call, "quick@example.test");
+    const person = await users.redeem("quick@example.test"); // they signed in just before the admin pressed Cancel
+    expect(person).toBeDefined();
+    const response = await call("POST", `/api/admin/invites/${id}/cancel`, { owner: true });
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "not_found" });
+    expect(users.rows.some((r) => r.email === "quick@example.test")).toBe(true);
+    expect(users.invites).toHaveLength(1); // the record of the used invitation is kept
+    expect(users.audit.filter((line) => line.action === "cancel_invite")).toHaveLength(0);
+  });
+
+  it("[AC-SET-08.10] cancelling twice, an id that does not exist, and an id that is not an id: the first works, the others change nothing", async () => {
+    const { call, users } = setup();
+    const id = await invite(call, "once@example.test");
+    await invite(call, "other@example.test");
+    expect((await call("POST", `/api/admin/invites/${id}/cancel`, { owner: true })).status).toBe(200);
+    expect((await call("POST", `/api/admin/invites/${id}/cancel`, { owner: true })).status).toBe(404);
+    expect((await call("POST", "/api/admin/invites/999/cancel", { owner: true })).status).toBe(404);
+    for (const bad of ["abc", "0", "-1", "1.5"]) expect((await call("POST", `/api/admin/invites/${bad}/cancel`, { owner: true })).status, bad).toBe(400);
+    expect(await waiting(call)).toEqual(["other@example.test"]); // the other invitation is untouched
+    expect(users.audit.filter((line) => line.action === "cancel_invite")).toHaveLength(1);
+  });
+
+  it("[AC-SET-08.10] an ordinary person gets 'not found', a signed-out request gets 401, a write without the custom header is refused, and the invitation stays in every case", async () => {
+    const { app, call, person } = setup();
+    const id = await invite(call, "stays@example.test");
+    const friend = await person("friend@example.test");
+    expect((await call("POST", `/api/admin/invites/${id}/cancel`, { session: friend.session })).status).toBe(404);
+    expect((await call("POST", `/api/admin/invites/${id}/cancel`, {})).status).toBe(401);
+    const noHeader = await app.request(`/api/admin/invites/${id}/cancel`, { method: "POST", headers: { "cf-access-jwt-assertion": ownerToken } }, SETTINGS); // the owner, but without the custom header
+    expect(noHeader.status).toBe(403);
+    expect(await waiting(call)).toEqual(["stays@example.test"]);
+  });
+});
+
+describe("inviting again after cancelling, and renewing (SET-08)", () => {
+  const invite = (call: ReturnType<typeof setup>["call"], email: string) => call("POST", "/api/admin/invites", { owner: true }, { email });
+  type Listed = { invites: { id: number; email: string; state: string; expiresAt: string }[] };
+  const listed = async (call: ReturnType<typeof setup>["call"]) => ((await (await call("GET", "/api/admin/people", { owner: true })).json()) as Listed).invites;
+
+  it("[AC-SET-08.10][AC-SET-08.2] after an invitation is cancelled the same address can be invited again at once, with a fresh 14 days, and then signs in", async () => {
+    const clock = { now: new Date("2026-12-01T12:00:00Z") };
+    const { call, users } = setup(clock);
+    const first = (await (await invite(call, "again@example.test")).json()) as { invite: { id: number } };
+    expect((await call("POST", `/api/admin/invites/${first.invite.id}/cancel`, { owner: true })).status).toBe(200);
+    clock.now = new Date(clock.now.getTime() + 3 * DAY);
+    const second = await invite(call, "again@example.test");
+    expect(second.status).toBe(201);
+    expect(((await second.json()) as { invite: { expiresAt: string } }).invite.expiresAt).toBe("2026-12-18T12:00:00.000Z"); // 14 days from the new invitation, not the old one
+    expect(await listed(call)).toEqual([expect.objectContaining({ email: "again@example.test", state: "open" })]);
+    expect(await users.redeem("again@example.test")).toBeDefined(); // the cancelled address can sign in with the new invitation
+  });
+
+  it("[AC-SET-08.10][AC-SET-08.2] an expired invitation can be cancelled and the address invited again, with no 'already invited' refusal", async () => {
+    const clock = { now: new Date("2026-12-01T12:00:00Z") };
+    const { call } = setup(clock);
+    const first = (await (await invite(call, "late@example.test")).json()) as { invite: { id: number } };
+    clock.now = new Date(clock.now.getTime() + 15 * DAY);
+    expect((await listed(call))[0]!.state).toBe("expired");
+    expect((await call("POST", `/api/admin/invites/${first.invite.id}/cancel`, { owner: true })).status).toBe(200);
+    expect((await invite(call, "late@example.test")).status).toBe(201);
+    expect(await listed(call)).toEqual([expect.objectContaining({ email: "late@example.test", state: "open", expiresAt: "2026-12-30T12:00:00.000Z" })]);
+  });
+
+  it("[AC-SET-08.2] renewing an open invitation keeps one invitation, with the same id, and gives it a fresh 14 days", async () => {
+    const clock = { now: new Date("2026-12-01T12:00:00Z") };
+    const { call, users } = setup(clock);
+    const first = (await (await invite(call, "renew@example.test")).json()) as { invite: { id: number } };
+    clock.now = new Date(clock.now.getTime() + 5 * DAY);
+    const again = await invite(call, "renew@example.test");
+    expect(again.status).toBe(201);
+    expect(((await again.json()) as { invite: { id: number; expiresAt: string } }).invite).toMatchObject({ id: first.invite.id, expiresAt: "2026-12-20T12:00:00.000Z" });
+    expect(users.invites).toHaveLength(1);
+  });
+});

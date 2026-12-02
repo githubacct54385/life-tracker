@@ -140,4 +140,23 @@ describe.skipIf(!server)("the Admin routes with a real Postgres (SET-08)", () =>
     const rows = (await q("SELECT action, target_id FROM admin_audit ORDER BY id DESC LIMIT 1")).rows;
     expect(rows).toEqual([{ action: "remove_access", target_id: null }]);
   });
+  it("[AC-SET-08.10] cancelling over the real SQL: an open and an expired invitation are deleted, a used one is never touched, the audit table accepts the new word, and the record holds no address", async () => {
+    await call("GET", "/api/admin/people", { owner: true }); // makes the owner's admin row
+    await q("DELETE FROM invites");
+    await call("POST", "/api/admin/invites", { owner: true }, { email: "open.one@example.test" });
+    await call("POST", "/api/admin/invites", { owner: true }, { email: "expired.one@example.test" });
+    await q("UPDATE invites SET created_at = now() - interval '20 days', expires_at = now() - interval '6 days' WHERE email = 'expired.one@example.test'");
+    await q("INSERT INTO invites (email, expires_at, used_at) VALUES ('used.one@example.test', now() + interval '1 day', now())");
+    const ids = async () => Object.fromEntries((await q("SELECT email, id FROM invites")).rows.map((r) => [r.email as string, Number(r.id)]));
+    const before = await ids();
+    expect((await call("POST", `/api/admin/invites/${before["open.one@example.test"]}/cancel`, { owner: true })).status).toBe(200);
+    expect((await call("POST", `/api/admin/invites/${before["expired.one@example.test"]}/cancel`, { owner: true })).status).toBe(200);
+    const used = await call("POST", `/api/admin/invites/${before["used.one@example.test"]}/cancel`, { owner: true });
+    expect(used.status).toBe(404);
+    expect(Object.keys(await ids())).toEqual(["used.one@example.test"]);
+    const audit = (await q("SELECT action, target_id FROM admin_audit WHERE action = 'cancel_invite'")).rows;
+    expect(audit).toEqual([{ action: "cancel_invite", target_id: null }, { action: "cancel_invite", target_id: null }]);
+    expect(JSON.stringify((await q("SELECT * FROM admin_audit")).rows)).not.toContain("example.test");
+    expect((await call("POST", `/api/admin/invites/${before["open.one@example.test"]}/cancel`, { owner: true })).status).toBe(404); // already gone
+  });
 });

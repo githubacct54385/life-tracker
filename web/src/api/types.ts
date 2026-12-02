@@ -1,4 +1,4 @@
-import type { HealthWorkoutRow, ImportWorkoutsResult, SaveSettingsRequest, Settings, AccessChangeResult, AccessForm, AccessRequestDecision, AdminAccessRequestsResponse, RequestAccessResult, DeleteDataResult, DeleteMyDataResult, AddGroceryRequest, AdminPeopleResponse, InvitePersonResult, MeResponse, AvailabilityResponse, DocumentListResponse, EditGroceryRequest, GroceryItem, GroceryListResponse, MaintenanceDocument, MaintenanceListResponse, MaintenanceRecord, PlaceListResponse, SaveMaintenanceRequest, SaveServiceIntervalRequest, ServiceInterval, ServiceIntervalListResponse, ServicePlace, GiftListResponse, GiftRecord, HealthResponse, ImportMileageResult, ImportRow, ReadingListResponse, SaveGiftRequest, SaveReadingResult, SaveSpecialContributionRequest, SaveWorkoutRequest, SpecialContributionListResponse, SpecialContributionRecord, SaveWeightResult, WeightEntryRecord, WeightListResponse, WorkoutGoal, WorkoutListResponse, WorkoutRecord } from "@life-tracker/shared";
+import type { CancelInviteResult, HealthWorkoutRow, ImportWorkoutsResult, SaveSettingsRequest, Settings, AccessChangeResult, AccessForm, AccessRequestDecision, AdminAccessRequestsResponse, RequestAccessResult, DeleteDataResult, DeleteMyDataResult, AddGroceryRequest, AdminPeopleResponse, InvitePersonResult, MeResponse, AvailabilityResponse, DocumentListResponse, EditGroceryRequest, GroceryItem, GroceryListResponse, MaintenanceDocument, MaintenanceListResponse, MaintenanceRecord, PlaceListResponse, SaveMaintenanceRequest, SaveServiceIntervalRequest, ServiceInterval, ServiceIntervalListResponse, ServicePlace, GiftListResponse, GiftRecord, HealthResponse, ImportMileageResult, ImportRow, ReadingListResponse, SaveGiftRequest, SaveReadingResult, SaveSpecialContributionRequest, SaveWorkoutRequest, SpecialContributionListResponse, SpecialContributionRecord, SaveWeightResult, WeightEntryRecord, WeightListResponse, WorkoutGoal, WorkoutListResponse, WorkoutRecord } from "@life-tracker/shared";
 
 /** What happens to an uploaded document (MIL-07). The server decides; nothing is stored unless the status is "saved". */
 export type UploadDocumentResult = { status: "saved"; document: MaintenanceDocument } | { status: "too_large" | "unsupported_type" | "limit_reached" | "too_much" | "not_found" };
@@ -104,6 +104,8 @@ export interface Api {
   listPeople(): Promise<AdminPeopleResponse>;
   /** Admin only: invites a Google email. */
   invitePerson(email: string): Promise<InvitePersonResult>;
+  /** Admin only: cancels an invitation that is still waiting (open or expired). */
+  cancelInvite(id: number): Promise<CancelInviteResult>;
   /** Admin only: blocks a person on their next request and keeps their data. Never an admin. */
   removeAccess(id: number): Promise<AccessChangeResult>;
   /** Admin only: lets a removed person back in. */

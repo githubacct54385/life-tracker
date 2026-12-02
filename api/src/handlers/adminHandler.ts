@@ -85,6 +85,15 @@ export function adminRoutes({ logger, admin, people, requests }: AdminDeps): Hon
     return c.json(inviteResponseSchema.parse({ invite: result.value }), 201);
   });
 
+  routes.post("/invites/:id/cancel", async (c) => {
+    const id = parseId(c.req.param("id"));
+    if (id === undefined) return c.json({ error: "invalid_request" }, 400);
+    const result = await admin.cancelInvite(id);
+    if (!result.ok) return c.json({ error: result.error }, REFUSALS[result.error]);
+    logger.info("admin.cancel_invite");
+    return c.json({ cancelled: true });
+  });
+
   for (const [action, run] of [
     ["remove", (id: number) => admin.removeAccess(id)],
     ["restore", (id: number) => admin.restoreAccess(id)],

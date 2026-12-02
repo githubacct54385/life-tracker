@@ -19,6 +19,8 @@ export interface AdminService {
   list(): Promise<AdminPeopleResponse>;
   /** Invites an email (already normalised). Refused for someone who already has a person row, removed or not. Renews an open invite. */
   invite(email: string): Promise<AdminResult<AdminInvite>>;
+  /** Cancels an invitation that is still waiting (open or expired). "not_found" when it is already used, already cancelled, or never existed. */
+  cancelInvite(inviteId: number): Promise<AdminResult<null>>;
   /** Blocks a person on their next request and keeps their data. Never an admin: an admin cannot lock out an admin, or themselves. */
   removeAccess(targetId: number): Promise<AdminResult<AdminPerson>>;
   /** Lets a removed person back in. */
@@ -64,6 +66,12 @@ export function createAdminService(users: UserRepository, invites: InviteReposit
       const invite = await invites.create(email, new Date(now().getTime() + INVITE_OPEN_DAYS * DAY_MS));
       await audit.record(currentUserId(), "invite", null); // no target: the person does not exist yet, and the address is not recorded
       return { ok: true, value: toInvite(invite) };
+    },
+
+    async cancelInvite(inviteId) {
+      if (!(await invites.cancel(inviteId))) return { ok: false, error: "not_found" };
+      await audit.record(currentUserId(), "cancel_invite", null); // no target: the invitation had no person, and the address is not recorded
+      return { ok: true, value: null };
     },
 
     async removeAccess(targetId) {

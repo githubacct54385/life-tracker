@@ -284,6 +284,10 @@ export function createClient(
       if (response.status === 409) return { status: "already_a_person" };
       return { status: "invited", invite: inviteResponseSchema.parse(await response.json()).invite };
     },
+    async cancelInvite(id) {
+      const response = await send(`/api/admin/invites/${id}/cancel`, { method: "POST" }, [404]);
+      return response.status === 404 ? { status: "not_found" } : { status: "cancelled" };
+    },
     async removeAccess(id) {
       return changeAccess(id, "remove");
     },
