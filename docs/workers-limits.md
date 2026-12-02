@@ -20,3 +20,5 @@ The heaviest request planned is an import commit (MIL-04 mileage spreadsheet, HL
 Decision for this story: stay on the Free plan, keep parsing in the browser, and when MIL-04 and HLT-03 are built, send rows in batches (for example 500 rows per request, each in its own transaction, safe to repeat because re-import creates no duplicates) and measure CPU on the deployed Worker (Workers Logs show CPU time per request). If a realistic batch still exceeds 10 ms, move to the Workers Paid plan ($5/month) rather than weakening validation. That is a cost change the owner decides.
 
 Health requests do almost no work (a few hundred microseconds), far below the limit.
+
+Request count: since SET-10 and SET-08, opening the app makes two small extra requests once per visit (who is signed in, and the saved settings). Both read one row and do almost no work, so the CPU limit is not affected. They count towards the Free plan's daily request limit, which a few people using the app stay far below.
