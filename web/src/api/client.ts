@@ -5,6 +5,7 @@ import {
   inviteResponseSchema,
   deleteMyDataResponseSchema,
   accessFormSchema,
+  settingsSchema,
   adminAccessRequestsResponseSchema,
   meResponseSchema,
   documentListResponseSchema,
@@ -255,6 +256,12 @@ export function createClient(
     },
     async signOut() {
       await send("/api/auth/signout", { method: "POST" });
+    },
+    async getSettings() {
+      return settingsSchema.parse(await request("/api/me/settings"));
+    },
+    async saveSettings(patch) {
+      return settingsSchema.parse(await request("/api/me/settings", jsonBody("PUT", patch)));
     },
     async checkSignedIn() {
       const response = await send("/api/me", {}, [401]);

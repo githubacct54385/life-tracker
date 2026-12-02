@@ -68,6 +68,11 @@ function fakeNetwork(sent: { method?: string; body?: string; guard?: string | nu
       return Response.json({ error }, { status });
     }
     if (input === "/api/auth/signout" && init?.method === "POST") return new Response(null, { status: 204 });
+    if (input === "/api/me/settings" && init?.method === "GET") return Response.json({ timeZone: null, weightUnit: null });
+    if (input === "/api/me/settings" && init?.method === "PUT") {
+      const patch = JSON.parse(String(init.body)) as { timeZone?: string; weightUnit?: string };
+      return Response.json({ timeZone: patch.timeZone ?? null, weightUnit: patch.weightUnit ?? null });
+    }
     if (input === "/api/me" && init?.method === "GET") return Response.json({ role: "admin" });
     if (input === "/api/admin/people" && init?.method === "GET") return Response.json({ people: [PERSON], invites: [INVITE] });
     if (input === "/api/admin/invites" && init?.method === "POST") {
@@ -124,7 +129,7 @@ const implementations: Array<[string, () => Api]> = [
 const SPECIAL = { id: 3, dateGiven: "2026-03-29", occasion: "Spring offering", cents: 10_000, method: "card" };
 const GROCERY = { id: "11111111-1111-4111-8111-111111111111", name: "Milk", quantity: "2", note: "", section: "Dairy and eggs", found: false };
 const WEIGHT = { id: 5, date: "2026-11-18", pounds: 172.4 };
-const METHODS = ["health", "getAvailability", "listReadings", "listAllReadings", "logReading", "editReading", "deleteReading", "listGifts", "logGift", "editGift", "deleteGift", "listWeights", "logWeight", "editWeight", "deleteWeight", "listSpecialContributions", "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "importReadings", "listGroceries", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries", "listWorkouts", "logWorkout", "editWorkout", "deleteWorkout", "getWorkoutGoal", "saveWorkoutGoal", "listMaintenance", "listServicePlaces", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace", "deleteServicePlace", "signOut", "checkSignedIn", "getMe", "listPeople", "invitePerson", "removeAccess", "restoreAccess", "deletePersonData", "deleteMyData", "getAccessForm", "requestAccess", "listAccessRequests", "decideAccessRequest", "listServiceIntervals", "saveServiceInterval", "deleteServiceInterval", "listDocuments", "uploadDocument", "deleteDocument", "documentUrl", "documentDownloadUrl"] as const satisfies ReadonlyArray<keyof Api>;
+const METHODS = ["health", "getAvailability", "listReadings", "listAllReadings", "logReading", "editReading", "deleteReading", "listGifts", "logGift", "editGift", "deleteGift", "listWeights", "logWeight", "editWeight", "deleteWeight", "listSpecialContributions", "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "importReadings", "listGroceries", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries", "listWorkouts", "logWorkout", "editWorkout", "deleteWorkout", "getWorkoutGoal", "saveWorkoutGoal", "listMaintenance", "listServicePlaces", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace", "deleteServicePlace", "signOut", "checkSignedIn", "getSettings", "saveSettings", "getMe", "listPeople", "invitePerson", "removeAccess", "restoreAccess", "deletePersonData", "deleteMyData", "getAccessForm", "requestAccess", "listAccessRequests", "decideAccessRequest", "listServiceIntervals", "saveServiceInterval", "deleteServiceInterval", "listDocuments", "uploadDocument", "deleteDocument", "documentUrl", "documentDownloadUrl"] as const satisfies ReadonlyArray<keyof Api>;
 
 describe.each(implementations)("[AC-DEM-01.5] API contract: %s", (_name, make) => {
   it("[AC-DEM-01.5] has every method of the shared interface", () => {
@@ -854,5 +859,13 @@ describe.each(implementations)("[AC-SET-05.2][AC-SET-05.3][AC-SET-05.6] Request 
     expect(await api.decideAccessRequest(1, "approve")).toEqual({ status: "done" });
     expect(await api.decideAccessRequest(9, "decline")).toEqual({ status: "not_found" });
     if (name === "demoApi.ts") expect((await api.listAccessRequests()).requests).toEqual([]);
+  });
+});
+
+describe.each(implementations)("[AC-SET-08.9] Settings contract: %s", (_name, make) => {
+  it("reads the settings with nothing saved yet, and saves the time zone and weight unit", async () => {
+    const api = make();
+    expect(await api.getSettings()).toEqual({ timeZone: null, weightUnit: null });
+    expect(await api.saveSettings({ timeZone: "America/Chicago", weightUnit: "kg" })).toEqual({ timeZone: "America/Chicago", weightUnit: "kg" });
   });
 });

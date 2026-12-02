@@ -44,6 +44,7 @@ const SEEDS: Record<(typeof PERSON_TABLES)[number], string> = {
   weight_entries: "INSERT INTO weight_entries (entry_date, pounds, user_id) VALUES ('2026-11-01', 150, $1)",
   workouts: "INSERT INTO workouts (workout_date, workout_type, minutes, user_id) VALUES ('2026-11-01', 'Walk', 30, $1)",
   workout_goals: "INSERT INTO workout_goals (user_id, per_week) VALUES ($1, 3)",
+  user_settings: "INSERT INTO user_settings (user_id, time_zone, weight_unit) VALUES ($1, 'America/Chicago', 'kg')",
   regular_gifts: "INSERT INTO regular_gifts (given_on, for_month, amount, method, user_id) VALUES ('2026-11-01', '2026-11-01', 10, 'card', $1)",
   special_contributions: "INSERT INTO special_contributions (given_on, occasion, amount, method, user_id) VALUES ('2026-11-01', 'Sample', 5, 'card', $1)",
 };

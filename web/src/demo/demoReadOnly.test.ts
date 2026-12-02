@@ -6,7 +6,7 @@ const NOW = new Date("2026-12-02T12:00:00");
 afterEach(dismissDemoNote);
 
 // Every other method of the interface only reads. A new method of the interface lands in neither list, and the first test fails until it is placed.
-const READS = ["health", "getAvailability", "listReadings", "listAllReadings", "listGifts", "listWeights", "listSpecialContributions", "listGroceries", "listWorkouts", "getWorkoutGoal", "listMaintenance", "listServicePlaces", "signOut", "checkSignedIn", "getMe", "listPeople", "getAccessForm", "requestAccess", "listAccessRequests", "listServiceIntervals", "listDocuments", "documentUrl", "documentDownloadUrl"];
+const READS = ["health", "getAvailability", "listReadings", "listAllReadings", "listGifts", "listWeights", "listSpecialContributions", "listGroceries", "listWorkouts", "getWorkoutGoal", "listMaintenance", "listServicePlaces", "signOut", "checkSignedIn", "getSettings", "getMe", "listPeople", "getAccessForm", "requestAccess", "listAccessRequests", "listServiceIntervals", "listDocuments", "documentUrl", "documentDownloadUrl"];
 
 describe("the read-only demo data (SET-10)", () => {
   it("[AC-SET-10.14] every method of the interface is either a read or a listed write, so a new write cannot slip through", () => {

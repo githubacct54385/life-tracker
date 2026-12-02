@@ -14,6 +14,8 @@ import { workoutRepository } from "./repositories/workoutRepository.js";
 import { giftRepository } from "./repositories/giftRepository.js";
 import { createDocumentService } from "./services/documentService.js";
 import { groceryRepository } from "./repositories/groceryRepository.js";
+import { createSettingsService } from "./services/settingsService.js";
+import { settingsRepository } from "./repositories/settingsRepository.js";
 import { createGroceryService } from "./services/groceryService.js";
 import { createGiftService } from "./services/giftService.js";
 import { createMaintenanceService } from "./services/maintenanceService.js";
@@ -32,6 +34,7 @@ const MISSING = 987_654_321; // an id no row has
 /** Every route of the API apart from the health checks, which read no person's data. A new route must be added here. */
 const ROUTES = [
   "GET /api/me", // the person's own role and nothing else (SET-08); proved in adminApi.test.ts
+  "GET /api/me/settings", "PUT /api/me/settings", // the person's own settings (SET-08.9); proved below
   "GET /api/odometer", "POST /api/odometer", "POST /api/odometer/import", "PUT /api/odometer/:id", "DELETE /api/odometer/:id",
   "GET /api/gifts", "POST /api/gifts", "PUT /api/gifts/:id", "DELETE /api/gifts/:id",
   "GET /api/gifts/special", "POST /api/gifts/special", "PUT /api/gifts/special/:id", "DELETE /api/gifts/special/:id",
@@ -73,6 +76,7 @@ describe.skipIf(!server)("one person cannot reach another person's data (real Po
         maintenance: createMaintenanceService(maintenanceRepository, { now: () => new Date("2026-11-13T12:00:00Z"), documents }),
         documents,
         groceries: createGroceryService(groceryRepository),
+        settings: createSettingsService(settingsRepository),
         people,
         keys: issuer.keys,
       });
@@ -140,6 +144,16 @@ describe.skipIf(!server)("one person cannot reach another person's data (real Po
     await sameAsMissing(b, "PUT", (n) => `/api/workouts/${n}`, saved.json.id, { type: "Hike", minutes: 90 });
     await sameAsMissing(b, "DELETE", (n) => `/api/workouts/${n}`, saved.json.id);
     expect(JSON.stringify((await a("GET", "/api/workouts")).json)).toContain("Run");
+  });
+
+  it("[AC-SET-08.9][AC-SET-04.8] a person's settings are private: each person has their own, and one person's change never shows to another", async () => {
+    expect((await a("GET", "/api/me/settings")).json).toEqual({ timeZone: null, weightUnit: null });
+    expect((await a("PUT", "/api/me/settings", { timeZone: "America/Chicago", weightUnit: "kg" })).json).toEqual({ timeZone: "America/Chicago", weightUnit: "kg" });
+    expect((await b("GET", "/api/me/settings")).json).toEqual({ timeZone: null, weightUnit: null });
+    expect((await b("PUT", "/api/me/settings", { weightUnit: "lb" })).json).toEqual({ timeZone: null, weightUnit: "lb" });
+    expect((await a("PUT", "/api/me/settings", { timeZone: "Europe/London" })).json).toEqual({ timeZone: "Europe/London", weightUnit: "kg" }); // a value left out is kept
+    expect((await a("GET", "/api/me/settings")).json).toEqual({ timeZone: "Europe/London", weightUnit: "kg" });
+    expect((await b("GET", "/api/me/settings")).json).toEqual({ timeZone: null, weightUnit: "lb" });
   });
 
   it("[AC-SET-04.2][AC-SET-04.8][AC-HLT-05.6] the weekly workout goal is private: one person's goal is never another's, and each person has their own", async () => {
