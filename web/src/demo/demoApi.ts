@@ -500,6 +500,16 @@ export function createDemoApi(options: { now?: () => Date } = {}): Api {
       return setStatus(id, "active");
     },
 
+    async deletePersonData(id, email) {
+      const found = people.find((p) => p.id === id);
+      if (!found) return { status: "not_found" };
+      if (found.role === "admin") return { status: "cannot_delete_admin" };
+      if (email.trim().toLowerCase() !== found.email) return { status: "confirmation_mismatch" };
+      people = people.filter((p) => p.id !== id); // only in this page's memory: the demo deletes nothing real
+      invites = invites.filter((i) => i.email !== found.email);
+      return { status: "deleted" };
+    },
+
     async listServiceIntervals() {
       return serviceIntervalListResponseSchema.parse({ intervals: [...intervals].sort((a, b) => a.service.toLowerCase().localeCompare(b.service.toLowerCase())) });
     },

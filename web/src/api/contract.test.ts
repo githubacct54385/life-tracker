@@ -78,6 +78,13 @@ function fakeNetwork(sent: { method?: string; body?: string; guard?: string | nu
     }
     if (input === "/api/admin/people/2/remove" && init?.method === "POST") return Response.json({ ...PERSON, status: "removed" });
     if (input === "/api/admin/people/2/restore" && init?.method === "POST") return Response.json(PERSON);
+    const deletion = /^\/api\/admin\/people\/(\d+)\/delete$/.exec(input);
+    if (deletion && init?.method === "POST") {
+      const email = JSON.parse(init.body as string).email as string;
+      if (deletion[1] === "9") return Response.json({ error: "not_found" }, { status: 404 });
+      if (deletion[1] === "1") return Response.json({ error: "cannot_delete_admin" }, { status: 409 });
+      return email.trim().toLowerCase() === "friend@example.test" ? Response.json({ deleted: true }) : Response.json({ error: "confirmation_mismatch" }, { status: 409 });
+    }
     if (input === "/api/admin/people/1/remove" && init?.method === "POST") return Response.json({ error: "cannot_remove_admin" }, { status: 409 });
     if (input === "/api/admin/people/9/remove" && init?.method === "POST") return Response.json({ error: "not_found" }, { status: 404 });
     if (input === "/api/maintenance/intervals" && init?.method === "GET") return Response.json({ intervals: [INTERVAL] });
@@ -103,7 +110,7 @@ const implementations: Array<[string, () => Api]> = [
 const SPECIAL = { id: 3, dateGiven: "2026-03-29", occasion: "Spring offering", cents: 10_000, method: "card" };
 const GROCERY = { id: "11111111-1111-4111-8111-111111111111", name: "Milk", quantity: "2", note: "", section: "Dairy and eggs", found: false };
 const WEIGHT = { id: 5, date: "2026-11-18", pounds: 172.4 };
-const METHODS = ["health", "getAvailability", "listReadings", "listAllReadings", "logReading", "editReading", "deleteReading", "listGifts", "logGift", "editGift", "deleteGift", "listWeights", "logWeight", "editWeight", "deleteWeight", "listSpecialContributions", "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "importReadings", "listGroceries", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries", "listWorkouts", "logWorkout", "editWorkout", "deleteWorkout", "getWorkoutGoal", "saveWorkoutGoal", "listMaintenance", "listServicePlaces", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace", "deleteServicePlace", "signOut", "getMe", "listPeople", "invitePerson", "removeAccess", "restoreAccess", "listServiceIntervals", "saveServiceInterval", "deleteServiceInterval", "listDocuments", "uploadDocument", "deleteDocument", "documentUrl", "documentDownloadUrl"] as const satisfies ReadonlyArray<keyof Api>;
+const METHODS = ["health", "getAvailability", "listReadings", "listAllReadings", "logReading", "editReading", "deleteReading", "listGifts", "logGift", "editGift", "deleteGift", "listWeights", "logWeight", "editWeight", "deleteWeight", "listSpecialContributions", "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "importReadings", "listGroceries", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries", "listWorkouts", "logWorkout", "editWorkout", "deleteWorkout", "getWorkoutGoal", "saveWorkoutGoal", "listMaintenance", "listServicePlaces", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace", "deleteServicePlace", "signOut", "getMe", "listPeople", "invitePerson", "removeAccess", "restoreAccess", "deletePersonData", "listServiceIntervals", "saveServiceInterval", "deleteServiceInterval", "listDocuments", "uploadDocument", "deleteDocument", "documentUrl", "documentDownloadUrl"] as const satisfies ReadonlyArray<keyof Api>;
 
 describe.each(implementations)("[AC-DEM-01.5] API contract: %s", (_name, make) => {
   it("[AC-DEM-01.5] has every method of the shared interface", () => {
@@ -791,5 +798,15 @@ describe.each(implementations)("[AC-SET-08.2][AC-SET-08.3][AC-SET-08.4] Admin co
     expect(await api.restoreAccess(target)).toMatchObject({ status: "changed", person: { status: "active" } });
     expect(await api.removeAccess(1)).toEqual({ status: "cannot_remove_admin" });
     expect(await api.removeAccess(9)).toEqual({ status: "not_found" });
+  });
+
+  it("[AC-SET-08.5] deletes a person's data only when their email is typed right, and refuses an admin or a person who does not exist", async () => {
+    const api = make();
+    const email = name === "demoApi.ts" ? "sample.person@example.test" : "friend@example.test";
+    expect(await api.deletePersonData(2, "someone.else@example.test")).toEqual({ status: "confirmation_mismatch" });
+    expect(await api.deletePersonData(1, "owner@example.test")).toEqual({ status: "cannot_delete_admin" });
+    expect(await api.deletePersonData(9, email)).toEqual({ status: "not_found" });
+    expect(await api.deletePersonData(2, ` ${email.toUpperCase()} `)).toEqual({ status: "deleted" });
+    if (name === "demoApi.ts") expect((await api.listPeople()).people.map((p) => p.email)).not.toContain(email); // gone from this page's memory only
   });
 });

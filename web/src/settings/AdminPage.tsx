@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { inviteMessage, INVITE_OPEN_DAYS, type AdminInvite, type AdminPeopleResponse, type AdminPerson } from "@life-tracker/shared";
+import { deletionMessage, inviteMessage, INVITE_OPEN_DAYS, type AdminInvite, type AdminPeopleResponse, type AdminPerson } from "@life-tracker/shared";
 import { ApiError } from "../api/client";
 import { useApi } from "../api/ApiContext";
 import { Button } from "../ui/Button";
@@ -33,6 +33,9 @@ export function AdminPage({ siteAddress = window.location.origin }: { siteAddres
   const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [toCopy, setToCopy] = useState<{ email: string; text: string } | null>(null);
+  // Deleting a person's data asks for their email to be typed first (AC-SET-08.5). Only one person is being confirmed at a time.
+  const [confirming, setConfirming] = useState<number | null>(null);
+  const [typed, setTyped] = useState("");
 
   const refresh = useCallback(async () => {
     try {
@@ -83,6 +86,32 @@ export function AdminPage({ siteAddress = window.location.origin }: { siteAddres
       }
     } catch {
       setProblem("That change could not be saved. Try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function deleteData(person: AdminPerson) {
+    setBusy(`delete:${person.id}`);
+    setMessage(null);
+    setProblem(null);
+    try {
+      const result = await api.deletePersonData(person.id, typed);
+      if (result.status === "deleted") {
+        setToCopy({ email: person.email, text: deletionMessage(day(new Date().toISOString())) });
+        setMessage(`Deleted ${person.email}'s data and account. This cannot be undone. Copy the message below and tell them yourself.`);
+        setConfirming(null);
+        setTyped("");
+        await refresh();
+      } else if (result.status === "cannot_delete_admin") {
+        setProblem("An admin's data cannot be deleted.");
+      } else if (result.status === "confirmation_mismatch") {
+        setProblem("The email you typed does not match. Nothing was deleted.");
+      } else {
+        setProblem("That person was not found.");
+      }
+    } catch {
+      setProblem("The data could not be deleted. Nothing is lost: try again.");
     } finally {
       setBusy(null);
     }
@@ -142,14 +171,18 @@ export function AdminPage({ siteAddress = window.location.origin }: { siteAddres
               Invite
             </Button>
           </form>
-          {toCopy && (
-            <div className="mt-4 grid gap-2">
+        </section>
+
+        {toCopy && (
+          <section className={card} aria-labelledby="admin-message">
+            <h2 id="admin-message" className={heading}>Message to send</h2>
+            <div className="grid gap-2">
               <label htmlFor="invite-message" className="text-sm text-muted">Message to send to {toCopy.email}</label>
               <textarea id="invite-message" readOnly rows={4} value={toCopy.text} className="w-full rounded-lg border border-line bg-bg p-2.5 text-ink" />
               <Button variant="ghost" onClick={() => void copy()}>Copy message</Button>
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
         {load.status === "loading" && <Skeleton lines={4} />}
         {load.status === "failed" && (
@@ -165,7 +198,7 @@ export function AdminPage({ siteAddress = window.location.origin }: { siteAddres
           <>
             <section className={card} aria-labelledby="admin-people">
               <h2 id="admin-people" className={heading}>People</h2>
-              <p className="mb-3 text-sm text-muted">Removing access blocks a person on their very next request and keeps their data. You can restore it any time.</p>
+              <p className="mb-3 text-sm text-muted">Removing access blocks a person on their very next request and keeps their data. You can restore it any time. Deleting data is permanent.</p>
               <ul className="grid gap-3">
                 {load.data.people.map((person) => (
                   <li key={person.id} className="rounded-lg border border-line p-3">
@@ -181,7 +214,7 @@ export function AdminPage({ siteAddress = window.location.origin }: { siteAddres
                       <dd>{person.lastLoginAt ? when(person.lastLoginAt) : "Never"}</dd>
                     </dl>
                     {person.role !== "admin" && (
-                      <div className="mt-3">
+                      <div className="mt-3 flex flex-wrap gap-2">
                         {person.status === "active" ? (
                           <Button variant="ghost" busy={busy === `remove:${person.id}`} onClick={() => void change(person, "remove")} aria-label={`Remove access for ${person.email}`}>
                             Remove access
@@ -191,7 +224,43 @@ export function AdminPage({ siteAddress = window.location.origin }: { siteAddres
                             Restore access
                           </Button>
                         )}
+                        <Button variant="ghost" onClick={() => { setConfirming(confirming === person.id ? null : person.id); setTyped(""); }} aria-expanded={confirming === person.id} aria-label={`Delete data for ${person.email}`}>
+                          Delete data
+                        </Button>
                       </div>
+                    )}
+                    {person.role !== "admin" && confirming === person.id && (
+                      <form
+                        noValidate
+                        className="mt-3 grid gap-3 rounded-lg border border-ink bg-sunk p-3"
+                        aria-label={`Confirm deleting the data of ${person.email}`}
+                        onSubmit={(event: FormEvent) => {
+                          event.preventDefault();
+                          void deleteData(person);
+                        }}
+                      >
+                        <p className="text-sm text-ink">
+                          This permanently deletes everything {person.email} has saved, their documents and their account. It cannot be undone. To keep their data and only stop them signing in, use Remove access instead.
+                        </p>
+                        <label className="grid gap-1 text-sm text-muted">
+                          Type {person.email} to confirm
+                          <input
+                            type="email"
+                            autoComplete="off"
+                            autoCapitalize="off"
+                            spellCheck={false}
+                            value={typed}
+                            onChange={(event) => setTyped(event.target.value)}
+                            className="min-h-11 w-full rounded-lg border border-line bg-bg p-2.5 text-ink"
+                          />
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          <Button type="submit" busy={busy === `delete:${person.id}`} disabled={typed.trim().toLowerCase() !== person.email}>
+                            Delete data permanently
+                          </Button>
+                          <Button variant="ghost" onClick={() => { setConfirming(null); setTyped(""); }}>Cancel</Button>
+                        </div>
+                      </form>
                     )}
                   </li>
                 ))}

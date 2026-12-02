@@ -65,3 +65,49 @@ test("[AC-SET-08.1][AC-SET-08.7] a person who is not an admin sees no Admin entr
   expect((await page.request.get("/api/admin/people")).status()).toBe(200);
   await context.close();
 });
+
+test("[AC-SET-08.5][AC-SET-08.6] the owner deletes a person's data for good: a wrong email deletes nothing, the right one removes their data and their account, they cannot get back in, and an admin cannot be deleted", { tag: "@AC-SET-08.5" }, async ({ page, browser }) => {
+  const invited = await page.request.post("/api/admin/invites", { data: { email: FRIEND }, headers: { [REQUEST_GUARD_HEADER]: REQUEST_GUARD_VALUE } });
+  expect(invited.status()).toBe(201);
+  const { context, page: friend } = await signedInContext(browser, FRIEND);
+  await expect(friend).toHaveURL("/");
+  const saved = await friend.request.post("/api/weight", { data: { pounds: 171.2 }, headers: { [REQUEST_GUARD_HEADER]: REQUEST_GUARD_VALUE } });
+  expect(saved.status()).toBe(201);
+  expect(((await (await friend.request.get("/api/weight")).json()) as { entries: unknown[] }).entries).toHaveLength(1);
+
+  await page.goto("/settings/admin");
+  const row = page.getByRole("region", { name: "People" }).getByRole("listitem").filter({ hasText: FRIEND });
+  await expect(row).toBeVisible();
+  // The owner's own row offers no deleting.
+  await expect(page.getByRole("region", { name: "People" }).getByRole("listitem").filter({ hasText: "owner@example.test" }).getByRole("button")).toHaveCount(0);
+
+  // A wrong email: the button stays off, and the server (asked directly) refuses it too. Nothing is deleted.
+  await row.getByRole("button", { name: `Delete data for ${FRIEND}` }).click();
+  await page.getByLabel(`Type ${FRIEND} to confirm`).fill("someone.else@example.test");
+  await expect(page.getByRole("button", { name: "Delete data permanently" })).toBeDisabled();
+  const people = (await (await page.request.get("/api/admin/people")).json()) as { people: { id: number; email: string; role: string }[] };
+  const target = people.people.find((p) => p.email === FRIEND)!;
+  const refused = await page.request.post(`/api/admin/people/${target.id}/delete`, { data: { email: "someone.else@example.test" }, headers: { [REQUEST_GUARD_HEADER]: REQUEST_GUARD_VALUE } });
+  expect(refused.status()).toBe(409);
+  expect((await friend.request.get("/api/weight")).status()).toBe(200);
+
+  // An admin cannot be deleted, not even by themselves with the right email.
+  const owner = people.people.find((p) => p.role === "admin")!;
+  const adminRefused = await page.request.post(`/api/admin/people/${owner.id}/delete`, { data: { email: owner.email }, headers: { [REQUEST_GUARD_HEADER]: REQUEST_GUARD_VALUE } });
+  expect(adminRefused.status()).toBe(409);
+  expect(await adminRefused.json()).toEqual({ error: "cannot_delete_admin" });
+
+  // The right email: everything about them goes, and the page gives a message to tell them.
+  await page.getByLabel(`Type ${FRIEND} to confirm`).fill(FRIEND);
+  await page.getByRole("button", { name: "Delete data permanently" }).click();
+  await expect(page.getByRole("status")).toContainText(`Deleted ${FRIEND}'s data and account. This cannot be undone.`);
+  await expect(page.getByLabel(`Message to send to ${FRIEND}`)).toHaveValue(/Your Life Tracker account and all the data in it were deleted on .+\. Deleted data cannot be brought back\./);
+  await expect(page.getByRole("region", { name: "People" }).getByText(FRIEND)).toHaveCount(0);
+
+  // Their session names no one now, and signing in again with the same Google account is a refusal: the no-access page.
+  expect((await friend.request.get("/api/weight")).status()).toBe(401);
+  const again = await signedInContext(browser, FRIEND);
+  await expect(again.page).toHaveURL("/no-access");
+  await again.context.close();
+  await context.close();
+});

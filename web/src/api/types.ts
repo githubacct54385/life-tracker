@@ -1,4 +1,4 @@
-import type { AccessChangeResult, AddGroceryRequest, AdminPeopleResponse, InvitePersonResult, MeResponse, AvailabilityResponse, DocumentListResponse, EditGroceryRequest, GroceryItem, GroceryListResponse, MaintenanceDocument, MaintenanceListResponse, MaintenanceRecord, PlaceListResponse, SaveMaintenanceRequest, SaveServiceIntervalRequest, ServiceInterval, ServiceIntervalListResponse, ServicePlace, GiftListResponse, GiftRecord, HealthResponse, ImportMileageResult, ImportRow, ReadingListResponse, SaveGiftRequest, SaveReadingResult, SaveSpecialContributionRequest, SaveWorkoutRequest, SpecialContributionListResponse, SpecialContributionRecord, SaveWeightResult, WeightEntryRecord, WeightListResponse, WorkoutGoal, WorkoutListResponse, WorkoutRecord } from "@life-tracker/shared";
+import type { AccessChangeResult, DeleteDataResult, AddGroceryRequest, AdminPeopleResponse, InvitePersonResult, MeResponse, AvailabilityResponse, DocumentListResponse, EditGroceryRequest, GroceryItem, GroceryListResponse, MaintenanceDocument, MaintenanceListResponse, MaintenanceRecord, PlaceListResponse, SaveMaintenanceRequest, SaveServiceIntervalRequest, ServiceInterval, ServiceIntervalListResponse, ServicePlace, GiftListResponse, GiftRecord, HealthResponse, ImportMileageResult, ImportRow, ReadingListResponse, SaveGiftRequest, SaveReadingResult, SaveSpecialContributionRequest, SaveWorkoutRequest, SpecialContributionListResponse, SpecialContributionRecord, SaveWeightResult, WeightEntryRecord, WeightListResponse, WorkoutGoal, WorkoutListResponse, WorkoutRecord } from "@life-tracker/shared";
 
 /** What happens to an uploaded document (MIL-07). The server decides; nothing is stored unless the status is "saved". */
 export type UploadDocumentResult = { status: "saved"; document: MaintenanceDocument } | { status: "too_large" | "unsupported_type" | "limit_reached" | "too_much" | "not_found" };
@@ -100,6 +100,8 @@ export interface Api {
   removeAccess(id: number): Promise<AccessChangeResult>;
   /** Admin only: lets a removed person back in. */
   restoreAccess(id: number): Promise<AccessChangeResult>;
+  /** Admin only: permanently deletes a person's data and the person. `email` is the person's email, typed again. Never an admin. */
+  deletePersonData(id: number, email: string): Promise<DeleteDataResult>;
   listServiceIntervals(): Promise<ServiceIntervalListResponse>;
   /** Sets the interval of one type (miles, months or both), replacing any it had. The name is matched ignoring letter case. */
   saveServiceInterval(interval: SaveServiceIntervalRequest): Promise<ServiceInterval>;

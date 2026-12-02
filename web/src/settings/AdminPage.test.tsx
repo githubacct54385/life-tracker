@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { inviteMessage } from "@life-tracker/shared";
+import { deletionMessage, inviteMessage } from "@life-tracker/shared";
 import { ApiProvider } from "../api/ApiContext";
 import { ApiError } from "../api/client";
 import type { Api } from "../api/types";
@@ -168,5 +168,55 @@ describe("the Admin page (SET-08)", () => {
     await screen.findByRole("status");
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(document.body.textContent).not.toMatch(/gmail|@(?!example\.test)/i);
+  });
+
+  it("[AC-SET-08.5] 'Delete data' opens a confirmation that says it is permanent and points to Remove access instead, and the button waits until the right email is typed", async () => {
+    open();
+    await screen.findByText("sample.person@example.test");
+    expect(within(personItem("owner@example.test")).queryByRole("button", { name: /Delete data/ })).toBeNull(); // never for an admin
+    await userEvent.click(screen.getByRole("button", { name: "Delete data for sample.person@example.test" }));
+    const form = screen.getByRole("form", { name: "Confirm deleting the data of sample.person@example.test" });
+    expect(within(form).getByText(/permanently deletes everything sample\.person@example\.test has saved.*cannot be undone.*Remove access instead/)).toBeTruthy();
+    const confirm = within(form).getByRole("button", { name: "Delete data permanently" });
+    expect(confirm.hasAttribute("disabled")).toBe(true);
+    await userEvent.type(within(form).getByLabelText("Type sample.person@example.test to confirm"), "sample.person@example.tes");
+    expect(confirm.hasAttribute("disabled")).toBe(true);
+    await userEvent.type(within(form).getByLabelText("Type sample.person@example.test to confirm"), "t");
+    expect(confirm.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("[AC-SET-08.5] deletes the data, says it cannot be undone, shows a message to copy with today's date, and the person leaves the list", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    try {
+      open();
+      await screen.findByText("sample.person@example.test");
+      await userEvent.click(screen.getByRole("button", { name: "Delete data for sample.person@example.test" }));
+      await userEvent.type(screen.getByLabelText("Type sample.person@example.test to confirm"), "sample.person@example.test");
+      await userEvent.click(screen.getByRole("button", { name: "Delete data permanently" }));
+      expect((await screen.findByRole("status")).textContent).toBe("Deleted sample.person@example.test's data and account. This cannot be undone. Copy the message below and tell them yourself.");
+      expect((screen.getByLabelText("Message to send to sample.person@example.test") as HTMLTextAreaElement).value).toBe(deletionMessage("Dec 1, 2026"));
+      await waitFor(() => expect(screen.queryByText("sample.person@example.test", { selector: "p" })).toBeNull());
+      expect(screen.queryByRole("form")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("[AC-SET-08.5] cancelling deletes nothing, and a refusal from the server is said in plain words", async () => {
+    const deletePersonData = vi.fn<Api["deletePersonData"]>().mockResolvedValueOnce({ status: "cannot_delete_admin" }).mockResolvedValueOnce({ status: "confirmation_mismatch" }).mockResolvedValueOnce({ status: "not_found" }).mockRejectedValueOnce(new Error("down"));
+    open({ deletePersonData });
+    await screen.findByText("sample.person@example.test");
+    await userEvent.click(screen.getByRole("button", { name: "Delete data for sample.person@example.test" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("form")).toBeNull();
+    expect(deletePersonData).not.toHaveBeenCalled();
+    const answers = ["An admin's data cannot be deleted.", "The email you typed does not match. Nothing was deleted.", "That person was not found.", "The data could not be deleted. Nothing is lost: try again."];
+    await userEvent.click(screen.getByRole("button", { name: "Delete data for sample.person@example.test" }));
+    await userEvent.type(screen.getByLabelText("Type sample.person@example.test to confirm"), "sample.person@example.test");
+    for (const answer of answers) {
+      await userEvent.click(screen.getByRole("button", { name: "Delete data permanently" })); // a refusal keeps the confirmation open, with the email still typed
+      await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(answer));
+    }
+    expect(screen.getByText("sample.person@example.test", { selector: "p" })).toBeTruthy();
   });
 });

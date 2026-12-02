@@ -423,7 +423,7 @@ It is built in steps (OPS-08):
 - **Row-level security as a backstop (decision).** Application queries are limited by `user_id`, and a test per route proves person A cannot touch person B. Postgres row-level security keyed to a per-request setting is added as defence in depth only if SET-04 shows it can be done without breaking the pooled connection. If not, the per-route tests are the safeguard, and this ADR gets a note.
 - **Secrets** (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_KEY`, the Resend key, the Turnstile secret) are Worker secrets, never in the repository, logs or telemetry (hard rules 2 and 6). Emails are stored in the database only.
 - **Rehearsal.** Every step runs on staging first (ADR-0025), including the per-person migration with owner-shaped rows.
-- **Admin who leaves.** An admin's own data cannot be deleted from the Admin page or by the self-service button in version 1. How an admin leaves is a later decision.
+- **Admin who leaves.** An admin's data cannot be deleted from the Admin page or by the self-service button in version 1, and an admin cannot be removed either, so nobody can lock the owner out. An admin leaves only by the owner changing the database directly (decided 2026-12-02). A "make someone else admin" feature is a later decision.
 
 **Not chosen.**
 - Cloudflare Access for every person: needs dashboard edits for each invite, and no public homepage.
@@ -444,6 +444,15 @@ It is built in steps (OPS-08):
 
 
 ---
+
+**Amendment while building SET-08 permanent delete (2026-12-02).**
+- **One routine** (`personDataService.deleteEverything`) erases a person for both the admin's "Delete data" and the person's own "Delete my data". It decides nothing about who may ask: the callers do.
+- **Order.** (1) Block the person, so nothing new arrives while it runs. (2) Delete their documents in R2. (3) Delete every row of every person table, their invitations and the person in one all-or-nothing database step. If any step fails before step 3 finishes, the person's rows are all still there (they stay blocked) and running it again is safe. A file saved by a request that was already running is removed after step 3.
+- **Every table is covered or a test fails.** The routine walks `PERSON_TABLES` (`api/src/db/personTables.ts`); the integration test seeds a row in each listed table, and a test fails if a table holding a person's data is not listed.
+- **Typed confirmation is checked by the server**, not only by the page: the request carries the person's email and it must match. An admin cannot be deleted, whoever asks and whatever is typed.
+- **Audit log.** The deletion is recorded first (admin id, action `delete_data`, target id). When the person is deleted the record keeps its other fields and loses the pointer to them (`ON DELETE SET NULL`). A person's own deletion is not an admin action and is not written to the admin log.
+- **Backups.** Deleted data stays in Neon's restore window until it passes (docs/privacy.md).
+
 ## ADR-0027: The grocery list is kept on the device so it works with no signal
 
 **Decision.** The grocery list (GRO-01) is the one exception to "the app stores nothing about a person on the device" (SPEC 6.10, AC-FND-05.2). The phone keeps two things in the browser's IndexedDB, in one small database used by one module (`web/src/groceries/offlineStore.ts`):
