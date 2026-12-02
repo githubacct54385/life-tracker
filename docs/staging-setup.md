@@ -213,3 +213,20 @@ The app signs people in with Google (ADR-0026). You do this once, on **staging f
    Keep the secret and the key out of every file and message. If one leaks, make a new client secret in the console (or a new `SESSION_KEY`) and set the secret again: everyone is signed out, and nothing else is lost.
 5. Tell the agent the **Client ID** and the staging address only if it is asked for, to check the redirect address matches. The agent never needs the secret.
 6. Production gets its own client later, in the last Release of [multi-person-plan.md](multi-person-plan.md), with the live address in step 3. Do not reuse the staging client for production.
+
+## 9. Request access: Turnstile and Resend (SET-05)
+
+Both are free. The app works without them, but then "Request access" says "Requests are not open right now" and stores nothing.
+
+1. **Turnstile (the bot check).** In the Cloudflare dashboard, Turnstile, Add widget. Give it a name, add the staging hostname, choose "Managed". Copy the **Site key** and the **Secret key**.
+2. **Resend (an email to you only).** Make a free account at resend.com and create an API key with "Sending access". Without a verified domain Resend can send only to the address you signed up with, which is all this needs: the app emails only the owner.
+3. In the Cloudflare dashboard open the staging Worker, Settings, Variables and Secrets, and add:
+
+   | Name | Type | Value |
+   |---|---|---|
+   | `TURNSTILE_SITE_KEY` | Variable (it is public) | the Site key from step 1 |
+   | `TURNSTILE_SECRET` | Secret | the Secret key from step 1 |
+   | `RESEND_API_KEY` | Secret | the API key from step 2 |
+
+   `OWNER_EMAIL` (already set) is where the notice goes. Keep the two secrets out of every file and message. If one leaks, make a new one in the same place and set it again.
+4. Run the manual check AC-SET-05.8 in `docs/manual-checks.md`. Production gets its own widget and the same three settings in the Release that turns sign-in on for everyone ([multi-person-plan.md](multi-person-plan.md)).

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { deletionMessage, inviteMessage, INVITE_OPEN_DAYS, type AdminInvite, type AdminPeopleResponse, type AdminPerson } from "@life-tracker/shared";
+import { deletionMessage, inviteMessage, INVITE_OPEN_DAYS, type AdminAccessRequest, type AdminInvite, type AdminPeopleResponse, type AdminPerson } from "@life-tracker/shared";
 import { ApiError } from "../api/client";
 import { useApi } from "../api/ApiContext";
 import { Button } from "../ui/Button";
@@ -28,6 +28,7 @@ type Load = { status: "loading" } | { status: "ready"; data: AdminPeopleResponse
 export function AdminPage({ siteAddress = window.location.origin }: { siteAddress?: string } = {}) {
   const api = useApi();
   const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [requests, setRequests] = useState<AdminAccessRequest[]>([]);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -39,7 +40,9 @@ export function AdminPage({ siteAddress = window.location.origin }: { siteAddres
 
   const refresh = useCallback(async () => {
     try {
-      setLoad({ status: "ready", data: await api.listPeople() });
+      const data = await api.listPeople();
+      setLoad({ status: "ready", data });
+      setRequests((await api.listAccessRequests().catch(() => ({ requests: [] }))).requests);
     } catch (error) {
       setLoad(error instanceof ApiError && error.status === 404 ? { status: "not_found" } : { status: "failed" });
     }
@@ -67,6 +70,26 @@ export function AdminPage({ siteAddress = window.location.origin }: { siteAddres
       }
     } catch {
       setProblem("The invitation could not be saved. Try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function decide(request: AdminAccessRequest, decision: "approve" | "decline") {
+    setBusy(`${decision}:${request.id}`);
+    setMessage(null);
+    setProblem(null);
+    try {
+      const result = await api.decideAccessRequest(request.id, decision);
+      if (result.status === "not_found") setProblem("That request is already gone.");
+      else if (result.status === "already_a_person") setMessage(`${request.email} already has an account, so the request was removed.`);
+      else if (decision === "approve") {
+        setToCopy({ email: request.email, text: inviteMessage(siteAddress, request.email, INVITE_OPEN_DAYS) });
+        setMessage(`Approved ${request.email}. They are invited. Copy the message below and send it to them yourself.`);
+      } else setMessage(`Declined. The request from ${request.email} was deleted.`);
+      await refresh();
+    } catch {
+      setProblem("That answer could not be saved. Try again.");
     } finally {
       setBusy(null);
     }
@@ -196,6 +219,29 @@ export function AdminPage({ siteAddress = window.location.origin }: { siteAddres
 
         {load.status === "ready" && (
           <>
+            <section className={card} aria-labelledby="admin-requests">
+              <h2 id="admin-requests" className={heading}>
+                Requests for access{requests.length > 0 ? <span className="ml-2 rounded-full bg-g100 px-2 py-0.5 text-xs text-g900">{requests.length} waiting</span> : null}
+              </h2>
+              {requests.length === 0 ? (
+                <p className="text-sm text-muted">No requests waiting. A request is deleted after 30 days.</p>
+              ) : (
+                <ul className="grid gap-3">
+                  {requests.map((item) => (
+                    <li key={item.id} className="rounded-lg border border-line p-3">
+                      <p className="break-words font-bold text-ink">{item.email}</p>
+                      <p className="mt-1 text-sm text-muted">Asked on {day(item.createdAt)}</p>
+                      {item.message !== "" && <p className="mt-1 break-words text-sm">{item.message}</p>}
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button busy={busy === `approve:${item.id}`} onClick={() => void decide(item, "approve")} aria-label={`Approve the request from ${item.email}`}>Approve</Button>
+                        <Button variant="ghost" busy={busy === `decline:${item.id}`} onClick={() => void decide(item, "decline")} aria-label={`Decline the request from ${item.email}`}>Decline</Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
             <section className={card} aria-labelledby="admin-people">
               <h2 id="admin-people" className={heading}>People</h2>
               <p className="mb-3 text-sm text-muted">Removing access blocks a person on their very next request and keeps their data. You can restore it any time. Deleting data is permanent.</p>

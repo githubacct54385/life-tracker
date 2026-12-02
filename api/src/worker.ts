@@ -5,6 +5,8 @@ import type { AccessSettings } from "./auth/accessConfig.js";
 import type { GoogleSettings } from "./auth/google/oidc.js";
 import { signInService } from "./services/signInService.js";
 import { accountService } from "./services/accountService.js";
+import { accessRequestService } from "./services/accessRequestService.js";
+import type { AccessRequestSettings } from "./http/accessRequestEdges.js";
 import { adminService } from "./services/adminService.js";
 import { httpsRedirect } from "./http/httpsOnly.js";
 import { withSecurityHeaders } from "./http/securityHeaders.js";
@@ -20,7 +22,7 @@ import { peopleService } from "./services/peopleService.js";
 import { runWithDatabase, runWithDocuments, type DocumentBucket } from "./services/requestScope.js";
 import { logger } from "./telemetry/logger.js";
 
-export interface Env extends AccessSettings, GoogleSettings {
+export interface Env extends AccessSettings, GoogleSettings, AccessRequestSettings {
   /** Neon connection string for the app role. A Worker secret (never in the repo, never logged). */
   DATABASE_URL?: string;
   /** The private R2 bucket for maintenance documents (ADR-0024), bound by wrangler.jsonc. Never public. */
@@ -43,9 +45,9 @@ export function createWorker(deps: AppDeps) {
       const response = api
         ? await runWithDatabase(env.DATABASE_URL, () => runWithDocuments(env.DOCUMENTS, async () => app.fetch(request, env)), (done) => ctx?.waitUntil(done))
         : await env.ASSETS.fetch(request);
-      return withSecurityHeaders(response, { api });
+      return withSecurityHeaders(response, { api, path: new URL(request.url).pathname });
     },
   };
 }
 
-export default createWorker({ logger, checkDatabase: databaseReachable, odometer: odometerService, gifts: giftService, workouts: workoutService, weight: weightService, maintenance: maintenanceService, documents: documentService, groceries: groceryService, people: peopleService, signIn: signInService, admin: adminService, account: accountService });
+export default createWorker({ logger, checkDatabase: databaseReachable, odometer: odometerService, gifts: giftService, workouts: workoutService, weight: weightService, maintenance: maintenanceService, documents: documentService, groceries: groceryService, people: peopleService, signIn: signInService, admin: adminService, account: accountService, accessRequests: accessRequestService });

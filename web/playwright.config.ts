@@ -32,7 +32,8 @@ export default defineConfig({
       command:
         `node e2e/support/prepareDatabase.mjs && pnpm build && pnpm --filter @life-tracker/api exec wrangler dev --port 8788 ` +
         `--var ACCESS_TEAM_DOMAIN:${TEAM_DOMAIN} --var ACCESS_AUD:${AUDIENCE} --var OWNER_EMAIL:${OWNER.email} ` +
-        `--var GOOGLE_CLIENT_ID:${GOOGLE_CLIENT_ID} --var GOOGLE_CLIENT_SECRET:${GOOGLE_CLIENT_SECRET} --var SESSION_KEY:${SESSION_KEY} --var GOOGLE_BASE_URL:${GOOGLE_BASE}`,
+        `--var GOOGLE_CLIENT_ID:${GOOGLE_CLIENT_ID} --var GOOGLE_CLIENT_SECRET:${GOOGLE_CLIENT_SECRET} --var SESSION_KEY:${SESSION_KEY} --var GOOGLE_BASE_URL:${GOOGLE_BASE} ` +
+        `--var TURNSTILE_SECRET:e2e-turnstile-secret --var TURNSTILE_SITE_KEY:e2e-site-key --var TURNSTILE_VERIFY_URL:${GOOGLE_BASE}/turnstile/verify`,
       url: "http://127.0.0.1:8788/",
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,

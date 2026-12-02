@@ -5,6 +5,8 @@ import { Hono } from "hono";
 import { deleteDataRequestSchema, adminPeopleResponseSchema, adminPersonSchema, inviteRequestSchema, inviteResponseSchema, meResponseSchema } from "@life-tracker/shared";
 import { deleteMyDataRequestSchema, deleteMyDataResponseSchema } from "@life-tracker/shared";
 import { endSessionCookie } from "../auth/google/session.js";
+import { adminAccessRequestsResponseSchema } from "@life-tracker/shared";
+import type { AccessRequestService } from "../services/accessRequestService.js";
 import type { AccountService } from "../services/accountService.js";
 import type { AdminService } from "../services/adminService.js";
 import type { PeopleService } from "../services/peopleService.js";
@@ -14,6 +16,8 @@ export interface AdminDeps {
   logger: Logger;
   admin: AdminService;
   people: PeopleService;
+  /** Requests for access (SET-05). Without it those routes answer 404. */
+  requests?: AccessRequestService;
 }
 
 const parseId = (raw: string): number | undefined => (/^[1-9]\d{0,15}$/.test(raw) ? Number(raw) : undefined);
@@ -43,7 +47,7 @@ export function meRoutes({ people, account, logger }: Pick<AdminDeps, "people"> 
   return routes;
 }
 
-export function adminRoutes({ logger, admin, people }: AdminDeps): Hono {
+export function adminRoutes({ logger, admin, people, requests }: AdminDeps): Hono {
   const routes = new Hono();
 
   routes.use("*", async (c, next) => {
@@ -90,6 +94,28 @@ export function adminRoutes({ logger, admin, people }: AdminDeps): Hono {
     logger.info("admin.delete_data");
     return c.json({ deleted: true });
   });
+
+  // SET-05: requests for access. Approving makes an invitation, declining deletes the request. Neither logs an email or a message.
+  if (requests) {
+    routes.get("/requests", async (c) => {
+      const list = await requests.list();
+      logger.info("admin.list_requests", { rowCount: list.length });
+      return c.json(adminAccessRequestsResponseSchema.parse({ requests: list }));
+    });
+    for (const [action, run] of [
+      ["approve", (id: number) => requests.approve(id)],
+      ["decline", (id: number) => requests.decline(id)],
+    ] as const) {
+      routes.post(`/requests/:id/${action}`, async (c) => {
+        const id = parseId(c.req.param("id"));
+        if (id === undefined) return c.json({ error: "invalid_request" }, 400);
+        const result = await run(id);
+        if (result.status === "not_found") return c.json({ error: "not_found" }, 404);
+        logger.info(`admin.${action}_request`);
+        return c.json({ done: true, alreadyAPerson: result.status === "already_a_person" });
+      });
+    }
+  }
 
   return routes;
 }
