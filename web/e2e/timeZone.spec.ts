@@ -12,6 +12,9 @@ test("[AC-SET-01.5] saving a reading sends the time zone chosen in Settings", { 
     }
     return route.fulfill({ json: { readings: [] } });
   });
+  // The owner's account settings are shared with every other test that signs the owner in, so they are faked too: otherwise settings saved
+  // earlier in the run could replace the chosen zone and redraw the page while the form is being filled in (SET-08, ShellGate).
+  await page.route("**/api/me/settings", (route) => route.fulfill({ json: { timeZone: "Asia/Tokyo", weightUnit: "lb" } }));
   await signInAs(context, OWNER);
   await page.addInitScript(() => localStorage.setItem("life-tracker.preferences", JSON.stringify({ theme: "system", timeZone: "Asia/Tokyo", weightUnit: "lb" })));
   await page.goto("/car/log");
