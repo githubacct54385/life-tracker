@@ -481,6 +481,10 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
       // The demo has no session: nothing to end.
     },
 
+    async checkSignedIn() {
+      return true; // the demo has no session: it is always "the demo person"
+    },
+
     async getMe() {
       return { role };
     },

@@ -19,14 +19,17 @@ function setWidth(width: number) {
   }) as typeof window.matchMedia;
 }
 
-function open(width: number, path = "/") {
+// The main address asks whether anyone is signed in before it shows the app (SET-10), so the demo API answers "yes" and the page is waited for.
+async function open(width: number, path = "/") {
   setWidth(width);
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
-    </MemoryRouter>,
+    <ApiProvider api={createDemoApi()}>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </ApiProvider>,
   );
-  return screen.getByRole("navigation", { name: "Main" });
+  return screen.findByRole("navigation", { name: "Main" });
 }
 
 const labels = (nav: HTMLElement) => within(nav).getAllByRole("link").map((l) => l.textContent);
@@ -34,13 +37,13 @@ const labels = (nav: HTMLElement) => within(nav).getAllByRole("link").map((l) =>
 afterEach(cleanup);
 
 describe("app shell navigation", () => {
-  it("[AC-FND-01.2] the home page shows the app name", () => {
-    open(1280);
+  it("[AC-FND-01.2] the home page shows the app name", async () => {
+    await open(1280);
     expect(screen.getByRole("heading", { name: "Life Tracker" })).toBeTruthy();
   });
 
   it("[AC-FND-04.1] below 640 px navigation is a bottom tab bar with Settings inside More", async () => {
-    const nav = open(360);
+    const nav = await open(360);
     expect(nav.dataset.nav).toBe("tabs");
     expect(labels(nav)).toEqual(["Home", "Giving", "Health", "Car", "More"]);
     await userEvent.click(within(nav).getByRole("link", { name: "More" }));
@@ -50,9 +53,9 @@ describe("app shell navigation", () => {
     expect(within(nav).getByRole("link", { name: "More" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("[AC-FND-04.2] from 640 to 1023 px navigation is a left icon rail", () => {
+  it("[AC-FND-04.2] from 640 to 1023 px navigation is a left icon rail", async () => {
     for (const width of [640, 768, 1023]) {
-      const nav = open(width);
+      const nav = await open(width);
       expect(nav.dataset.nav).toBe("rail");
       expect(labels(nav)).toEqual(["Home", "Giving", "Health", "Car", "More"]);
       cleanup();
@@ -61,27 +64,27 @@ describe("app shell navigation", () => {
 
   it("[AC-FND-04.3] at 1024 px and wider navigation is a left sidebar with Settings", async () => {
     for (const width of [1024, 1280]) {
-      const nav = open(width);
+      const nav = await open(width);
       expect(nav.dataset.nav).toBe("sidebar");
       expect(labels(nav)).toEqual(["Home", "Giving", "Health", "Car", "Settings"]);
       cleanup();
     }
-    const nav = open(1280);
+    const nav = await open(1280);
     await userEvent.click(within(nav).getByRole("link", { name: "Health" }));
     expect(screen.getByRole("heading", { name: "Health" })).toBeTruthy();
     expect(within(nav).getByRole("link", { name: "Health" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("[AC-FND-04.3] there is no Money destination at any width", () => {
+  it("[AC-FND-04.3] there is no Money destination at any width", async () => {
     for (const width of [360, 768, 1280]) {
-      const nav = open(width);
+      const nav = await open(width);
       expect(labels(nav)).not.toContain("Money");
       cleanup();
     }
   });
 
   it("[AC-GRO-01.9] More has a Groceries entry that opens the list, and the tab bar still has five tabs", async () => {
-    const nav = open(360);
+    const nav = await open(360);
     await userEvent.click(within(nav).getByRole("link", { name: "More" }));
     await userEvent.click(screen.getByRole("link", { name: "Groceries" }));
     expect(screen.getByRole("heading", { name: "Groceries" })).toBeTruthy();
@@ -89,13 +92,13 @@ describe("app shell navigation", () => {
     expect(within(nav).getByRole("link", { name: "More" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("[AC-FND-04.3] the More page is not used on desktop and sends you to Settings", () => {
-    open(1280, "/more");
+  it("[AC-FND-04.3] the More page is not used on desktop and sends you to Settings", async () => {
+    await open(1280, "/more");
     expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
   });
 
-  it("[AC-OPS-11.9] a local test build shows the environment strip above the navigation on every page", () => {
-    open(1280);
+  it("[AC-OPS-11.9] a local test build shows the environment strip above the navigation on every page", async () => {
+    await open(1280);
     expect(screen.getByRole("complementary", { name: "Environment" }).getAttribute("data-environment")).toBe("local");
   });
 

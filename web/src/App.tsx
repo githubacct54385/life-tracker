@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router";
-import { AppShell } from "./nav/AppShell";
+import { DashboardPage } from "./pages/dashboard/DashboardPage";
 import { useNavKind } from "./nav/useNavKind";
 import { MorePage } from "./pages/MorePage";
 import { GivingPage } from "./pages/giving/GivingPage";
@@ -10,12 +10,12 @@ import { CarPage } from "./pages/car/CarPage";
 import { ImportMileagePage } from "./pages/car/ImportMileagePage";
 import { LogOdometerPage } from "./pages/car/LogOdometerPage";
 import { HealthPage } from "./pages/health/HealthPage";
-import { DashboardPage } from "./pages/dashboard/DashboardPage";
 import { LogWorkoutPage } from "./pages/health/LogWorkoutPage";
 import { MaintenancePage } from "./pages/car/MaintenancePage";
 import { GroceriesPage } from "./pages/groceries/GroceriesPage";
 import { SettingsPage } from "./settings/SettingsPage";
 import { AdminPage } from "./settings/AdminPage";
+import { ShellGate } from "./pages/auth/ShellGate";
 import { LoginPage } from "./pages/auth/LoginPage";
 import { DataDeletedPage } from "./pages/auth/DataDeletedPage";
 import { PrivacyPage } from "./pages/auth/PrivacyPage";
@@ -41,7 +41,8 @@ export function App() {
       <Route path="request-access" element={<RequestAccessPage />} />
       <Route path="data-deleted" element={<DataDeletedPage />} />
       <Route path="privacy" element={<PrivacyPage />} />
-      <Route element={<AppShell />}>
+      {/* The app frame. At the main address it shows the public homepage to a visitor instead (SET-10). */}
+      <Route element={<ShellGate />}>
         <Route index element={<DashboardPage />} />
         <Route path="giving" element={<GivingPage />} />
         <Route path="giving/log" element={<LogGiftPage />} />

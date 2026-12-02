@@ -155,7 +155,7 @@ describe("asking for access (SET-05)", () => {
     expect(requests.rows).toHaveLength(0);
   });
 
-  it("[AC-SET-05.5] leaves every other route closed to a signed-out visitor", async () => {
+  it("[AC-SET-05.5][AC-SET-10.5] leaves every other route closed to a signed-out visitor", async () => {
     const { publicCall } = setup();
     for (const [method, path] of [["GET", "/api/odometer"], ["GET", "/api/admin/people"], ["GET", "/api/admin/requests"], ["POST", "/api/admin/requests/1/approve"], ["POST", "/api/admin/requests/1/decline"], ["GET", "/api/me"], ["POST", "/api/me/delete"], ["GET", "/api/gifts"], ["GET", "/api/access-requests/other"]]) {
       const response = await publicCall(path!, method === "POST" ? {} : undefined, OPEN, method);
