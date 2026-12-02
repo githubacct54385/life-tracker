@@ -49,11 +49,12 @@ export const readInWorker: ReadExport = (file, onProgress) => {
 
 /**
  * Sends the rows to the API a batch at a time, each batch in its own transaction, and adds up the answers. Sending a batch twice adds nothing the
- * second time, so if one batch fails the person can simply start the import again.
+ * second time, so if one batch fails, or the person leaves, they can simply start the import again.
  */
-export async function saveInBatches(api: Pick<Api, "importWorkouts">, rows: readonly HealthWorkoutRow[], onProgress?: (done: number, total: number) => void): Promise<ImportWorkoutsResult> {
+export async function saveInBatches(api: Pick<Api, "importWorkouts">, rows: readonly HealthWorkoutRow[], onProgress?: (done: number, total: number) => void, shouldStop?: () => boolean): Promise<ImportWorkoutsResult> {
   const total: ImportWorkoutsResult = { imported: 0, duplicates: 0 };
   for (let at = 0; at < rows.length; at += MAX_HEALTH_IMPORT_BATCH) {
+    if (shouldStop?.()) break; // the person left the page: no more batches are sent, and the ones already saved stay saved
     const part = await api.importWorkouts(rows.slice(at, at + MAX_HEALTH_IMPORT_BATCH));
     total.imported += part.imported;
     total.duplicates += part.duplicates;

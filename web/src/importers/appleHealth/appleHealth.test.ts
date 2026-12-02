@@ -78,6 +78,42 @@ describe("turning a watch workout into a row (HLT-03)", () => {
   });
 });
 
+describe("odd exports (HLT-03)", () => {
+  it("[AC-HLT-03.1] reads a workout whose attributes use single quotes, and keeps a '>' inside a single-quoted value", () => {
+    const found = scanAll(`<Workout workoutActivityType='HKWorkoutActivityTypeYoga' duration='5' durationUnit="min" sourceName='a>b' startDate='2026-11-05 07:12:33 -0600'>`, []);
+    expect(found).toEqual([{ workoutActivityType: "HKWorkoutActivityTypeYoga", duration: "5", durationUnit: "min", sourceName: "a>b", startDate: "2026-11-05 07:12:33 -0600" }]);
+  });
+
+  it("[AC-HLT-03.1] reads only the first export.xml when a ZIP holds two, and never opens the second", async () => {
+    const decoy = syntheticXml({ workouts: [{ type: "HKWorkoutActivityTypeSwimming", startDate: "2026-01-01 06:00:00 -0600", duration: "99" }] });
+    const bytes = syntheticZip({ workouts: WORKOUTS, extraFiles: { "old_copy/export.xml": decoy } });
+    const result = await readHealthExport(streamOf(bytes, 1024), bytes.length);
+    expect(result.workouts.map((w) => w.type)).toEqual(["Run", "Yoga", "Other"]);
+    expect(result.workouts.some((w) => w.minutes === 99)).toBe(false);
+  });
+
+  it("[AC-HLT-03.7] says the file could not be read, keeping nothing, when the compressed data inside the ZIP is damaged", async () => {
+    const bytes = syntheticZip({ workouts: WORKOUTS, records: 200 });
+    const dataStart = 30 + "apple_health_export/export.xml".length + (bytes[28]! | (bytes[29]! << 8)); // the local header, then the compressed bytes
+    bytes.fill(0xff, dataStart, dataStart + 300); // not a valid compressed block
+    await expect(readHealthExport(streamOf(bytes, 512), bytes.length)).rejects.toMatchObject({ code: "read_failed" });
+  });
+
+  it("[AC-HLT-03.7] says the export is too large when the browser runs out of room while reading, and 'could not be read' for any other failure of the file", async () => {
+    const failing = (error: Error) =>
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([0x50, 0x4b, 3, 4]));
+        },
+        pull(controller) {
+          controller.error(error);
+        },
+      });
+    await expect(readHealthExport(failing(new RangeError("Array buffer allocation failed")), 1000)).rejects.toMatchObject({ code: "too_large" });
+    await expect(readHealthExport(failing(new Error("disk went away")), 1000)).rejects.toMatchObject({ code: "read_failed" });
+  });
+});
+
 describe("reading an export ZIP as a stream (HLT-03)", () => {
   const options = { workouts: WORKOUTS, records: 400, extraFiles: { "apple_health_export/workout-routes/route_1.gpx": "<gpx>never opened</gpx>", "apple_health_export/electrocardiograms/ecg.csv": "private,values" } };
 

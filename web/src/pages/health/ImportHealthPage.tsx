@@ -41,7 +41,14 @@ export function ImportHealthPage({ readExport = readInWorker, limitBytes = expor
   const [saveFailed, setSaveFailed] = useState(false);
   const [inputKey, setInputKey] = useState(0);
 
-  useEffect(() => () => job.current?.cancel(), []); // leaving the page stops the reading
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false; // (a development double-mount runs this again)
+    return () => {
+      left.current = true;
+      job.current?.cancel(); // leaving the page stops the reading, and the saving after the batch in flight
+    };
+  }, []);
 
   function reset() {
     job.current?.cancel();
@@ -69,7 +76,9 @@ export function ImportHealthPage({ readExport = readInWorker, limitBytes = expor
     const started = readExport(chosen, setProgress);
     job.current = started;
     try {
-      setFound(await started.result);
+      const read = await started.result;
+      if (job.current !== started) return; // cancelled, or another file was chosen, while it was reading: a late answer is ignored
+      setFound(read);
     } catch (error) {
       if (job.current !== started) return; // another file was chosen or the page was left
       setProblem(PROBLEMS[(error as { code?: HealthExportErrorCode }).code ?? "read_failed"]);
@@ -95,7 +104,9 @@ export function ImportHealthPage({ readExport = readInWorker, limitBytes = expor
     setSaveFailed(false);
     setSaving({ done: 0, total: found.workouts.length });
     try {
-      setResult(await saveInBatches(api, found.workouts, (done, total) => setSaving({ done, total })));
+      const saved = await saveInBatches(api, found.workouts, (done, total) => !left.current && setSaving({ done, total }), () => left.current);
+      if (left.current) return;
+      setResult(saved);
       setFound(undefined);
     } catch {
       setSaveFailed(true); // a batch that went through stays saved, and starting again skips it

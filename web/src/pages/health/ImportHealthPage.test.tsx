@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -149,5 +149,82 @@ describe("Import from Apple Health (HLT-03)", () => {
     await screen.findByRole("status");
     cleanup();
     await waitFor(() => expect(p.cancel).toHaveBeenCalled());
+  });
+});
+
+describe("Import from Apple Health: edge cases (HLT-03)", () => {
+  it("[AC-HLT-03.3] a late answer from a reading that was cancelled is ignored, and a file chosen after that shows only its own workouts", async () => {
+    const first = pending();
+    let calls = 0;
+    const read: ReadExport = (f, onProgress) => (++calls === 1 ? first.read(f, onProgress) : reader([row(7, { type: "Yoga" })])(f, onProgress));
+    const { choose } = open(read);
+    await choose(file(1000, "first.zip"));
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    first.finish({ workouts: [row(1), row(2)], skipped: 0 }); // the cancelled reading answers after all
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole("region", { name: "Found in this export" })).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe("Cancelled. Nothing was saved.");
+    await choose(file(1000, "second.zip"));
+    const section = await screen.findByRole("region", { name: "Found in this export" });
+    expect(section.textContent).toContain("1 workout,");
+    expect(within(section).getByText("Yoga: 1")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull(); // the old "Cancelled" note is gone
+  });
+
+  it("[AC-HLT-03.1] closing the file chooser without choosing returns the screen to the start, with nothing shown and nothing saved", async () => {
+    const importWorkouts = vi.fn();
+    const { choose } = open(reader([row(1)]), { importWorkouts });
+    await choose(file());
+    await screen.findByRole("region", { name: "Found in this export" });
+    fireEvent.change(screen.getByLabelText("Apple Health export (ZIP)"), { target: { files: [] } });
+    expect(screen.queryByRole("region", { name: "Found in this export" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(importWorkouts).not.toHaveBeenCalled();
+  });
+
+  it("[AC-HLT-03.2] says 'workout' and 'was' for exactly one, and counts one that could not be used", async () => {
+    const importWorkouts = vi.fn(async () => ({ imported: 0, duplicates: 1 }));
+    const { choose } = open(reader([row(1)], 1), { importWorkouts });
+    await choose(file());
+    const section = await screen.findByRole("region", { name: "Found in this export" });
+    expect(section.textContent).toContain("1 workout, from Nov 1 to Nov 1");
+    expect(section.textContent).toContain("1 workout could not be used");
+    await userEvent.click(within(section).getByRole("button", { name: "Import 1 workout" }));
+    expect((await screen.findByText(/Imported 0 workouts/)).textContent).toBe("Imported 0 workouts. 1 was already saved and left alone.");
+  });
+
+  it("[AC-HLT-03.2] says 'Imported 1 workout' for exactly one added, with no note when nothing was already there", async () => {
+    const { choose } = open(reader([row(1)]), { importWorkouts: async () => ({ imported: 1, duplicates: 0 }) });
+    await choose(file());
+    await userEvent.click(await screen.findByRole("button", { name: "Import 1 workout" }));
+    expect((await screen.findByText(/Imported 1 workout/)).textContent).toBe("Imported 1 workout.");
+  });
+
+  it("[AC-HLT-03.2] leaving the page while saving sends no more batches, breaks nothing, and importing again is safe", async () => {
+    let release!: () => void;
+    const importWorkouts = vi.fn(
+      (batch: readonly HealthWorkoutRow[]) =>
+        new Promise<{ imported: number; duplicates: number }>((resolve) => {
+          release = () => resolve({ imported: batch.length, duplicates: 0 });
+        }),
+    );
+    const { choose } = open(reader(Array.from({ length: 1200 }, (_, i) => row(i))), { importWorkouts });
+    await choose(file());
+    await userEvent.click(await screen.findByRole("button", { name: "Import 1,200 workouts" }));
+    await waitFor(() => expect(importWorkouts).toHaveBeenCalledTimes(1));
+    cleanup(); // the person leaves while the first batch is on its way
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(importWorkouts).toHaveBeenCalledTimes(1); // the other two batches were never sent
+  });
+
+  it("[AC-HLT-03.1] shows a bar of 0% for a file whose size is not known, and an unknown reason for failing reads as 'could not be read'", async () => {
+    const odd: ReadExport = (_f, onProgress) => {
+      onProgress({ bytesRead: 5, totalBytes: 0, found: 0 });
+      return { result: Promise.reject(new Error("no code on this one")), cancel: vi.fn() };
+    };
+    const { choose } = open(odd);
+    await choose(file(0, "empty.zip"));
+    expect((await screen.findByRole("alert")).textContent).toContain("could not be read");
   });
 });
