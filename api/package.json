@@ -24,12 +24,12 @@
     "testcontainers": "^12.2.2",
     "tsx": "^4.23.15",
     "vitest": "^5.1.2",
-    "wrangler": "^4.169.0"
+    "wrangler": "^4.170.0"
   },
   "dependencies": {
     "@life-tracker/shared": "workspace:*",
     "hono": "^4.13.23",
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "pg": "^8.23.1"
   }
 }
