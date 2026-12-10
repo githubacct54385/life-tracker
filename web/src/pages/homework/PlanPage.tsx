@@ -69,7 +69,7 @@ export function PlanPage({ today = todayLocal() }: { today?: string } = {}) {
   const [message, setMessage] = useState("");
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState("");
-  const [newTask, setNewTask] = useState<{ kind: "title" | "choice"; title: string; options: string } | null>(null);
+  const [newTask, setNewTask] = useState<{ kind: "title" | "choice"; title: string; options: string; pickOne: boolean } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -130,7 +130,7 @@ export function PlanPage({ today = todayLocal() }: { today?: string } = {}) {
   const hasMarks = (taskId: number) => marks.some((m) => m.taskId === taskId);
   const days = planCalendar(plan, offDays).filter((d) => d.inPattern);
   // Worked out from what is stored each time, so a mark, a break or a new day changes it at once (HWK-02).
-  const progress = homeworkProgress(plan, offDays, tasks.map((t) => t.id), marks, today);
+  const progress = homeworkProgress(plan, offDays, tasks.map((t) => t.id), marks, today, tasks.filter((t) => t.pickOne).map((t) => t.id));
   const stateOf = new Map<string, { state: DayState; madeUpOn?: string }>(progress.days.map((d) => [d.date, d]));
 
   const move = (index: number, by: -1 | 1) =>
@@ -151,7 +151,7 @@ export function PlanPage({ today = todayLocal() }: { today?: string } = {}) {
     if (newTask.kind === "choice" && (options.length < HOMEWORK_LIMITS.minOptions || new Set(options.map((o) => o.toLowerCase())).size !== options.length))
       return setMessage(`A choice board needs at least ${HOMEWORK_LIMITS.minOptions} different options, one on each line.`);
     await act(async () => {
-      const result = await api.addHomeworkTask(planId, newTask.kind === "title" ? { kind: "title", title } : { kind: "choice", title, options });
+      const result = await api.addHomeworkTask(planId, newTask.kind === "title" ? { kind: "title", title, pickOne: newTask.pickOne } : { kind: "choice", title, options, pickOne: newTask.pickOne });
       if (result.status === "task_limit") return `A plan can have at most ${HOMEWORK_LIMITS.maxTasks} tasks.`;
       await load();
       setNewTask(null);
@@ -262,7 +262,7 @@ export function PlanPage({ today = todayLocal() }: { today?: string } = {}) {
         <ul className="mt-2 divide-y divide-line">
           {tasks.map((task, index) => (
             <li key={task.id} className="py-2">
-              <p className="font-bold break-words">{task.title} <span className="text-sm font-normal text-muted">{task.kind === "choice" ? `Choice board: ${task.options.join(", ")}` : "Title"}</span></p>
+              <p className="font-bold break-words">{task.title} <span className="text-sm font-normal text-muted">{task.kind === "choice" ? `Choice board: ${task.options.join(", ")}` : "Title"}</span>{task.pickOne && <span className="text-sm font-normal text-muted"> · Pick at least one</span>}</p>
               <div className="flex flex-wrap">
                 <TaskRename task={task} onRename={(title) => act(async () => { await api.renameHomeworkTask(planId, task.id, title); await load(); return "Task renamed."; })} />
                 <button type="button" className={textButton} disabled={index === 0} aria-label={`Move up ${task.title}`} onClick={() => void move(index, -1)}>Move up</button>
@@ -289,7 +289,7 @@ export function PlanPage({ today = todayLocal() }: { today?: string } = {}) {
           ))}
         </ul>
         {tasks.length < HOMEWORK_LIMITS.maxTasks && !newTask && (
-          <Button variant="ghost" className="mt-2" onClick={() => setNewTask({ kind: "title", title: "", options: "" })}>Add a task</Button>
+          <Button variant="ghost" className="mt-2" onClick={() => setNewTask({ kind: "title", title: "", options: "", pickOne: false })}>Add a task</Button>
         )}
         {newTask && (
           <form aria-label="Add a task" className="mt-3 space-y-3 rounded-xl border border-line bg-sunk p-3" noValidate onSubmit={addTask}>
@@ -310,6 +310,13 @@ export function PlanPage({ today = todayLocal() }: { today?: string } = {}) {
                 <textarea id="new-task-options" rows={4} className={inputClass} value={newTask.options} onChange={(e) => setNewTask({ ...newTask, options: e.target.value })} />
               </div>
             )}
+            <div>
+              <label className="flex items-center gap-2 font-bold text-ink">
+                <input type="checkbox" className="size-5" checked={newTask.pickOne} onChange={() => setNewTask({ ...newTask, pickOne: !newTask.pickOne })} />
+                Counts toward "pick at least one"
+              </label>
+              <p className="text-sm text-muted">A day is done when every other task is done and at least one task marked like this is.</p>
+            </div>
             <div className="flex gap-2">
               <Button type="submit">Add task</Button>
               <Button variant="ghost" onClick={() => setNewTask(null)}>Cancel</Button>

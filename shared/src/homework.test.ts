@@ -13,7 +13,7 @@ import {
   weekdaysFromMask,
   weekdaysToMask,
 } from "./homework";
-import { addTaskRequestSchema, createPlanRequestSchema, markRequestSchema } from "./homeworkRequests";
+import { addTaskRequestSchema, createPlanRequestSchema, markRequestSchema, taskInputSchema } from "./homeworkRequests";
 
 // Synthetic plans only. 2026-12-07 is a Monday.
 const MON_FRI = [1, 2, 3, 4, 5];
@@ -148,11 +148,17 @@ describe("request shapes", () => {
   it("[AC-HWK-01.5] the plan detail shape carries the plan, its tasks, the breaks and the marks", () => {
     const detail = {
       plan: { id: 1, name: "Winter packet", startDate: "2026-12-07", dueDate: "2026-12-18", weekdays: MON_FRI },
-      tasks: [{ id: 1, kind: "title", title: "Book log", options: null }, { id: 2, kind: "choice", title: "Choice board", options: ["Reading", "Writing"] }],
+      tasks: [{ id: 1, kind: "title", title: "Book log", options: null, pickOne: false }, { id: 2, kind: "choice", title: "Choice board", options: ["Reading", "Writing"], pickOne: true }],
       offDays: ["2026-12-09"],
       marks: [{ taskId: 1, day: "2026-12-07", value: "A made-up book", doneOn: "2026-12-09" }],
     };
     expect(planDetailSchema.parse(detail)).toEqual(detail);
-    expect(planDetailSchema.safeParse({ ...detail, tasks: [{ id: 2, kind: "choice", title: "Board", options: null }] }).success).toBe(false); // a board always has options
+    expect(planDetailSchema.safeParse({ ...detail, tasks: [{ id: 2, kind: "choice", title: "Board", options: null, pickOne: false }] }).success).toBe(false); // a board always has options
+  });
+
+  it("a task input may say it is in the pick-at-least-one group, and by default it is not", () => {
+    expect(taskInputSchema.parse({ kind: "choice", title: "Math", options: ["Add", "Subtract"], pickOne: true }).pickOne).toBe(true);
+    expect(taskInputSchema.parse({ kind: "title", title: "Book log" }).pickOne).toBeUndefined();
+    expect(taskInputSchema.safeParse({ kind: "title", title: "Book log", pickOne: "yes" }).success).toBe(false);
   });
 });

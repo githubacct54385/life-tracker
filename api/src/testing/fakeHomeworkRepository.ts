@@ -62,13 +62,13 @@ export function fakeHomeworkRepo(): HomeworkRepository & { as(userId: number): v
       plans.push(row);
       for (const [position, task] of newTasks.entries()) {
         const id = nextTask++;
-        tasks.push({ id, planId: row.id, userId: user, position, task: task.kind === "choice" ? { id, kind: "choice", title: task.title, options: [...task.options] } : { id, kind: "title", title: task.title, options: null } });
+        tasks.push({ id, planId: row.id, userId: user, position, task: task.kind === "choice" ? { id, kind: "choice", title: task.title, options: [...task.options], pickOne: task.pickOne ?? false } : { id, kind: "title", title: task.title, options: null, pickOne: task.pickOne ?? false } });
       }
       return row.id;
     },
     async listPlanFacts() {
       return {
-        taskIds: tasks.filter((t) => t.userId === user).map((t) => ({ planId: t.planId, taskId: t.id })),
+        taskIds: tasks.filter((t) => t.userId === user).map((t) => ({ planId: t.planId, taskId: t.id, pickOne: t.task.pickOne })),
         offDays: off.filter((o) => o.userId === user).map((o) => ({ planId: o.planId, day: o.day })),
         marks: marks.filter((m) => m.userId === user).map(({ planId, taskId, day, value, doneOn }) => ({ planId, taskId, day, value, doneOn })),
       };
@@ -105,7 +105,7 @@ export function fakeHomeworkRepo(): HomeworkRepository & { as(userId: number): v
     async insertTask(planId, task) {
       const id = nextTask++;
       const position = planTasks(planId).length === 0 ? 0 : Math.max(...planTasks(planId).map((t) => t.position)) + 1;
-      const stored: HomeworkTask = task.kind === "choice" ? { id, kind: "choice", title: task.title, options: [...task.options] } : { id, kind: "title", title: task.title, options: null };
+      const stored: HomeworkTask = task.kind === "choice" ? { id, kind: "choice", title: task.title, options: [...task.options], pickOne: task.pickOne ?? false } : { id, kind: "title", title: task.title, options: null, pickOne: task.pickOne ?? false };
       tasks.push({ id, planId, userId: user, position, task: stored });
       return { ...stored };
     },

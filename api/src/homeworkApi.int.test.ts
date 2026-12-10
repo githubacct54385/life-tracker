@@ -262,4 +262,17 @@ describe.skipIf(!server)("/api/homework (real Postgres)", () => {
     expect((await detailOf(kept.plan.id)).marks).toHaveLength(1);
     expect(await other.getPlan(theirs.detail.plan.id)).toBeDefined();
   });
+
+  it("the pick-at-least-one setting is stored on each task, defaults to off, and comes across in a copy (HWK-04)", async () => {
+    const { plan, tasks } = await make({
+      tasks: [{ kind: "title", title: "Book log" }, { kind: "choice", title: "Math", options: ["Add", "Subtract"], pickOne: true }],
+    });
+    expect(tasks).toHaveLength(2);
+    const added = await call("POST", `/api/homework/plans/${plan.id}/tasks`, { kind: "choice", title: "Art", options: ["Draw", "Map"], pickOne: true });
+    expect(added.status).toBe(201);
+    const flags = async (planId: number) => ((await detailOf(planId)) as unknown as { tasks: { title: string; pickOne: boolean }[] }).tasks.map((t) => [t.title, t.pickOne]);
+    expect(await flags(plan.id)).toEqual([["Book log", false], ["Math", true], ["Art", true]]);
+    const copy = (await (await call("POST", `/api/homework/plans/${plan.id}/copy`, { name: "Copied packet", startDate: "2027-02-01", dueDate: "2027-02-05", weekdays: [1, 2, 3, 4, 5] })).json()) as { plan: { id: number } };
+    expect(await flags(copy.plan.id)).toEqual([["Book log", false], ["Math", true], ["Art", true]]);
+  });
 });

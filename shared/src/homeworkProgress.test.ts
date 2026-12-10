@@ -171,3 +171,38 @@ describe("the counts in the plans list", () => {
     expect(counts("2026-12-30")).toEqual({ finished: true, done: 0, madeUp: 0, owed: 10 });
   });
 });
+
+describe("a pick-at-least-one group", () => {
+  // Task 1 is always required; tasks 2, 3 and 4 are the group (a reading log, and three categories of a choice board).
+  const ALL = [1, 2, 3, 4];
+  const GROUP = [2, 3, 4];
+  const mark = (taskId: number, day = "2026-12-07"): ProgressMark => ({ taskId, day, doneOn: day });
+  const owed = (marks: ProgressMark[]) => homeworkProgress(PLAN, [], ALL, marks, "2026-12-08", GROUP).owed;
+
+  it("is done with the required task and one task of the group", () => {
+    expect(owed([mark(1), mark(3)])).toEqual([]);
+  });
+
+  it("is done with the required task and several tasks of the group", () => {
+    expect(owed([mark(1), mark(2), mark(4)])).toEqual([]);
+  });
+
+  it("is missed with the required task alone, or with the group alone", () => {
+    expect(owed([mark(1)])).toEqual(["2026-12-07"]);
+    expect(owed([mark(2), mark(3), mark(4)])).toEqual(["2026-12-07"]);
+  });
+
+  it("is made up when the last missing part is recorded on a later day", () => {
+    const p = homeworkProgress(PLAN, [], ALL, [mark(1), { taskId: 3, day: "2026-12-07", doneOn: "2026-12-08" }], "2026-12-08", GROUP);
+    expect(p.days[0]).toMatchObject({ state: "madeUp", madeUpOn: "2026-12-08" });
+  });
+
+  it("changes nothing for a plan with no group: every task is still required", () => {
+    expect(homeworkProgress(PLAN, [], ALL, [mark(1), mark(2)], "2026-12-08").owed).toEqual(["2026-12-07"]);
+    expect(homeworkProgress(PLAN, [], ALL, [mark(1), mark(2), mark(3), mark(4)], "2026-12-08", []).owed).toEqual([]);
+  });
+
+  it("a group of every task needs just one mark", () => {
+    expect(homeworkProgress(PLAN, [], ALL, [mark(4)], "2026-12-08", ALL).owed).toEqual([]);
+  });
+});

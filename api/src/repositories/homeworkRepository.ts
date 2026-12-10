@@ -15,6 +15,7 @@ interface TaskRow {
   kind: "title" | "choice";
   title: string;
   options: string[] | null;
+  pick_one: boolean;
 }
 interface MarkRow {
   task_id: string;
@@ -26,7 +27,7 @@ interface MarkRow {
 // Dates are read as text ("2026-12-07") so the driver never turns a calendar date into an instant in some time zone.
 const PLAN_COLUMNS = "id, name, start_date::text AS start_date, due_date::text AS due_date, weekday_mask";
 const toPlan = (row: PlanRow): HomeworkPlan => ({ id: Number(row.id), name: row.name, startDate: row.start_date, dueDate: row.due_date, weekdays: weekdaysFromMask(row.weekday_mask) });
-const toTask = (row: TaskRow): HomeworkTask => (row.kind === "choice" ? { id: Number(row.id), kind: "choice", title: row.title, options: row.options ?? [] } : { id: Number(row.id), kind: "title", title: row.title, options: null });
+const toTask = (row: TaskRow): HomeworkTask => (row.kind === "choice" ? { id: Number(row.id), kind: "choice", title: row.title, options: row.options ?? [], pickOne: row.pick_one } : { id: Number(row.id), kind: "title", title: row.title, options: null, pickOne: row.pick_one });
 const toMark = (row: MarkRow): HomeworkMark => ({ taskId: Number(row.task_id), day: row.day, value: row.value, doneOn: row.done_on });
 
 export interface NewPlan {
@@ -37,7 +38,7 @@ export interface NewPlan {
 }
 
 export interface PlanFacts {
-  taskIds: { planId: number; taskId: number }[];
+  taskIds: { planId: number; taskId: number; pickOne: boolean }[];
   offDays: { planId: number; day: string }[];
   marks: (HomeworkMark & { planId: number })[];
 }
@@ -99,7 +100,7 @@ async function inTransaction<T>(run: (client: pg.PoolClient) => Promise<T>): Pro
   }
 }
 
-const insertTaskSql = "INSERT INTO homework_tasks (plan_id, user_id, position, title, kind, options) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, kind, title, options";
+const insertTaskSql = "INSERT INTO homework_tasks (plan_id, user_id, position, title, kind, options, pick_one) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, kind, title, options, pick_one";
 
 export const homeworkRepository: HomeworkRepository = {
   async listPlans() {
@@ -121,7 +122,7 @@ export const homeworkRepository: HomeworkRepository = {
       );
       const planId = Number(inserted.rows[0]!.id);
       for (const [position, task] of tasks.entries()) {
-        await client.query(insertTaskSql, [planId, userId, position, task.title, task.kind, task.kind === "choice" ? task.options : null]);
+        await client.query(insertTaskSql, [planId, userId, position, task.title, task.kind, task.kind === "choice" ? task.options : null, task.pickOne ?? false]);
       }
       return planId;
     });
@@ -131,12 +132,12 @@ export const homeworkRepository: HomeworkRepository = {
     const userId = currentUserId();
     const pool = getPool();
     const [tasks, offDays, marks] = await Promise.all([
-      pool.query<{ plan_id: string; id: string }>("SELECT plan_id, id FROM homework_tasks WHERE user_id = $1", [userId]),
+      pool.query<{ plan_id: string; id: string; pick_one: boolean }>("SELECT plan_id, id, pick_one FROM homework_tasks WHERE user_id = $1", [userId]),
       pool.query<{ plan_id: string; day: string }>("SELECT plan_id, day::text AS day FROM homework_off_days WHERE user_id = $1", [userId]),
       pool.query<MarkRow & { plan_id: string }>("SELECT plan_id, task_id, day::text AS day, value, done_on::text AS done_on FROM homework_marks WHERE user_id = $1", [userId]),
     ]);
     return {
-      taskIds: tasks.rows.map((r) => ({ planId: Number(r.plan_id), taskId: Number(r.id) })),
+      taskIds: tasks.rows.map((r) => ({ planId: Number(r.plan_id), taskId: Number(r.id), pickOne: r.pick_one })),
       offDays: offDays.rows.map((r) => ({ planId: Number(r.plan_id), day: r.day })),
       marks: marks.rows.map((r) => ({ planId: Number(r.plan_id), ...toMark(r) })),
     };
@@ -153,8 +154,8 @@ export const homeworkRepository: HomeworkRepository = {
       );
       const planId = Number(inserted.rows[0]!.id);
       await client.query(
-        `INSERT INTO homework_tasks (plan_id, user_id, position, title, kind, options)
-         SELECT $1, user_id, position, title, kind, options FROM homework_tasks WHERE plan_id = $2 AND user_id = $3 ORDER BY position`,
+        `INSERT INTO homework_tasks (plan_id, user_id, position, title, kind, options, pick_one)
+         SELECT $1, user_id, position, title, kind, options, pick_one FROM homework_tasks WHERE plan_id = $2 AND user_id = $3 ORDER BY position`,
         [planId, sourceId, userId],
       );
       return planId;
@@ -178,17 +179,17 @@ export const homeworkRepository: HomeworkRepository = {
   },
 
   async listTasks(planId) {
-    const result = await getPool().query<TaskRow>("SELECT id, kind, title, options FROM homework_tasks WHERE plan_id = $1 AND user_id = $2 ORDER BY position", [planId, currentUserId()]);
+    const result = await getPool().query<TaskRow>("SELECT id, kind, title, options, pick_one FROM homework_tasks WHERE plan_id = $1 AND user_id = $2 ORDER BY position", [planId, currentUserId()]);
     return result.rows.map(toTask);
   },
 
   async insertTask(planId, task) {
     const userId = currentUserId();
     const result = await getPool().query<TaskRow>(
-      `INSERT INTO homework_tasks (plan_id, user_id, position, title, kind, options)
-       SELECT $1, $2, COALESCE(MAX(position) + 1, 0), $3, $4, $5 FROM homework_tasks WHERE plan_id = $1 AND user_id = $2
-       RETURNING id, kind, title, options`,
-      [planId, userId, task.title, task.kind, task.kind === "choice" ? task.options : null],
+      `INSERT INTO homework_tasks (plan_id, user_id, position, title, kind, options, pick_one)
+       SELECT $1, $2, COALESCE(MAX(position) + 1, 0), $3, $4, $5, $6 FROM homework_tasks WHERE plan_id = $1 AND user_id = $2
+       RETURNING id, kind, title, options, pick_one`,
+      [planId, userId, task.title, task.kind, task.kind === "choice" ? task.options : null, task.pickOne ?? false],
     );
     return toTask(result.rows[0]!);
   },
@@ -199,7 +200,7 @@ export const homeworkRepository: HomeworkRepository = {
   },
 
   async renameTask(planId, taskId, title) {
-    const result = await getPool().query<TaskRow>("UPDATE homework_tasks SET title = $4 WHERE id = $1 AND plan_id = $2 AND user_id = $3 RETURNING id, kind, title, options", [taskId, planId, currentUserId(), title]);
+    const result = await getPool().query<TaskRow>("UPDATE homework_tasks SET title = $4 WHERE id = $1 AND plan_id = $2 AND user_id = $3 RETURNING id, kind, title, options, pick_one", [taskId, planId, currentUserId(), title]);
     return result.rows[0] ? toTask(result.rows[0]) : undefined;
   },
 

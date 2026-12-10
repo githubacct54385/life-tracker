@@ -157,8 +157,8 @@ function seedHomework(today: string): HomeworkState {
   const state = emptyHomework();
   const plan: HomeworkPlan = { id: 1, name: "Winter packet", startDate: addDays(today, -9), dueDate: addDays(today, 2), weekdays: [1, 2, 3, 4, 5] };
   const tasks: HomeworkTask[] = [
-    { id: 1, kind: "title", title: "Book log", options: null },
-    { id: 2, kind: "choice", title: "Choice board", options: ["Reading", "Writing", "Math"] },
+    { id: 1, kind: "title", title: "Book log", options: null, pickOne: false },
+    { id: 2, kind: "choice", title: "Choice board", options: ["Reading", "Writing", "Math"], pickOne: false },
   ];
   const [first, second] = coveredDays(plan, []);
   const pair = (day: string, doneOn: string, book: string, pick: string): HomeworkMark[] => [
@@ -168,8 +168,8 @@ function seedHomework(today: string): HomeworkState {
   // A finished made-up plan, so the history shows (HWK-03): most days done on time, one made up later, the last two never done.
   const finished: HomeworkPlan = { id: 2, name: "Fall reading packet", startDate: addDays(today, -40), dueDate: addDays(today, -27), weekdays: [1, 2, 3, 4, 5] };
   const finishedTasks: HomeworkTask[] = [
-    { id: 3, kind: "title", title: "Reading minutes", options: null },
-    { id: 4, kind: "choice", title: "Fun pick", options: ["Draw", "Write", "Build"] },
+    { id: 3, kind: "title", title: "Reading minutes", options: null, pickOne: false },
+    { id: 4, kind: "choice", title: "Fun pick", options: ["Draw", "Write", "Build"], pickOne: false },
   ];
   const old = coveredDays(finished, []);
   const oldMarks = old.slice(0, -2).flatMap((day, index): HomeworkMark[] => {
@@ -480,8 +480,8 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
     async listHomeworkPlans() {
       const today = localDate(now());
       const summaries = homework.plans.map((plan): HomeworkPlanSummary => {
-        const taskIds = (homework.tasks.get(plan.id) ?? []).map((t) => t.id);
-        const progress = homeworkProgress(plan, homework.off.get(plan.id) ?? [], taskIds, homework.marks.get(plan.id) ?? [], today);
+        const planTasks = homework.tasks.get(plan.id) ?? [];
+        const progress = homeworkProgress(plan, homework.off.get(plan.id) ?? [], planTasks.map((t) => t.id), homework.marks.get(plan.id) ?? [], today, planTasks.filter((t) => t.pickOne).map((t) => t.id));
         return { ...plan, ...summarizeProgress(plan.dueDate, progress, today) };
       });
       // Current plans first (soonest due first), then finished ones (latest due first), as the server does.
@@ -494,7 +494,7 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
       if (checkPlanShape(request)) return { status: "invalid_plan" };
       if (homework.plans.length >= HOMEWORK_LIMITS.maxPlans) return { status: "plan_limit" };
       const plan: HomeworkPlan = { id: homework.nextPlanId++, name: request.name, startDate: request.startDate, dueDate: request.dueDate, weekdays: [...request.weekdays].sort() };
-      const tasks = (homework.tasks.get(sourceId) ?? []).map((t): HomeworkTask => (t.kind === "title" ? { id: homework.nextTaskId++, kind: "title", title: t.title, options: null } : { id: homework.nextTaskId++, kind: "choice", title: t.title, options: [...t.options] }));
+      const tasks = (homework.tasks.get(sourceId) ?? []).map((t): HomeworkTask => (t.kind === "title" ? { id: homework.nextTaskId++, kind: "title", title: t.title, options: null, pickOne: t.pickOne } : { id: homework.nextTaskId++, kind: "choice", title: t.title, options: [...t.options], pickOne: t.pickOne }));
       homework.plans = [...homework.plans, plan];
       homework.tasks.set(plan.id, tasks);
       homework.off.set(plan.id, []);
@@ -510,7 +510,7 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
       if (homework.plans.length >= HOMEWORK_LIMITS.maxPlans) return { status: "plan_limit" };
       if (checkPlanShape(request)) return { status: "invalid_plan" };
       const plan: HomeworkPlan = { id: homework.nextPlanId++, name: request.name, startDate: request.startDate, dueDate: request.dueDate, weekdays: [...request.weekdays].sort() };
-      const tasks = request.tasks.map((t): HomeworkTask => (t.kind === "title" ? { id: homework.nextTaskId++, kind: "title", title: t.title, options: null } : { id: homework.nextTaskId++, kind: "choice", title: t.title, options: [...t.options] }));
+      const tasks = request.tasks.map((t): HomeworkTask => (t.kind === "title" ? { id: homework.nextTaskId++, kind: "title", title: t.title, options: null, pickOne: t.pickOne ?? false } : { id: homework.nextTaskId++, kind: "choice", title: t.title, options: [...t.options], pickOne: t.pickOne ?? false }));
       homework.plans = [...homework.plans, plan];
       homework.tasks.set(plan.id, tasks);
       homework.off.set(plan.id, []);
@@ -533,7 +533,7 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
       const tasks = homework.tasks.get(planId);
       if (!tasks) throw new Error("Not found");
       if (tasks.length >= HOMEWORK_LIMITS.maxTasks) return { status: "task_limit" };
-      const task: HomeworkTask = input.kind === "title" ? { id: homework.nextTaskId++, kind: "title", title: input.title, options: null } : { id: homework.nextTaskId++, kind: "choice", title: input.title, options: [...input.options] };
+      const task: HomeworkTask = input.kind === "title" ? { id: homework.nextTaskId++, kind: "title", title: input.title, options: null, pickOne: input.pickOne ?? false } : { id: homework.nextTaskId++, kind: "choice", title: input.title, options: [...input.options], pickOne: input.pickOne ?? false };
       homework.tasks.set(planId, [...tasks, task]);
       return { status: "added", task };
     },

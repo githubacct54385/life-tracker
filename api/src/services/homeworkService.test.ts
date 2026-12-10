@@ -423,3 +423,44 @@ describe("deleting a plan", () => {
     expect(await service.deletePlan(detail.plan.id)).toBe(false);
   });
 });
+
+describe("a pick-at-least-one group (HWK-04)", () => {
+  const packet = request({
+    tasks: [
+      { kind: "title", title: "Read and log the book" },
+      { kind: "choice", title: "Math", options: ["Add", "Subtract"], pickOne: true },
+      { kind: "choice", title: "Art", options: ["Draw", "Map"], pickOne: true },
+    ],
+  });
+
+  async function packetPlan() {
+    const { service } = setup();
+    const outcome = await service.createPlan(packet);
+    if (outcome.status !== "created") throw new Error(outcome.status);
+    const [log, math, art] = outcome.detail.tasks;
+    return { service, planId: outcome.detail.plan.id, log: log!, math: math!, art: art!, detail: outcome.detail };
+  }
+
+  it("keeps the group setting on each task, and a task that says nothing is not in it", async () => {
+    const { detail } = await packetPlan();
+    expect(detail.tasks.map((t) => t.pickOne)).toEqual([false, true, true]);
+  });
+
+  it("counts a past day as done with the required task and one of the group, and as owed with the required task alone", async () => {
+    const { service, planId, log, math, art } = await packetPlan();
+    // Monday 12-07: the log and Art. Tuesday 12-08: the log alone. NOW is Wednesday 12-09, so both days have passed (and marks made now count as made up).
+    await service.setMark(planId, { taskId: log.id, day: "2026-12-07", value: "A book" }, LA);
+    await service.setMark(planId, { taskId: art.id, day: "2026-12-07", value: "Draw" }, LA);
+    await service.setMark(planId, { taskId: log.id, day: "2026-12-08", value: "A book" }, LA);
+    expect((await service.listPlans(LA))[0]).toMatchObject({ madeUp: 1, owed: 1 });
+    await service.setMark(planId, { taskId: math.id, day: "2026-12-08", value: "Add" }, LA);
+    await service.setMark(planId, { taskId: art.id, day: "2026-12-08", value: "Map" }, LA);
+    expect((await service.listPlans(LA))[0]).toMatchObject({ madeUp: 2, owed: 0 });
+  });
+
+  it("brings the group setting across when a plan is copied", async () => {
+    const { service, planId } = await packetPlan();
+    const outcome = await service.copyPlan(planId, { name: "Next", startDate: "2027-02-01", dueDate: "2027-02-05", weekdays: [1, 2, 3, 4, 5] });
+    expect(outcome.status === "created" && outcome.detail.tasks.map((t) => t.pickOne)).toEqual([false, true, true]);
+  });
+});

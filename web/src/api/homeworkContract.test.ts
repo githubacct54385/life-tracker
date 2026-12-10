@@ -7,8 +7,8 @@ import type { Api } from "./types";
 const NOW = () => new Date(2026, 11, 9, 12, 0, 0);
 const PLAN = { id: 7, name: "Winter packet", startDate: "2026-12-07", dueDate: "2026-12-18", weekdays: [1, 2, 3, 4, 5] };
 const TASKS = [
-  { id: 11, kind: "title", title: "Book log", options: null },
-  { id: 12, kind: "choice", title: "Choice board", options: ["Reading", "Writing"] },
+  { id: 11, kind: "title", title: "Book log", options: null, pickOne: false },
+  { id: 12, kind: "choice", title: "Choice board", options: ["Reading", "Writing"], pickOne: true },
 ];
 const DETAIL = { plan: PLAN, tasks: TASKS, offDays: [], marks: [{ taskId: 11, day: "2026-12-08", value: "A made-up book", doneOn: "2026-12-09" }] };
 

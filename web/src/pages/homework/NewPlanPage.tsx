@@ -17,19 +17,20 @@ interface DraftTask {
   kind: "title" | "choice";
   title: string;
   options: string;
+  pickOne: boolean;
 }
 
 /** The task as the server wants it, or a sentence saying what is wrong with it. */
 function toTask(draft: DraftTask, position: number): TaskInput | string {
   const title = draft.title.trim();
   if (!title) return `Task ${position} needs a name.`;
-  if (draft.kind === "title") return { kind: "title", title };
+  if (draft.kind === "title") return { kind: "title", title, pickOne: draft.pickOne };
   const options = draft.options.split("\n").map((o) => o.trim()).filter(Boolean);
   if (options.length < HOMEWORK_LIMITS.minOptions) return `Task ${position} needs at least ${HOMEWORK_LIMITS.minOptions} options, one on each line.`;
   if (options.length > HOMEWORK_LIMITS.maxOptions) return `Task ${position} can have at most ${HOMEWORK_LIMITS.maxOptions} options.`;
   if (options.some((o) => o.length > HOMEWORK_LIMITS.optionLength)) return `Each option in task ${position} can be at most ${HOMEWORK_LIMITS.optionLength} characters.`;
   if (new Set(options.map((o) => o.toLowerCase())).size !== options.length) return `The options in task ${position} must all be different.`;
-  return { kind: "choice", title, options };
+  return { kind: "choice", title, options, pickOne: draft.pickOne };
 }
 
 /** Homework > New plan (HWK-01, AC-HWK-01.2, AC-HWK-01.4). The server checks everything again. */
@@ -40,7 +41,7 @@ export function NewPlanPage({ today = todayLocal() }: { today?: string } = {}) {
   const [startDate, setStartDate] = useState(today);
   const [dueDate, setDueDate] = useState(addDays(today, 13));
   const [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5]);
-  const [tasks, setTasks] = useState<DraftTask[]>([{ key: 1, kind: "title", title: "", options: "" }]);
+  const [tasks, setTasks] = useState<DraftTask[]>([{ key: 1, kind: "title", title: "", options: "", pickOne: false }]);
   const [nextKey, setNextKey] = useState(2);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, track] = useBusy();
@@ -120,6 +121,13 @@ export function NewPlanPage({ today = todayLocal() }: { today?: string } = {}) {
                   <textarea id={`task-${task.key}-options`} rows={4} className={inputClass} value={task.options} onChange={(e) => change(task.key, { options: e.target.value })} />
                 </div>
               )}
+              <div>
+                <label className="flex items-center gap-2 font-bold text-ink">
+                  <input type="checkbox" className="size-5" checked={task.pickOne} onChange={() => change(task.key, { pickOne: !task.pickOne })} />
+                  Counts toward "pick at least one"
+                </label>
+                <p className="text-sm text-muted">A day is done when every other task is done and at least one task marked like this is.</p>
+              </div>
               {tasks.length > 1 && (
                 <Button variant="ghost" aria-label={`Remove task ${index + 1}`} onClick={() => setTasks((current) => current.filter((t) => t.key !== task.key))}>
                   Remove task {index + 1}
@@ -131,7 +139,7 @@ export function NewPlanPage({ today = todayLocal() }: { today?: string } = {}) {
             <Button
               variant="ghost"
               onClick={() => {
-                setTasks((current) => [...current, { key: nextKey, kind: "title", title: "", options: "" }]);
+                setTasks((current) => [...current, { key: nextKey, kind: "title", title: "", options: "", pickOne: false }]);
                 setNextKey((k) => k + 1);
               }}
             >

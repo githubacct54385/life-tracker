@@ -18,10 +18,10 @@ const optionsSchema = z
   .max(HOMEWORK_LIMITS.maxOptions)
   .refine((options) => new Set(options.map((option) => option.toLowerCase())).size === options.length, "options must all be different");
 
-/** A task a parent defines: a title typed each day, or one pick from a choice board. */
+/** A task a parent defines: a title typed each day, or one pick from a choice board. `pickOne` (default false) puts it in the "pick at least one" group (HWK-04). */
 export const taskInputSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("title"), title: trimmed(HOMEWORK_LIMITS.taskTitle).min(1) }),
-  z.object({ kind: z.literal("choice"), title: trimmed(HOMEWORK_LIMITS.taskTitle).min(1), options: optionsSchema }),
+  z.object({ kind: z.literal("title"), title: trimmed(HOMEWORK_LIMITS.taskTitle).min(1), pickOne: z.boolean().optional() }),
+  z.object({ kind: z.literal("choice"), title: trimmed(HOMEWORK_LIMITS.taskTitle).min(1), options: optionsSchema, pickOne: z.boolean().optional() }),
 ]);
 export type TaskInput = z.infer<typeof taskInputSchema>;
 export const addTaskRequestSchema = taskInputSchema;

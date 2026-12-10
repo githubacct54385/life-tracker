@@ -116,7 +116,7 @@ export function CopyPlanPage({ today = todayLocal() }: { today?: string } = {}) 
             {source.tasks.map((task) => (
               <li key={task.id} className="rounded-xl border border-line bg-sunk p-3">
                 <span className="font-bold break-words">{task.title}</span>
-                <span className="block text-sm">{task.kind === "choice" ? `Choice board: ${task.options.join(", ")}` : "Typed each day"}</span>
+                <span className="block text-sm">{task.kind === "choice" ? `Choice board: ${task.options.join(", ")}` : "Typed each day"}{task.pickOne ? " · Pick at least one" : ""}</span>
               </li>
             ))}
           </ul>

@@ -127,10 +127,13 @@ export type HomeworkPlanSummary = z.infer<typeof planSummarySchema>;
 export const planListResponseSchema = z.object({ plans: z.array(planSummarySchema) });
 export type PlanListResponse = z.infer<typeof planListResponseSchema>;
 
-/** A task as the screens see it. A title task has no options, a choice board always has them. */
+/**
+ * A task as the screens see it. A title task has no options, a choice board always has them. `pickOne` marks a task as part of the plan's
+ * "pick at least one" group: a day needs every other task, and at least one task of the group (HWK-04).
+ */
 export const taskSchema = z.discriminatedUnion("kind", [
-  z.object({ id: z.number().int().positive(), kind: z.literal("title"), title: z.string().min(1), options: z.null() }),
-  z.object({ id: z.number().int().positive(), kind: z.literal("choice"), title: z.string().min(1), options: z.array(z.string().min(1)).min(HOMEWORK_LIMITS.minOptions) }),
+  z.object({ id: z.number().int().positive(), kind: z.literal("title"), title: z.string().min(1), options: z.null(), pickOne: z.boolean() }),
+  z.object({ id: z.number().int().positive(), kind: z.literal("choice"), title: z.string().min(1), options: z.array(z.string().min(1)).min(HOMEWORK_LIMITS.minOptions), pickOne: z.boolean() }),
 ]);
 export type HomeworkTask = z.infer<typeof taskSchema>;
 
