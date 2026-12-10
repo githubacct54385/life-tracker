@@ -137,7 +137,7 @@ export function createHomeworkService(repo: HomeworkRepository, options: Homewor
         return { status: "ok", mark: null };
       }
       if (task.kind === "choice" && !task.options.includes(request.value)) return { status: "bad_choice" };
-      const mark = await repo.upsertMark(planId, task.id, request.day, request.value);
+      const mark = await repo.upsertMark(planId, task.id, request.day, request.value, today);
       return mark ? { status: "ok", mark } : { status: "not_found" };
     },
   };

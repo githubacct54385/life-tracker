@@ -191,7 +191,7 @@ describe("/api/homework", () => {
     const { plan, tasks } = await makePlan();
     const put = (value: string, day = "2026-12-08") => call("PUT", `/api/homework/plans/${plan.id}/marks`, { taskId: tasks[0]!.id, day, value });
     const first = await put(" A made-up book ");
-    expect([first.status, await first.json()]).toEqual([200, { mark: { taskId: tasks[0]!.id, day: "2026-12-08", value: "A made-up book" } }]);
+    expect([first.status, await first.json()]).toEqual([200, { mark: { taskId: tasks[0]!.id, day: "2026-12-08", value: "A made-up book", doneOn: "2026-12-09" } }]);
     expect((await (await put("Another made-up book")).json()).mark.value).toBe("Another made-up book");
     expect(((await (await call("GET", `/api/homework/plans/${plan.id}`)).json()) as { marks: unknown[] }).marks).toHaveLength(1);
     expect(await (await put("   ")).json()).toEqual({ mark: null });

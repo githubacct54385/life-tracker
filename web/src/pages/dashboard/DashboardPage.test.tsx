@@ -173,7 +173,7 @@ describe("Dashboard", () => {
     open(createDemoApi({ now: () => new Date(2026, 11, 9, 12) }), "2026-12-09");
     const card = await tile("Homework");
     expect(within(card).getByText("Winter packet")).toBeTruthy();
-    expect(within(card).getByText(/Due Dec 18, 2026/)).toBeTruthy();
+    expect(within(card).getByText(/Due Dec 11, 2026/)).toBeTruthy();
     expect(within(card).getByRole("link", { name: "Homework" }).getAttribute("href")).toBe("/homework/1");
   });
 

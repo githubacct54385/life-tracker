@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
-import { HOMEWORK_LIMITS, planCalendar, type HomeworkTask, type PlanDetail } from "@life-tracker/shared";
+import { HOMEWORK_LIMITS, homeworkProgress, planCalendar, type DayState, type HomeworkTask, type PlanDetail } from "@life-tracker/shared";
 import { useApi } from "../../api/ApiContext";
 import { Button } from "../../ui/Button";
+import { Icon } from "../../ui/Icon";
 import { FailureText } from "../../ui/FailureText";
 import { Skeleton } from "../../ui/Skeleton";
 import { todayLocal } from "../giving/giftFormat";
@@ -126,6 +127,9 @@ export function PlanPage({ today = todayLocal() }: { today?: string } = {}) {
   const values = new Map(marks.map((m: Mark) => [markKey(m.taskId, m.day), m.value]));
   const hasMarks = (taskId: number) => marks.some((m) => m.taskId === taskId);
   const days = planCalendar(plan, offDays).filter((d) => d.inPattern);
+  // Worked out from what is stored each time, so a mark, a break or a new day changes it at once (HWK-02).
+  const progress = homeworkProgress(plan, offDays, tasks.map((t) => t.id), marks, today);
+  const stateOf = new Map<string, { state: DayState; madeUpOn?: string }>(progress.days.map((d) => [d.date, d]));
 
   const move = (index: number, by: -1 | 1) =>
     act(async () => {
@@ -193,6 +197,36 @@ export function PlanPage({ today = todayLocal() }: { today?: string } = {}) {
       <p role="status" className="mt-3 min-h-6 font-bold text-ink">
         {message === "__failed__" ? <FailureText fallback="That did not save. Try again." /> : message}
       </p>
+
+      <section aria-labelledby="progress-heading" className="mt-2 rounded-xl border border-line bg-card p-3 text-ink">
+        <h2 id="progress-heading" className="text-xl font-bold">Progress</h2>
+        <p className="mt-1 text-lg">
+          <strong>Owed:</strong> {progress.owed.length === 1 ? "1 day" : `${progress.owed.length} days`}
+          {progress.owed.length === 0 && " (nothing to catch up)"}
+        </p>
+        {today <= plan.dueDate && (
+          <p>
+            {progress.daysLeft === 1 ? "1 covered day left" : `${progress.daysLeft} covered days left`}, counting today if it is covered, until {formatFullDate(plan.dueDate)}.
+          </p>
+        )}
+        {progress.wontFit && (
+          <p className="mt-2 flex items-start gap-2 rounded-lg border-2 border-ink p-2 font-bold">
+            <Icon name="warning" className="mt-0.5 size-5 flex-none" />
+            <span>
+              Not enough time: {progress.owed.length === 1 ? "1 day owed" : `${progress.owed.length} days owed`}, {progress.daysLeft === 1 ? "1 covered day left" : `${progress.daysLeft} covered days left`}.
+            </span>
+          </p>
+        )}
+        {progress.overdue && (
+          <p className="mt-2 flex items-start gap-2 rounded-lg border-2 border-ink p-2 font-bold">
+            <Icon name="warning" className="mt-0.5 size-5 flex-none" />
+            <span>
+              Overdue: {progress.owed.length === 1 ? "1 day was" : `${progress.owed.length} days were`} not made up by the due date, {formatFullDate(plan.dueDate)}.
+            </span>
+          </p>
+        )}
+        {progress.owed.length > 0 && <p className="mt-1 text-sm">A missed day stays where it is. Mark its tasks on any day to make it up.</p>}
+      </section>
 
       <section aria-labelledby="tasks-heading" className="mt-4 text-ink">
         <h2 id="tasks-heading" className="text-xl font-bold">Daily tasks</h2>
@@ -274,6 +308,15 @@ export function PlanPage({ today = todayLocal() }: { today?: string } = {}) {
                   <h3 className="font-bold">
                     {formatDay(day.date)}
                     {isToday && <span className="ml-2 rounded-md bg-g700 px-2 py-0.5 text-sm text-white">Today</span>}
+                    {stateOf.get(day.date)?.state === "missed" && (
+                      <span className="ml-2 inline-flex items-center gap-1 rounded-md border-2 border-ink px-2 py-0.5 text-sm">
+                        <Icon name="warning" className="size-4" />
+                        Missed, owed
+                      </span>
+                    )}
+                    {stateOf.get(day.date)?.state === "madeUp" && (
+                      <span className="ml-2 rounded-md border border-line px-2 py-0.5 text-sm font-normal">Made up on {formatDay(stateOf.get(day.date)!.madeUpOn!)}</span>
+                    )}
                   </h3>
                   <button type="button" className={textButton} aria-label={`Switch off (break) ${formatDay(day.date)}`} onClick={() => void setOff(day.date, true)}>Switch off (break)</button>
                 </div>

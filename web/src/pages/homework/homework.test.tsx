@@ -203,3 +203,121 @@ describe("Plan page", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Holiday packet" })).toBeTruthy();
   });
 });
+
+describe("Plan page: missed days, owed and the warning (HWK-02)", () => {
+  // The demo plan runs Mon Nov 30 to Fri Dec 11, Monday to Friday. Dec 1 was made up on Dec 8, Nov 30 was done on time, and today (Wed Dec 9) is covered.
+  const owedText = () => screen.getByText("Owed:").parentElement!.textContent;
+  const warning = () => screen.queryByText(/Not enough time/);
+
+  it("[AC-HWK-02.1][AC-HWK-02.2] flags each past day with a task not done as missed, never today or later, and shows the owed count at the top", async () => {
+    open("/homework/1");
+    await screen.findByRole("heading", { level: 1, name: "Winter packet" });
+    expect(owedText()).toBe("Owed: 5 days");
+    for (const day of ["Wed, Dec 2", "Thu, Dec 3", "Fri, Dec 4", "Mon, Dec 7", "Tue, Dec 8"]) expect(within(screen.getByRole("listitem", { name: day })).getByText(/Missed, owed/)).toBeTruthy();
+    for (const day of ["Mon, Nov 30", "Tue, Dec 1", "Wed, Dec 9", "Thu, Dec 10"]) expect(within(screen.getByRole("listitem", { name: day })).queryByText(/Missed, owed/)).toBeNull();
+    expect(screen.getByRole("listitem", { name: "Wed, Dec 2" })).toBeTruthy(); // a flagged day stays where it is
+  });
+
+  it("[AC-HWK-02.3] a day made up later says when", async () => {
+    open("/homework/1");
+    const day = await screen.findByRole("listitem", { name: "Tue, Dec 1" });
+    expect(within(day).getByText("Made up on Tue, Dec 8")).toBeTruthy();
+    expect(within(screen.getByRole("listitem", { name: "Mon, Nov 30" })).queryByText(/Made up/)).toBeNull();
+  });
+
+  it("[AC-HWK-02.4][AC-HWK-02.6] warns in words (the demo plan shows a missed day, an owed count and the warning) and an icon with both numbers when more is owed than there are covered days left, and not when it fits", async () => {
+    const a = open("/homework/1");
+    await screen.findByRole("heading", { level: 1, name: "Winter packet" });
+    const note = warning()!;
+    expect(note.textContent).toBe("Not enough time: 5 days owed, 3 covered days left.");
+    expect(note.parentElement!.querySelector("svg")).toBeTruthy();
+    expect(screen.getByText(/3 covered days left, counting today/)).toBeTruthy();
+    cleanup();
+    for (const day of ["2026-12-02", "2026-12-03", "2026-12-04"]) for (const taskId of [1, 2]) await a.setHomeworkMark(1, { taskId, day, value: taskId === 1 ? "A made-up book" : "Math" });
+    open("/homework/1", a);
+    await screen.findByRole("heading", { level: 1, name: "Winter packet" });
+    expect(owedText()).toBe("Owed: 2 days");
+    expect(warning()).toBeNull();
+  });
+
+  it("[AC-HWK-02.4] after the due date what is owed is overdue, with no covered-days-left wording", async () => {
+    render(
+      <MemoryRouter initialEntries={["/homework/1"]}>
+        <ApiProvider api={api()}>
+          <Routes>
+            <Route path="/homework/:id" element={<PlanPage today="2026-12-14" />} />
+          </Routes>
+        </ApiProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByRole("heading", { level: 1, name: "Winter packet" });
+    expect(screen.getByText(/Overdue: 8 days were not made up by the due date, Dec 11, 2026/)).toBeTruthy();
+    expect(warning()).toBeNull();
+    expect(screen.queryByText(/covered days left/)).toBeNull();
+  });
+
+  it("[AC-HWK-02.1][AC-HWK-02.2] nothing owed: says so, with no warning", async () => {
+    open("/homework/1", api({ getHomeworkPlan: async () => ({ plan: { id: 1, name: "Fresh", startDate: TODAY, dueDate: "2026-12-18", weekdays: [1, 2, 3, 4, 5] }, tasks: [{ id: 1, kind: "title", title: "Log", options: null }], offDays: [], marks: [] }) }));
+    await screen.findByRole("heading", { level: 1, name: "Fresh" });
+    expect(owedText()).toBe("Owed: 0 days (nothing to catch up)");
+    expect(warning()).toBeNull();
+  });
+
+  it("[AC-HWK-02.3][AC-HWK-02.5] a missed day is made up from a weekend, the count drops at once, and clearing a mark on it makes it owed again", async () => {
+    const a = api();
+    const plan = await a.createHomeworkPlan({ name: "Two weeks", startDate: "2026-12-07", dueDate: "2026-12-18", weekdays: [1, 2, 3, 4, 5], tasks: [{ kind: "title", title: "Book log" }] });
+    if (plan.status !== "created") throw new Error("setup failed");
+    render(
+      <MemoryRouter initialEntries={[`/homework/${plan.detail.plan.id}`]}>
+        <ApiProvider api={a}>
+          <Routes>
+            <Route path="/homework/:id" element={<PlanPage today="2026-12-12" />} />
+          </Routes>
+        </ApiProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByRole("heading", { level: 1, name: "Two weeks" });
+    expect(owedText()).toBe("Owed: 5 days"); // Saturday: Mon to Fri all missed, and today is not a covered day
+    const monday = screen.getByRole("listitem", { name: "Mon, Dec 7" });
+    await userEvent.type(within(monday).getByLabelText("Book log", { exact: true }), "A made-up book");
+    await userEvent.click(within(monday).getByRole("button", { name: "Save Book log for Mon, Dec 7" }));
+    await within(monday).findByText("Made up on Wed, Dec 9"); // the demo's clock says Wednesday
+    expect(owedText()).toBe("Owed: 4 days");
+    await userEvent.clear(within(monday).getByLabelText("Book log", { exact: true }));
+    await userEvent.click(within(monday).getByRole("button", { name: "Save Book log for Mon, Dec 7" }));
+    await within(monday).findByText(/Missed, owed/);
+    expect(within(monday).queryByText(/Made up on/)).toBeNull();
+    expect(owedText()).toBe("Owed: 5 days");
+  });
+
+  it("[AC-HWK-02.5] switching a missed day off takes it out of the count at once, and back on brings it back", async () => {
+    open("/homework/1");
+    await screen.findByRole("heading", { level: 1, name: "Winter packet" });
+    await userEvent.click(screen.getByRole("button", { name: "Switch off (break) Wed, Dec 2" }));
+    await screen.findByRole("listitem", { name: "Wed, Dec 2, break" });
+    expect(owedText()).toBe("Owed: 4 days");
+    await userEvent.click(screen.getByRole("button", { name: "Switch back on Wed, Dec 2" }));
+    await screen.findByRole("listitem", { name: "Wed, Dec 2" });
+    expect(owedText()).toBe("Owed: 5 days");
+  });
+
+  it("[AC-HWK-02.1][AC-HWK-02.5] the person's own day decides what is missed: the same plan one day later has one more missed day", async () => {
+    const at = async (today: string) => {
+      render(
+        <MemoryRouter initialEntries={["/homework/1"]}>
+          <ApiProvider api={api()}>
+            <Routes>
+              <Route path="/homework/:id" element={<PlanPage today={today} />} />
+            </Routes>
+          </ApiProvider>
+        </MemoryRouter>,
+      );
+      await screen.findByRole("heading", { level: 1, name: "Winter packet" });
+      const text = owedText();
+      cleanup();
+      return text;
+    };
+    expect(await at("2026-12-09")).toBe("Owed: 5 days");
+    expect(await at("2026-12-10")).toBe("Owed: 6 days");
+  });
+});

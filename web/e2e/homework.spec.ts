@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { OWNER, signInAs } from "./signIn";
 
-// HWK-01 screen check: the three Homework screens in a real browser at every width, in both themes and by keyboard. The API edge is faked
+// HWK-01 and HWK-02 screen check: the three Homework screens in a real browser at every width, in both themes and by keyboard. The API edge is faked
 // with a synthetic plan, because this server has no database. Behaviour is proven in unit and integration tests, and against the real stack
 // in e2e/stack/homework.spec.ts.
 const WIDTHS = [
@@ -18,13 +18,17 @@ const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
 async function mockApi(page: Page) {
   const base = new Date();
   const day = (offset: number) => iso(new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset));
-  const plan = { id: 1, name: "A winter packet with a long name that has to wrap on a very narrow phone screen", startDate: day(-3), dueDate: day(10), weekdays: [0, 1, 2, 3, 4, 5, 6] };
+  const plan = { id: 1, name: "A winter packet with a long name that has to wrap on a very narrow phone screen", startDate: day(-8), dueDate: day(1), weekdays: [0, 1, 2, 3, 4, 5, 6] };
   const tasks = [
     { id: 1, kind: "title", title: "Book log", options: null },
     { id: 2, kind: "choice", title: "Choice board", options: ["Reading", "Writing", "Math", "Moving", "Building", "Art"] },
   ];
-  const marks = [{ taskId: 1, day: day(-1), value: "A made-up book with a rather long title for a narrow screen" }];
-  await page.route("**/api/homework/plans/1", (r) => r.fulfill({ json: { plan, tasks, offDays: [day(2)], marks } }));
+  const marks = [
+    { taskId: 1, day: day(-1), value: "A made-up book with a rather long title for a narrow screen", doneOn: day(-1) },
+    { taskId: 1, day: day(-6), value: "Another made-up book", doneOn: day(-2) }, // made up four days later
+    { taskId: 2, day: day(-6), value: "Reading", doneOn: day(-2) },
+  ];
+  await page.route("**/api/homework/plans/1", (r) => r.fulfill({ json: { plan, tasks, offDays: [day(-5)], marks } }));
   await page.route("**/api/homework/plans", (r) => r.fulfill({ json: { plans: [plan] } }));
 }
 
@@ -33,13 +37,20 @@ test.beforeEach(async ({ page, context }) => {
   await signInAs(context, OWNER);
 });
 
-test("[AC-HWK-01.9] the Homework screens have no sideways scroll at 360, 768 and 1280 px, and every tap target is at least 44 px", { tag: "@AC-HWK-01.9" }, async ({ page }) => {
+test("[AC-HWK-01.9][AC-HWK-02.6] the Homework screens have no sideways scroll at 360, 768 and 1280 px, and every tap target is at least 44 px", { tag: ["@AC-HWK-01.9", "@AC-HWK-02.6"] }, async ({ page }) => {
   for (const { width, height } of WIDTHS) {
     await page.setViewportSize({ width, height });
     for (const path of SCREENS) {
       await page.goto(path);
       await expect(page.locator("main h1")).toBeVisible();
-      if (path === "/homework/1") await expect(page.getByText("Today", { exact: true })).toBeVisible();
+      if (path === "/homework/1") {
+        await expect(page.getByText("Today", { exact: true })).toBeVisible();
+        // The owed count, the "not enough time" warning (words and an icon), a missed day and a made-up day are all on screen at every width.
+        await expect(page.getByText("Owed:")).toBeVisible();
+        await expect(page.getByText(/Not enough time: \d+ days owed, \d covered days? left\./)).toBeVisible();
+        await expect(page.getByText(/Missed, owed/).first()).toBeVisible();
+        await expect(page.getByText(/Made up on/)).toBeVisible();
+      }
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, `${path} at ${width}px`).toBeLessThanOrEqual(0);
       const small: string[] = [];
@@ -57,7 +68,7 @@ test("[AC-HWK-01.9] the Homework screens have no sideways scroll at 360, 768 and
 });
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`[AC-HWK-01.9] axe finds no WCAG A or AA problems on the Homework screens in the ${scheme} theme`, { tag: "@AC-HWK-01.9" }, async ({ page }) => {
+  test(`[AC-HWK-01.9][AC-HWK-02.6] axe finds no WCAG A or AA problems on the Homework screens in the ${scheme} theme`, { tag: ["@AC-HWK-01.9", "@AC-HWK-02.6"] }, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); // no fade-in half way through when axe measures colours
     await page.setViewportSize({ width: 1280, height: 800 });
     for (const path of SCREENS) {

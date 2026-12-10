@@ -125,7 +125,8 @@ export const taskSchema = z.discriminatedUnion("kind", [
 ]);
 export type HomeworkTask = z.infer<typeof taskSchema>;
 
-export const markSchema = z.object({ taskId: z.number().int().positive(), day: isoDateSchema, value: z.string().min(1).max(HOMEWORK_LIMITS.markValue) });
+/** A mark: the value for a task on `day`, and `doneOn`, the day it was recorded (a later day than `day` means it was made up). */
+export const markSchema = z.object({ taskId: z.number().int().positive(), day: isoDateSchema, value: z.string().min(1).max(HOMEWORK_LIMITS.markValue), doneOn: isoDateSchema });
 export type HomeworkMark = z.infer<typeof markSchema>;
 
 export const planDetailSchema = z.object({

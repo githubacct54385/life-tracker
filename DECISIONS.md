@@ -558,3 +558,5 @@ Nothing else is kept. No health, mileage, giving, document or account data is sa
 **Rules held in the database as well as the service.** Due date not before start, at most 365 days between them (366 days inclusive), a weekday pattern of 1 to 127, a choice board of 2 to 12 options, one mark per task per day, one position per task in a plan. Two quick taps on the same day make one mark (an upsert on the task and day).
 
 **Why.** The owner wants the parent to track a child's packet without the app holding anything that identifies the child. Everything else follows ADR-0026: one person's plans are invisible to another, and a plan id from someone else answers "not found".
+
+**Amendment (HWK-02).** Each mark also stores `done_on`, the person's own date when it was first recorded, kept apart from the day it is for. A day whose last mark was recorded on a later date is "made up". A changed mark keeps its first date, and clearing then marking again records a new one. Missed, owed, days left and overdue are never stored: they are worked out from the marks, the breaks and the person's today every time (`shared/src/homeworkProgress.ts`), so they cannot drift.

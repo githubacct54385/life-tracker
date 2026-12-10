@@ -125,7 +125,7 @@ export function fakeHomeworkRepo(): HomeworkRepository & { as(userId: number): v
       return marks
         .filter((m) => m.planId === planId && m.userId === user)
         .sort((a, b) => (a.day === b.day ? a.taskId - b.taskId : a.day < b.day ? -1 : 1))
-        .map(({ taskId, day, value }) => ({ taskId, day, value }));
+        .map(({ taskId, day, value, doneOn }) => ({ taskId, day, value, doneOn }));
     },
     async countMarksOnTask(planId, taskId) {
       return marks.filter((m) => m.planId === planId && m.taskId === taskId && m.userId === user).length;
@@ -133,12 +133,13 @@ export function fakeHomeworkRepo(): HomeworkRepository & { as(userId: number): v
     async countMarksOnDay(planId, day) {
       return marks.filter((m) => m.planId === planId && m.day === day && m.userId === user).length;
     },
-    async upsertMark(planId, taskId, day, value) {
+    async upsertMark(planId, taskId, day, value, doneOn) {
       if (!planTasks(planId).some((t) => t.id === taskId)) return undefined;
       const existing = marks.find((m) => m.taskId === taskId && m.day === day);
-      if (existing) existing.value = value;
-      else marks.push({ taskId, day, value, planId, userId: user });
-      return { taskId, day, value };
+      if (existing) existing.value = value; // keeps the date it was first recorded
+      else marks.push({ taskId, day, value, doneOn, planId, userId: user });
+      const mark = existing ?? { taskId, day, value, doneOn };
+      return { taskId: mark.taskId, day: mark.day, value: mark.value, doneOn: mark.doneOn };
     },
     async deleteMark(planId, taskId, day) {
       const index = marks.findIndex((m) => m.planId === planId && m.taskId === taskId && m.day === day && m.userId === user);
