@@ -120,6 +120,11 @@ export function createClient(
     }
   }
 
+  /** The `error` word of a refusal body, or undefined when there is none. */
+  async function errorOf(response: Response): Promise<{ error?: string }> {
+    return (await response.json().catch(() => ({}))) as { error?: string };
+  }
+
   async function request(path: string, init: RequestInit = {}): Promise<unknown> {
     return (await send(path, init)).json();
   }
@@ -245,9 +250,8 @@ export function createClient(
     async createHomeworkPlan(plan) {
       const response = await send("/api/homework/plans", jsonBody("POST", plan), [400, 409]);
       if (response.status === 201) return { status: "created", detail: planDetailSchema.parse(await response.json()) };
-      const body = (await response.json().catch(() => ({}))) as { error?: string };
-      if (body.error === "plan_limit") return { status: "plan_limit" };
-      if (body.error === "invalid_plan") return { status: "invalid_plan" };
+      const { error } = await errorOf(response);
+      if (error === "plan_limit" || error === "invalid_plan") return { status: error };
       throw new ApiError(response.status);
     },
     async getHomeworkPlan(id) {
@@ -267,7 +271,7 @@ export function createClient(
     async removeHomeworkTask(planId, taskId) {
       const response = await send(`/api/homework/plans/${planId}/tasks/${taskId}`, { method: "DELETE" }, [409]);
       if (response.status === 204) return "removed";
-      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      const body = await errorOf(response);
       return body.error === "last_task" ? "last_task" : "task_has_marks";
     },
     async reorderHomeworkTasks(planId, taskIds) {
@@ -277,16 +281,14 @@ export function createClient(
     async setHomeworkOffDay(planId, day, off) {
       const response = await send(`/api/homework/plans/${planId}/off-days/${day}`, { method: off ? "PUT" : "DELETE" }, [409]);
       if (response.status !== 409) return "ok";
-      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      const body = await errorOf(response);
       return body.error === "day_has_marks" ? "day_has_marks" : "not_a_plan_day";
     },
     async setHomeworkMark(planId, mark) {
       const response = await send(`/api/homework/plans/${planId}/marks`, jsonBody("PUT", mark), [400, 409]);
       if (response.ok) return { status: "ok", mark: markResultSchema.parse(await response.json()).mark };
-      const body = (await response.json().catch(() => ({}))) as { error?: string };
-      if (body.error === "bad_choice") return { status: "bad_choice" };
-      if (body.error === "future_day") return { status: "future_day" };
-      if (body.error === "not_a_plan_day") return { status: "not_a_plan_day" };
+      const { error } = await errorOf(response);
+      if (error === "bad_choice" || error === "future_day" || error === "not_a_plan_day") return { status: error };
       throw new ApiError(response.status);
     },
     async listMaintenance() {
@@ -400,7 +402,7 @@ export function createClient(
       const init = { method: "POST", body: file, headers: { "content-type": "application/octet-stream" } };
       const response = await send(`/api/maintenance/${recordId}/documents`, init, [404, 409, 413, 415]);
       if (response.status === 201) return { status: "saved", document: maintenanceDocumentSchema.parse(await response.json()) };
-      if (response.status === 409) return { status: ((await response.json().catch(() => ({}))) as { error?: string }).error === "too_much" ? "too_much" : "limit_reached" };
+      if (response.status === 409) return { status: (await errorOf(response)).error === "too_much" ? "too_much" : "limit_reached" };
       const refusals = { 404: "not_found", 413: "too_large", 415: "unsupported_type" } as const;
       return { status: refusals[response.status as keyof typeof refusals] };
     },

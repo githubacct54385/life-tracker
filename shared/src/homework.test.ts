@@ -2,20 +2,18 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   addDays,
-  addTaskRequestSchema,
   checkPlanShape,
   coveredDays,
-  createPlanRequestSchema,
   daysBetween,
   HOMEWORK_LIMITS,
   isRealDate,
-  markRequestSchema,
   planCalendar,
   planDetailSchema,
   weekdayOf,
   weekdaysFromMask,
   weekdaysToMask,
 } from "./homework";
+import { addTaskRequestSchema, createPlanRequestSchema, markRequestSchema } from "./homeworkRequests";
 
 // Synthetic plans only. 2026-12-07 is a Monday.
 const MON_FRI = [1, 2, 3, 4, 5];

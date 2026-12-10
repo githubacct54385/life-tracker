@@ -31,3 +31,4 @@ export * from "./accessRequest.js";
 export * from "./settings.js";
 export * from "./healthImport.js";
 export * from "./homework.js";
+export * from "./homeworkRequests.js";

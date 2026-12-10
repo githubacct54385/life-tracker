@@ -13,9 +13,6 @@ import { HealthPage } from "./pages/health/HealthPage";
 import { LogWorkoutPage } from "./pages/health/LogWorkoutPage";
 import { MaintenancePage } from "./pages/car/MaintenancePage";
 import { GroceriesPage } from "./pages/groceries/GroceriesPage";
-import { HomeworkPage } from "./pages/homework/HomeworkPage";
-import { NewPlanPage } from "./pages/homework/NewPlanPage";
-import { PlanPage } from "./pages/homework/PlanPage";
 import { SettingsPage } from "./settings/SettingsPage";
 import { AdminPage } from "./settings/AdminPage";
 import { ShellGate } from "./pages/auth/ShellGate";
@@ -31,6 +28,10 @@ import { useDemoMode } from "./ui/demoNote";
 const LogWeightPage = lazy(() => import("./pages/health/LogWeightPage").then((m) => ({ default: m.LogWeightPage })));
 // The Apple Health import loads its code only when opened (HLT-03), so the ZIP reader stays out of the first screen.
 const ImportHealthPage = lazy(() => import("./pages/health/ImportHealthPage").then((m) => ({ default: m.ImportHealthPage })));
+// The Homework screens load when they are opened, so they stay out of the first screen (OPS-10 budget).
+const HomeworkPage = lazy(() => import("./pages/homework/HomeworkPage").then((m) => ({ default: m.HomeworkPage })));
+const NewPlanPage = lazy(() => import("./pages/homework/NewPlanPage").then((m) => ({ default: m.NewPlanPage })));
+const PlanPage = lazy(() => import("./pages/homework/PlanPage").then((m) => ({ default: m.PlanPage })));
 const MileageStatsPage = lazy(() => import("./pages/car/MileageStatsPage").then((m) => ({ default: m.MileageStatsPage })));
 
 // More exists only where Settings is hidden inside it (phone and tablet). On desktop Settings is in the sidebar.
@@ -68,9 +69,9 @@ export function App() {
         <Route path="car/maintenance" element={<MaintenancePage />} />
         <Route path="car/stats" element={<Suspense fallback={<Skeleton lines={4} />}><MileageStatsPage /></Suspense>} />
         {!demo && <Route path="car/import" element={<ImportMileagePage />} />}
-        <Route path="homework" element={<HomeworkPage />} />
-        <Route path="homework/new" element={<NewPlanPage />} />
-        <Route path="homework/:id" element={<PlanPage />} />
+        <Route path="homework" element={<Suspense fallback={<Skeleton lines={4} />}><HomeworkPage /></Suspense>} />
+        <Route path="homework/new" element={<Suspense fallback={<Skeleton lines={4} />}><NewPlanPage /></Suspense>} />
+        <Route path="homework/:id" element={<Suspense fallback={<Skeleton lines={4} />}><PlanPage /></Suspense>} />
         {!demo && <Route path="groceries" element={<GroceriesPage />} />}
         {!demo && <Route path="more" element={<More />} />}
         {!demo && <Route path="settings" element={<SettingsPage />} />}

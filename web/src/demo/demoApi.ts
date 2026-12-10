@@ -24,7 +24,6 @@ import {
   checkPlanShape,
   coveredDays,
   planCalendar,
-  planDetailSchema,
   weekdayOf,
   documentListResponseSchema,
   maintenanceDocumentSchema,
@@ -470,23 +469,23 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
       homework.tasks.set(plan.id, tasks);
       homework.off.set(plan.id, []);
       homework.marks.set(plan.id, []);
-      return { status: "created", detail: planDetailSchema.parse({ plan, tasks, offDays: [], marks: [] }) };
+      return { status: "created", detail: { plan, tasks, offDays: [], marks: [] } };
     },
     async getHomeworkPlan(id) {
       const plan = homework.plans.find((p) => p.id === id);
-      if (!plan) throw new Error("Homework plan not found");
-      return planDetailSchema.parse({ plan, tasks: homework.tasks.get(id) ?? [], offDays: homework.off.get(id) ?? [], marks: homework.marks.get(id) ?? [] });
+      if (!plan) throw new Error("Not found");
+      return { plan, tasks: homework.tasks.get(id) ?? [], offDays: homework.off.get(id) ?? [], marks: homework.marks.get(id) ?? [] };
     },
     async renameHomeworkPlan(id, name) {
       const plan = homework.plans.find((p) => p.id === id);
-      if (!plan) throw new Error("Homework plan not found");
+      if (!plan) throw new Error("Not found");
       const renamed = { ...plan, name: name.trim() };
       homework.plans = homework.plans.map((p) => (p.id === id ? renamed : p));
       return renamed;
     },
     async addHomeworkTask(planId, input) {
       const tasks = homework.tasks.get(planId);
-      if (!tasks) throw new Error("Homework plan not found");
+      if (!tasks) throw new Error("Not found");
       if (tasks.length >= HOMEWORK_LIMITS.maxTasks) return { status: "task_limit" };
       const task: HomeworkTask = input.kind === "title" ? { id: homework.nextTaskId++, kind: "title", title: input.title, options: null } : { id: homework.nextTaskId++, kind: "choice", title: input.title, options: [...input.options] };
       homework.tasks.set(planId, [...tasks, task]);
@@ -495,7 +494,7 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
     async renameHomeworkTask(planId, taskId, title) {
       const tasks = homework.tasks.get(planId) ?? [];
       const found = tasks.find((t) => t.id === taskId);
-      if (!found) throw new Error("Homework task not found");
+      if (!found) throw new Error("Not found");
       const renamed = { ...found, title: title.trim() } as HomeworkTask;
       homework.tasks.set(planId, tasks.map((t) => (t.id === taskId ? renamed : t)));
       return renamed;
@@ -510,13 +509,13 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
     async reorderHomeworkTasks(planId, taskIds) {
       const tasks = homework.tasks.get(planId) ?? [];
       const ordered = taskIds.map((id) => tasks.find((t) => t.id === id));
-      if (ordered.some((t) => !t) || ordered.length !== tasks.length) throw new Error("Task list does not match the plan");
+      if (ordered.some((t) => !t) || ordered.length !== tasks.length) throw new Error("Not found");
       homework.tasks.set(planId, ordered as HomeworkTask[]);
       return ordered as HomeworkTask[];
     },
     async setHomeworkOffDay(planId, day, off) {
       const plan = homework.plans.find((p) => p.id === planId);
-      if (!plan) throw new Error("Homework plan not found");
+      if (!plan) throw new Error("Not found");
       const offDays = homework.off.get(planId) ?? [];
       if (!planCalendar(plan, offDays).some((d) => d.date === day && d.inPattern)) return "not_a_plan_day";
       if (off && (homework.marks.get(planId) ?? []).some((m) => m.day === day)) return "day_has_marks";
@@ -526,7 +525,7 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
     async setHomeworkMark(planId, { taskId, day, value }) {
       const plan = homework.plans.find((p) => p.id === planId);
       const task = (homework.tasks.get(planId) ?? []).find((t) => t.id === taskId);
-      if (!plan || !task) throw new Error("Homework plan not found");
+      if (!plan || !task) throw new Error("Not found");
       if (!coveredDays(plan, homework.off.get(planId) ?? []).includes(day)) return { status: "not_a_plan_day" };
       if (day > localDate(now())) return { status: "future_day" };
       const others = (homework.marks.get(planId) ?? []).filter((m) => !(m.taskId === taskId && m.day === day));
