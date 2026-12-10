@@ -20,13 +20,14 @@ interface MarkRow {
   task_id: string;
   day: string;
   value: string;
+  done_on: string;
 }
 
 // Dates are read as text ("2026-12-07") so the driver never turns a calendar date into an instant in some time zone.
 const PLAN_COLUMNS = "id, name, start_date::text AS start_date, due_date::text AS due_date, weekday_mask";
 const toPlan = (row: PlanRow): HomeworkPlan => ({ id: Number(row.id), name: row.name, startDate: row.start_date, dueDate: row.due_date, weekdays: weekdaysFromMask(row.weekday_mask) });
 const toTask = (row: TaskRow): HomeworkTask => (row.kind === "choice" ? { id: Number(row.id), kind: "choice", title: row.title, options: row.options ?? [] } : { id: Number(row.id), kind: "title", title: row.title, options: null });
-const toMark = (row: MarkRow): HomeworkMark => ({ taskId: Number(row.task_id), day: row.day, value: row.value });
+const toMark = (row: MarkRow): HomeworkMark => ({ taskId: Number(row.task_id), day: row.day, value: row.value, doneOn: row.done_on });
 
 export interface NewPlan {
   name: string;
@@ -63,7 +64,7 @@ export interface HomeworkRepository {
   countMarksOnTask(planId: number, taskId: number): Promise<number>;
   countMarksOnDay(planId: number, day: string): Promise<number>;
   /** Stores the value for this task and day, replacing one that is there. Two requests at once leave one row. */
-  upsertMark(planId: number, taskId: number, day: string, value: string): Promise<HomeworkMark | undefined>;
+  upsertMark(planId: number, taskId: number, day: string, value: string, doneOn: string): Promise<HomeworkMark | undefined>;
   deleteMark(planId: number, taskId: number, day: string): Promise<void>;
 }
 
@@ -192,7 +193,7 @@ export const homeworkRepository: HomeworkRepository = {
   },
 
   async listMarks(planId) {
-    const result = await getPool().query<MarkRow>("SELECT task_id, day::text AS day, value FROM homework_marks WHERE plan_id = $1 AND user_id = $2 ORDER BY day, task_id", [planId, currentUserId()]);
+    const result = await getPool().query<MarkRow>("SELECT task_id, day::text AS day, value, done_on::text AS done_on FROM homework_marks WHERE plan_id = $1 AND user_id = $2 ORDER BY day, task_id", [planId, currentUserId()]);
     return result.rows.map(toMark);
   },
 
@@ -206,13 +207,14 @@ export const homeworkRepository: HomeworkRepository = {
     return Number(result.rows[0]!.count);
   },
 
-  async upsertMark(planId, taskId, day, value) {
+  // A change to a mark keeps the date it was first recorded (a fixed typo is not a make-up); clearing and marking again records a new date.
+  async upsertMark(planId, taskId, day, value, doneOn) {
     const result = await getPool().query<MarkRow>(
-      `INSERT INTO homework_marks (task_id, plan_id, user_id, day, value)
-       SELECT t.id, t.plan_id, t.user_id, $3::date, $4 FROM homework_tasks t WHERE t.id = $1 AND t.plan_id = $2 AND t.user_id = $5
+      `INSERT INTO homework_marks (task_id, plan_id, user_id, day, value, done_on)
+       SELECT t.id, t.plan_id, t.user_id, $3::date, $4, $6::date FROM homework_tasks t WHERE t.id = $1 AND t.plan_id = $2 AND t.user_id = $5
        ON CONFLICT (task_id, day) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
-       RETURNING task_id, day::text AS day, value`,
-      [taskId, planId, day, value, currentUserId()],
+       RETURNING task_id, day::text AS day, value, done_on::text AS done_on`,
+      [taskId, planId, day, value, currentUserId(), doneOn],
     );
     return result.rows[0] ? toMark(result.rows[0]) : undefined;
   },

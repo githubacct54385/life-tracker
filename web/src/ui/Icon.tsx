@@ -43,6 +43,12 @@ const PATHS = {
     </>
   ),
   chevron: <path d="M9 6l6 6-6 6" />,
+  warning: (
+    <>
+      <path d="M12 3.5 2.5 20h19z" />
+      <path d="M12 10v4.5M12 17.5h.01" />
+    </>
+  ),
   homework: (
     <>
       <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z" />

@@ -24,7 +24,6 @@ import {
   checkPlanShape,
   coveredDays,
   planCalendar,
-  weekdayOf,
   documentListResponseSchema,
   maintenanceDocumentSchema,
   MAX_DOCUMENT_BYTES,
@@ -147,22 +146,26 @@ interface HomeworkState {
 }
 const emptyHomework = (): HomeworkState => ({ plans: [], tasks: new Map(), off: new Map(), marks: new Map(), nextPlanId: 1, nextTaskId: 1 });
 
-/** One made-up plan around today: a two-week packet, weekdays only. No child is named. */
+/**
+ * One made-up plan around today, weekdays only, no child named. It has a day done on time, a day made up later, several missed days and only a
+ * few covered days left, so the owed count and the "not enough time" warning show (HWK-02).
+ */
 function seedHomework(today: string): HomeworkState {
   const state = emptyHomework();
-  const monday = addDays(today, -((weekdayOf(today) + 6) % 7));
-  const plan: HomeworkPlan = { id: 1, name: "Winter packet", startDate: addDays(monday, -7), dueDate: addDays(monday, 11), weekdays: [1, 2, 3, 4, 5] };
+  const plan: HomeworkPlan = { id: 1, name: "Winter packet", startDate: addDays(today, -9), dueDate: addDays(today, 2), weekdays: [1, 2, 3, 4, 5] };
   const tasks: HomeworkTask[] = [
     { id: 1, kind: "title", title: "Book log", options: null },
     { id: 2, kind: "choice", title: "Choice board", options: ["Reading", "Writing", "Math"] },
   ];
+  const [first, second] = coveredDays(plan, []);
+  const pair = (day: string, doneOn: string, book: string, pick: string): HomeworkMark[] => [
+    { taskId: 1, day, value: book, doneOn },
+    { taskId: 2, day, value: pick, doneOn },
+  ];
   state.plans = [plan];
   state.tasks.set(1, tasks);
   state.off.set(1, []);
-  state.marks.set(1, [
-    { taskId: 1, day: addDays(monday, -7), value: "A made-up picture book" },
-    { taskId: 2, day: addDays(monday, -7), value: "Reading" },
-  ]);
+  state.marks.set(1, [...pair(first!, first!, "A made-up picture book", "Reading"), ...pair(second!, addDays(today, -1), "A made-up chapter book", "Writing")]);
   state.nextPlanId = 2;
   state.nextTaskId = 3;
   return state;
@@ -528,13 +531,15 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
       if (!plan || !task) throw new Error("Not found");
       if (!coveredDays(plan, homework.off.get(planId) ?? []).includes(day)) return { status: "not_a_plan_day" };
       if (day > localDate(now())) return { status: "future_day" };
-      const others = (homework.marks.get(planId) ?? []).filter((m) => !(m.taskId === taskId && m.day === day));
+      const current = homework.marks.get(planId) ?? [];
+      const others = current.filter((m) => !(m.taskId === taskId && m.day === day));
       if (value === "") {
         homework.marks.set(planId, others);
         return { status: "ok", mark: null };
       }
       if (task.kind === "choice" && !task.options.includes(value)) return { status: "bad_choice" };
-      const mark = { taskId, day, value };
+      // A change keeps the day the mark was first recorded, like the server does.
+      const mark = { taskId, day, value, doneOn: current.find((m) => m.taskId === taskId && m.day === day)?.doneOn ?? localDate(now()) };
       homework.marks.set(planId, [...others, mark]);
       return { status: "ok", mark };
     },

@@ -160,7 +160,7 @@ describe("marking", () => {
     const { service, create } = setup();
     const { plan, tasks } = await create();
     const mark = (value: string) => service.setMark(plan.id, { taskId: tasks[0]!.id, day: "2026-12-08", value }, LA);
-    expect(await mark("A made-up book")).toEqual({ status: "ok", mark: { taskId: tasks[0]!.id, day: "2026-12-08", value: "A made-up book" } });
+    expect(await mark("A made-up book")).toEqual({ status: "ok", mark: { taskId: tasks[0]!.id, day: "2026-12-08", value: "A made-up book", doneOn: "2026-12-09" } });
     expect(await mark("Another made-up book")).toMatchObject({ status: "ok", mark: { value: "Another made-up book" } });
     expect((await service.getPlan(plan.id))!.marks).toHaveLength(1); // changed, not added
     expect(await mark("")).toEqual({ status: "ok", mark: null });
@@ -174,7 +174,7 @@ describe("marking", () => {
     expect(await mark("Writing")).toMatchObject({ status: "ok", mark: { value: "Writing" } });
     expect(await mark("Painting")).toEqual({ status: "bad_choice" });
     expect(await mark("writing")).toEqual({ status: "bad_choice" });
-    expect((await service.getPlan(plan.id))!.marks).toEqual([{ taskId: tasks[1]!.id, day: "2026-12-08", value: "Writing" }]); // the refusals changed nothing
+    expect((await service.getPlan(plan.id))!.marks).toEqual([{ taskId: tasks[1]!.id, day: "2026-12-08", value: "Writing", doneOn: "2026-12-09" }]); // the refusals changed nothing
   });
 
   it("[AC-HWK-01.6] a day the plan does not cover is refused: outside the dates, a weekend, a break", async () => {
@@ -244,3 +244,30 @@ describe("one person cannot reach another's plan", () => {
     expect(await service.listPlans()).toHaveLength(1);
   });
 });
+
+describe("the day a mark was recorded (HWK-02)", () => {
+  it("[AC-HWK-02.3] a mark carries the person's own day as the day it was recorded, so an earlier day marked later says it was made up", async () => {
+    const { service, create } = setup();
+    const { plan, tasks } = await create();
+    const la = await service.setMark(plan.id, { taskId: tasks[0]!.id, day: "2026-12-07", value: "A made-up book" }, LA);
+    expect(la).toMatchObject({ status: "ok", mark: { day: "2026-12-07", doneOn: "2026-12-09" } });
+    const nz = await service.setMark(plan.id, { taskId: tasks[1]!.id, day: "2026-12-07", value: "Math" }, AUCKLAND);
+    expect(nz).toMatchObject({ status: "ok", mark: { doneOn: "2026-12-10" } });
+  });
+
+  it("[AC-HWK-02.3] changing a mark keeps the date it was first recorded, and clearing it then marking again records a new date", async () => {
+    const repo = fakeHomeworkRepo();
+    let now = NOW;
+    const service = createHomeworkService(repo, { now: () => now });
+    const made = await service.createPlan(request());
+    if (made.status !== "created") throw new Error("setup failed");
+    const { plan, tasks } = made.detail;
+    const mark = (value: string) => service.setMark(plan.id, { taskId: tasks[0]!.id, day: "2026-12-07", value }, LA);
+    await mark("A made-up book");
+    now = new Date("2026-12-11T18:00:00Z");
+    expect(await mark("A fixed typo")).toMatchObject({ mark: { value: "A fixed typo", doneOn: "2026-12-09" } });
+    await mark("");
+    expect(await mark("Marked again")).toMatchObject({ mark: { doneOn: "2026-12-11" } });
+  });
+});
+

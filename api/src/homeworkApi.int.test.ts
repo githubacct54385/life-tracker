@@ -87,8 +87,8 @@ describe.skipIf(!server)("/api/homework (real Postgres)", () => {
     expect((await put(tasks[0]!.id, "2026-12-11", "A made-up book")).status).toBe(409); // a break
     expect((await put(tasks[0]!.id, "2026-12-10", "A made-up book")).status).toBe(409); // tomorrow in Los Angeles
     expect((await detailOf(plan.id)).marks).toEqual([
-      { taskId: tasks[0]!.id, day: "2026-12-08", value: "Another made-up book" },
-      { taskId: tasks[1]!.id, day: "2026-12-08", value: "Math" },
+      { taskId: tasks[0]!.id, day: "2026-12-08", value: "Another made-up book", doneOn: "2026-12-09" },
+      { taskId: tasks[1]!.id, day: "2026-12-08", value: "Math", doneOn: "2026-12-09" },
     ]);
     expect(await (await put(tasks[1]!.id, "2026-12-08", "")).json()).toEqual({ mark: null });
     expect((await detailOf(plan.id)).marks).toHaveLength(1);
@@ -99,6 +99,17 @@ describe.skipIf(!server)("/api/homework (real Postgres)", () => {
     expect((await call("DELETE", `/api/homework/plans/${plan.id}/tasks/${tasks[1]!.id}`)).status).toBe(204);
     const positions = (await testQuery("SELECT position FROM homework_tasks WHERE plan_id = $1 ORDER BY position", [plan.id])).rows.map((r) => r.position);
     expect(positions).toEqual([0]); // the gap closed up
+  });
+
+  it("[AC-HWK-02.3] a mark records the day it was made, a change keeps that day, and clearing then marking again records a new one", async () => {
+    const { plan, tasks } = await make();
+    const mark = (value: string) => call("PUT", `/api/homework/plans/${plan.id}/marks`, { taskId: tasks[0]!.id, day: "2026-12-07", value });
+    expect(await (await mark("A made-up book")).json()).toMatchObject({ mark: { day: "2026-12-07", doneOn: "2026-12-09" } }); // a Monday, recorded on Wednesday: made up
+    await testQuery("UPDATE homework_marks SET done_on = '2026-12-08' WHERE plan_id = $1", [plan.id]); // pretend it was first recorded a day earlier
+    expect(await (await mark("A fixed typo")).json()).toMatchObject({ mark: { value: "A fixed typo", doneOn: "2026-12-08" } });
+    await mark("");
+    expect(await (await mark("Marked again")).json()).toMatchObject({ mark: { doneOn: "2026-12-09" } });
+    expect((await detailOf(plan.id)).marks[0]).toMatchObject({ doneOn: "2026-12-09" });
   });
 
   it("[AC-HWK-01.6] two taps on the same day at once leave one mark", async () => {
@@ -140,7 +151,7 @@ describe.skipIf(!server)("/api/homework (real Postgres)", () => {
     // Nothing of the owner's was changed.
     const detail = await detailOf(mine.plan.id);
     expect(detail.plan.name).toBe("Owner packet");
-    expect(detail.marks).toEqual([{ taskId: mine.tasks[0]!.id, day: "2026-12-08", value: "A made-up book" }]);
+    expect(detail.marks).toEqual([{ taskId: mine.tasks[0]!.id, day: "2026-12-08", value: "A made-up book", doneOn: "2026-12-09" }]);
   });
 
   it("[AC-HWK-01.7] erasing a person's data removes their plans, tasks, breaks and marks and leaves everyone else's", async () => {

@@ -10,7 +10,7 @@ const TASKS = [
   { id: 11, kind: "title", title: "Book log", options: null },
   { id: 12, kind: "choice", title: "Choice board", options: ["Reading", "Writing"] },
 ];
-const DETAIL = { plan: PLAN, tasks: TASKS, offDays: [], marks: [{ taskId: 11, day: "2026-12-08", value: "A made-up book" }] };
+const DETAIL = { plan: PLAN, tasks: TASKS, offDays: [], marks: [{ taskId: 11, day: "2026-12-08", value: "A made-up book", doneOn: "2026-12-09" }] };
 
 type Sent = { method?: string; url: string; guard: string | null; body?: string };
 function network(sent: Sent[]): typeof fetch {
@@ -37,7 +37,7 @@ function network(sent: Sent[]): typeof fetch {
     if (key === "PUT /api/homework/plans/7/marks") {
       if (body.value === "Painting") return Response.json({ error: "bad_choice" }, { status: 400 });
       if (body.day === "2026-12-10") return Response.json({ error: "future_day" }, { status: 409 });
-      return Response.json({ mark: body.value === "" ? null : { taskId: body.taskId, day: body.day, value: body.value } });
+      return Response.json({ mark: body.value === "" ? null : { taskId: body.taskId, day: body.day, value: body.value, doneOn: "2026-12-09" } });
     }
     return Response.json({ error: "not_found" }, { status: 404 });
   }) as typeof fetch;
@@ -64,7 +64,7 @@ describe("client.ts homework requests", () => {
     expect(await api.setHomeworkOffDay(7, "2026-12-11", true)).toBe("ok");
     expect(await api.setHomeworkOffDay(7, "2026-12-08", true)).toBe("day_has_marks");
     expect(await api.setHomeworkOffDay(7, "2026-12-11", false)).toBe("ok");
-    expect(await api.setHomeworkMark(7, { taskId: 11, day: "2026-12-08", value: "A made-up book" })).toEqual({ status: "ok", mark: { taskId: 11, day: "2026-12-08", value: "A made-up book" } });
+    expect(await api.setHomeworkMark(7, { taskId: 11, day: "2026-12-08", value: "A made-up book" })).toEqual({ status: "ok", mark: { taskId: 11, day: "2026-12-08", value: "A made-up book", doneOn: "2026-12-09" } });
     expect(await api.setHomeworkMark(7, { taskId: 11, day: "2026-12-08", value: "" })).toEqual({ status: "ok", mark: null });
     expect(await api.setHomeworkMark(7, { taskId: 12, day: "2026-12-08", value: "Painting" })).toEqual({ status: "bad_choice" });
     expect(await api.setHomeworkMark(7, { taskId: 11, day: "2026-12-10", value: "x" })).toEqual({ status: "future_day" });

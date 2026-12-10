@@ -150,7 +150,7 @@ describe("request shapes", () => {
       plan: { id: 1, name: "Winter packet", startDate: "2026-12-07", dueDate: "2026-12-18", weekdays: MON_FRI },
       tasks: [{ id: 1, kind: "title", title: "Book log", options: null }, { id: 2, kind: "choice", title: "Choice board", options: ["Reading", "Writing"] }],
       offDays: ["2026-12-09"],
-      marks: [{ taskId: 1, day: "2026-12-07", value: "A made-up book" }],
+      marks: [{ taskId: 1, day: "2026-12-07", value: "A made-up book", doneOn: "2026-12-09" }],
     };
     expect(planDetailSchema.parse(detail)).toEqual(detail);
     expect(planDetailSchema.safeParse({ ...detail, tasks: [{ id: 2, kind: "choice", title: "Board", options: null }] }).success).toBe(false); // a board always has options
