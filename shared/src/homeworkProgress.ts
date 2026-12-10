@@ -65,3 +65,8 @@ export function homeworkProgress(plan: PlanDates & { dueDate: string }, offDays:
     wontFit: !ended && owed.length > daysLeft,
   };
 }
+
+/** The counts the plans list shows (HWK-03). A plan is finished once today is after its due date; it stays in the list and can still be opened. */
+export function summarizeProgress(dueDate: string, progress: HomeworkProgress, today: string): { finished: boolean; done: number; madeUp: number; owed: number } {
+  return { finished: today > dueDate, done: progress.days.filter((d) => d.state === "done").length, madeUp: progress.madeUp.length, owed: progress.owed.length };
+}

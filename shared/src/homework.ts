@@ -115,7 +115,16 @@ export const planSchema = z.object({
 });
 export type HomeworkPlan = z.infer<typeof planSchema>;
 
-export const planListResponseSchema = z.object({ plans: z.array(planSchema) });
+/** A plan in the list (HWK-03): the plan, whether it is finished (its due date has passed), and how many of its days were done, made up and are still owed. */
+export const planSummarySchema = planSchema.extend({
+  finished: z.boolean(),
+  done: z.number().int().min(0),
+  madeUp: z.number().int().min(0),
+  owed: z.number().int().min(0),
+});
+export type HomeworkPlanSummary = z.infer<typeof planSummarySchema>;
+
+export const planListResponseSchema = z.object({ plans: z.array(planSummarySchema) });
 export type PlanListResponse = z.infer<typeof planListResponseSchema>;
 
 /** A task as the screens see it. A title task has no options, a choice board always has them. */

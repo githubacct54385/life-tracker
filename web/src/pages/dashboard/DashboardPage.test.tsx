@@ -180,7 +180,7 @@ describe("Dashboard", () => {
   it("[AC-HWK-01.1] the Homework card says how many plans there are when none is running today, and opens the list", async () => {
     open(createDemoApi({ now: () => new Date(2026, 11, 9, 12) }), "2027-03-01");
     const card = await tile("Homework");
-    expect(within(card).getByText("1 plan")).toBeTruthy();
+    expect(within(card).getByText("2 plans")).toBeTruthy();
     expect(within(card).getByRole("link", { name: "Homework" }).getAttribute("href")).toBe("/homework");
   });
 

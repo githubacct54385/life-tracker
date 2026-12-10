@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { HOMEWORK_LIMITS, homeworkProgress, planCalendar, type DayState, type HomeworkTask, type PlanDetail } from "@life-tracker/shared";
 import { useApi } from "../../api/ApiContext";
 import { Button } from "../../ui/Button";
@@ -62,6 +62,8 @@ function MarkControl({ task, day, value, disabled, onSave }: { task: HomeworkTas
 export function PlanPage({ today = todayLocal() }: { today?: string } = {}) {
   const api = useApi();
   const planId = Number(useParams().id);
+  const navigate = useNavigate();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [detail, setDetail] = useState<PlanDetail | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "missing" | "failed">("loading");
   const [message, setMessage] = useState("");
@@ -169,7 +171,34 @@ export function PlanPage({ today = todayLocal() }: { today?: string } = {}) {
             Rename plan
           </button>
         )}
+        <Link to={`/homework/${planId}/copy`} className={textButton}>Copy this plan</Link>
+        {!confirmingDelete && (
+          <button type="button" className={textButton} onClick={() => setConfirmingDelete(true)}>
+            Delete plan
+          </button>
+        )}
       </p>
+      {confirmingDelete && (
+        <div role="alert" className="mt-2 rounded-xl border border-line bg-sunk p-4 text-ink">
+          <p>Delete this plan? Its tasks, breaks and everything marked on it are removed for good.</p>
+          <div className="mt-3 flex gap-2">
+            <Button
+              type="button"
+              onClick={() =>
+                void act(async () => {
+                  await api.deleteHomeworkPlan(planId);
+                  navigate("/homework");
+                })
+              }
+            >
+              Yes, delete this plan
+            </Button>
+            <Button variant="ghost" type="button" onClick={() => setConfirmingDelete(false)}>
+              Keep it
+            </Button>
+          </div>
+        </div>
+      )}
       {renaming && (
         <form
           aria-label="Rename plan"

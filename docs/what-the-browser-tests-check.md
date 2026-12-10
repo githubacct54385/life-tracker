@@ -106,6 +106,11 @@ For the technical list, run `pnpm tests:list`. For what only a person can check,
 - A plan whose days have passed with nothing done shows the owed count and a "Not enough time" warning (words and an icon) with both numbers. A missed day is flagged, is made up by marking its tasks, says when it was made up, and the owed count drops. Clearing the mark makes it owed again, and it is still owed after a reload. A day outside the plan is refused by the server. <!-- AC-HWK-02.1 AC-HWK-02.2 AC-HWK-02.3 AC-HWK-02.4 AC-HWK-02.5 AC-HWK-02.6 -->
 - The plan screen with a missed day, a made-up day, the owed count and the warning fits every screen size, passes the accessibility check in light and dark, and works by keyboard. <!-- AC-HWK-02.6 -->
 
+## Homework: copy a plan, history and delete (HWK-03)
+
+- A plan with a choice board and one mark is finished, so it is listed under "Finished plans" with its done, made up and owed counts and still opens with its mark. Copying it with new dates brings the tasks and the board's options across and no mark, and the new plan is listed as current. A copy of a plan that is not there is refused as "not found" and creates nothing. Delete asks first: Keep it deletes nothing, Yes removes the plan and its marks and leaves the copy. <!-- AC-HWK-03.1 AC-HWK-03.2 AC-HWK-03.3 AC-HWK-03.4 AC-HWK-03.5 -->
+- The list with both groups, the copy form and the delete question fit every screen size, pass the accessibility check in light and dark, and work by keyboard. <!-- AC-HWK-03.5 -->
+
 ## People and sign-in (SET-05, SET-07, SET-08, SET-09, SET-10, SET-11)
 
 - The owner opens Settings, then Admin, invites a person by Google email, and gets a short message to copy that names the site, the email and the 14 days. The person signs in with Google in their own window (a pretend Google on the same computer, checked like the real one), is taken into the app, and shows in the owner's list as a signed-in user with the invitation used up. Removing their access blocks their very next request, restoring it lets them back in. <!-- AC-SET-08.2 AC-SET-08.3 AC-SET-08.4 AC-SET-08.6 AC-SET-07.1 -->
