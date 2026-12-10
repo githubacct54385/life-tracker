@@ -3,7 +3,7 @@ import { OWNER, signInAs } from "./signIn";
 
 test("[AC-FND-05.2] manifest, icons and worker are served with security headers", { tag: "@AC-FND-05.2" }, async ({ page, context }) => {
   await signInAs(context, OWNER);
-  for (const path of ["/manifest.webmanifest", "/sw.js", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"]) {
+  for (const path of ["/manifest.webmanifest", "/sw.js", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png", "/icons/icon-maskable-512.png", "/favicon.svg"]) {
     const res = await page.request.get(path);
     expect(res.status(), path).toBe(200);
     expect(res.headers()["content-security-policy"], path).toContain("worker-src 'self'");
