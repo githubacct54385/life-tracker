@@ -9,6 +9,7 @@ import { createGiftService } from "./services/giftService.js";
 import { createHomeworkService } from "./services/homeworkService.js";
 import { createMaintenanceService } from "./services/maintenanceService.js";
 import { createOdometerService } from "./services/odometerService.js";
+import { personDataRepository } from "./repositories/personDataRepository.js";
 import { peopleService } from "./services/peopleService.js";
 import { createWeightService } from "./services/weightService.js";
 import { createWorkoutService } from "./services/workoutService.js";
@@ -140,6 +141,20 @@ describe.skipIf(!server)("/api/homework (real Postgres)", () => {
     const detail = await detailOf(mine.plan.id);
     expect(detail.plan.name).toBe("Owner packet");
     expect(detail.marks).toEqual([{ taskId: mine.tasks[0]!.id, day: "2026-12-08", value: "A made-up book" }]);
+  });
+
+  it("[AC-HWK-01.7] erasing a person's data removes their plans, tasks, breaks and marks and leaves everyone else's", async () => {
+    const leaver = await addTestPerson("leaving@example.test");
+    const leaverService = createHomeworkService(asPerson(homeworkRepository, () => leaver), { now: () => NOW });
+    const made = await leaverService.createPlan({ ...PLAN, name: "Leaving packet" } as never);
+    if (made.status !== "created") throw new Error("setup failed");
+    await leaverService.setOffDay(made.detail.plan.id, "2026-12-11", true);
+    await leaverService.setMark(made.detail.plan.id, { taskId: made.detail.tasks[0]!.id, day: "2026-12-08", value: "A made-up book" }, LA);
+    const kept = await make({ name: "Kept packet" });
+    await personDataRepository.eraseRows(leaver);
+    const left = async (table: string, who: number | string) => (await testQuery(`SELECT count(*)::int AS n FROM ${table} WHERE user_id = $1`, [who])).rows[0].n as number;
+    for (const table of ["homework_plans", "homework_tasks", "homework_off_days", "homework_marks"]) expect(await left(table, leaver)).toBe(0);
+    expect((await detailOf(kept.plan.id)).plan.name).toBe("Kept packet");
   });
 
   it("[AC-HWK-01.2][AC-HWK-01.4][AC-HWK-01.6] the database itself refuses a plan, task or mark that breaks the rules, even if the code were wrong", async () => {

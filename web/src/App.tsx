@@ -13,6 +13,9 @@ import { HealthPage } from "./pages/health/HealthPage";
 import { LogWorkoutPage } from "./pages/health/LogWorkoutPage";
 import { MaintenancePage } from "./pages/car/MaintenancePage";
 import { GroceriesPage } from "./pages/groceries/GroceriesPage";
+import { HomeworkPage } from "./pages/homework/HomeworkPage";
+import { NewPlanPage } from "./pages/homework/NewPlanPage";
+import { PlanPage } from "./pages/homework/PlanPage";
 import { SettingsPage } from "./settings/SettingsPage";
 import { AdminPage } from "./settings/AdminPage";
 import { ShellGate } from "./pages/auth/ShellGate";
@@ -65,6 +68,9 @@ export function App() {
         <Route path="car/maintenance" element={<MaintenancePage />} />
         <Route path="car/stats" element={<Suspense fallback={<Skeleton lines={4} />}><MileageStatsPage /></Suspense>} />
         {!demo && <Route path="car/import" element={<ImportMileagePage />} />}
+        <Route path="homework" element={<HomeworkPage />} />
+        <Route path="homework/new" element={<NewPlanPage />} />
+        <Route path="homework/:id" element={<PlanPage />} />
         {!demo && <Route path="groceries" element={<GroceriesPage />} />}
         {!demo && <Route path="more" element={<More />} />}
         {!demo && <Route path="settings" element={<SettingsPage />} />}

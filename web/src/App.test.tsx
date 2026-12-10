@@ -53,6 +53,14 @@ describe("app shell navigation", () => {
     expect(within(nav).getByRole("link", { name: "More" }).getAttribute("aria-current")).toBe("page");
   });
 
+  it("[AC-HWK-01.1] Homework is reached from More on a phone, and keeps More highlighted", async () => {
+    const nav = await open(360);
+    await userEvent.click(within(nav).getByRole("link", { name: "More" }));
+    await userEvent.click(screen.getByRole("link", { name: "Homework" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Homework" })).toBeTruthy();
+    expect(within(nav).getByRole("link", { name: "More" }).getAttribute("aria-current")).toBe("page");
+  });
+
   it("[AC-FND-04.2] from 640 to 1023 px navigation is a left icon rail", async () => {
     for (const width of [640, 768, 1023]) {
       const nav = await open(width);

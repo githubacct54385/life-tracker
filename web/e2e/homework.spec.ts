@@ -1,0 +1,95 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { OWNER, signInAs } from "./signIn";
+
+// HWK-01 screen check: the three Homework screens in a real browser at every width, in both themes and by keyboard. The API edge is faked
+// with a synthetic plan, because this server has no database. Behaviour is proven in unit and integration tests, and against the real stack
+// in e2e/stack/homework.spec.ts.
+const WIDTHS = [
+  { width: 360, height: 740 },
+  { width: 768, height: 1024 },
+  { width: 1280, height: 800 },
+];
+const SCREENS = ["/homework", "/homework/new", "/homework/1"];
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+async function mockApi(page: Page) {
+  const base = new Date();
+  const day = (offset: number) => iso(new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset));
+  const plan = { id: 1, name: "A winter packet with a long name that has to wrap on a very narrow phone screen", startDate: day(-3), dueDate: day(10), weekdays: [0, 1, 2, 3, 4, 5, 6] };
+  const tasks = [
+    { id: 1, kind: "title", title: "Book log", options: null },
+    { id: 2, kind: "choice", title: "Choice board", options: ["Reading", "Writing", "Math", "Moving", "Building", "Art"] },
+  ];
+  const marks = [{ taskId: 1, day: day(-1), value: "A made-up book with a rather long title for a narrow screen" }];
+  await page.route("**/api/homework/plans/1", (r) => r.fulfill({ json: { plan, tasks, offDays: [day(2)], marks } }));
+  await page.route("**/api/homework/plans", (r) => r.fulfill({ json: { plans: [plan] } }));
+}
+
+test.beforeEach(async ({ page, context }) => {
+  await mockApi(page);
+  await signInAs(context, OWNER);
+});
+
+test("[AC-HWK-01.9] the Homework screens have no sideways scroll at 360, 768 and 1280 px, and every tap target is at least 44 px", { tag: "@AC-HWK-01.9" }, async ({ page }) => {
+  for (const { width, height } of WIDTHS) {
+    await page.setViewportSize({ width, height });
+    for (const path of SCREENS) {
+      await page.goto(path);
+      await expect(page.locator("main h1")).toBeVisible();
+      if (path === "/homework/1") await expect(page.getByText("Today", { exact: true })).toBeVisible();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `${path} at ${width}px`).toBeLessThanOrEqual(0);
+      const small: string[] = [];
+      for (const control of await page.locator("main button, main input:not([type=checkbox]), main select, main textarea, main a").all()) {
+        if (!(await control.isVisible())) continue;
+        const box = (await control.boundingBox())!;
+        // Links inside a sentence are exempt; a link that is a button or a list row is not.
+        if (box.height < 43.5 && (await control.evaluate((el) => el.tagName !== "A" || el.closest("li, p") === null || el.closest("p")?.textContent === el.textContent))) {
+          small.push(`${await control.evaluate((el) => el.outerHTML.slice(0, 80))} is ${box.height}px tall`);
+        }
+      }
+      expect(small, `${path} at ${width}px`).toEqual([]);
+    }
+  }
+});
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`[AC-HWK-01.9] axe finds no WCAG A or AA problems on the Homework screens in the ${scheme} theme`, { tag: "@AC-HWK-01.9" }, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); // no fade-in half way through when axe measures colours
+    await page.setViewportSize({ width: 1280, height: 800 });
+    for (const path of SCREENS) {
+      await page.goto(path);
+      await expect(page.locator("main h1")).toBeVisible();
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(results.violations.map((v) => `${path}: ${v.id} ${v.nodes.map((n) => n.target.join(" ") + " " + (n.any[0]?.message ?? "")).join("; ")}`)).toEqual([]);
+    }
+  });
+}
+
+test("[AC-HWK-01.9] the plan can be reached and used by keyboard alone", { tag: "@AC-HWK-01.9" }, async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/homework");
+  const newPlan = page.getByRole("link", { name: "New plan" });
+  await newPlan.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "New plan" })).toBeVisible();
+  // Tab from the name field reaches the dates, the weekday boxes, and the task fields, in order, and a checkbox toggles with Space.
+  await page.getByLabel("Plan name").focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Start date")).toBeFocused();
+  const monday = page.getByRole("checkbox", { name: "Monday" });
+  await monday.focus();
+  await page.keyboard.press("Space");
+  await expect(monday).not.toBeChecked();
+  // Every focused control shows a visible focus ring or outline.
+  const outlined = await monday.evaluate((el) => getComputedStyle(el).outlineStyle !== "none" || getComputedStyle(el).boxShadow !== "none");
+  expect(outlined).toBe(true);
+  // A plan page: the day's marking control is reachable and a choice is picked with the keyboard.
+  await page.goto("/homework/1");
+  const today = page.getByRole("listitem").filter({ has: page.getByText("Today", { exact: true }) });
+  await today.getByLabel("Choice board", { exact: true }).focus();
+  await expect(today.getByLabel("Choice board", { exact: true })).toBeFocused();
+});

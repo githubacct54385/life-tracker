@@ -10,6 +10,7 @@ import {
   groceryCounts,
   type GiftRecord,
   type GroceryItem,
+  type HomeworkPlan,
   type OdometerReadingRecord,
   type SpecialContributionRecord,
   type WeightEntryRecord,
@@ -19,6 +20,7 @@ import { useApi } from "../../api/ApiContext";
 import { loadPreferences } from "../../settings/preferences";
 import { formatMiles, shortDate } from "../car/readingFormat";
 import { formatCents, todayLocal } from "../giving/giftFormat";
+import { describeWeekdays, formatFullDate } from "../homework/homeworkFormat";
 import { formatMinutes } from "../health/workoutFormat";
 import { formatWeight } from "../health/weightFormat";
 import { Icon } from "../../ui/Icon.js";
@@ -76,6 +78,11 @@ export function DashboardPage({ today = todayLocal() }: { today?: string }) {
   // Hidden while loading, on a failure and when the list is empty: it is shown only when it has something to say (AC-GRO-01.9).
   const groceries = useLoad<GroceryItem[]>(async () => (await api.listGroceries()).items);
   const groceryCount = groceries.state === "ok" && groceries.value.length > 0 ? groceryCounts(groceries.value) : undefined;
+
+  // Hidden while loading, on a failure and when there are no plans (HWK-01). Shows the plan that is running today, if there is one.
+  const homework = useLoad<HomeworkPlan[]>(async () => (await api.listHomeworkPlans()).plans);
+  const homeworkPlans = homework.state === "ok" && homework.value.length > 0 ? homework.value : undefined;
+  const activePlan = homeworkPlans?.find((p) => p.startDate <= today && today <= p.dueDate);
 
   // The banner needs the readings to have loaded: while loading or failed it says nothing rather than something wrong.
   const due = readings.state === "ok" && isReadingDue(readings.value, today);
@@ -172,6 +179,27 @@ export function DashboardPage({ today = todayLocal() }: { today?: string }) {
               <p className="text-sm text-muted">
                 Found {groceryCount.found} of {groceryCount.total}
               </p>
+            </section>
+          )}
+
+          {homeworkPlans && (
+            <section aria-labelledby="tile-homework" className={card}>
+              <h2 id="tile-homework" className="text-sm font-bold text-muted">
+                <Link to={activePlan ? `/homework/${activePlan.id}` : "/homework"} className="-my-3 flex items-center justify-between gap-2 rounded-md py-3 after:absolute after:inset-0 after:rounded-2xl">
+                  Homework
+                  <Icon name="chevron" className="size-4" />
+                </Link>
+              </h2>
+              {activePlan ? (
+                <>
+                  <p className="mt-1 text-2xl font-bold break-words">{activePlan.name}</p>
+                  <p className="text-sm text-muted">
+                    Due {formatFullDate(activePlan.dueDate)} · {describeWeekdays(activePlan.weekdays)}
+                  </p>
+                </>
+              ) : (
+                <p className="mt-1 text-2xl font-bold">{homeworkPlans.length === 1 ? "1 plan" : `${homeworkPlans.length} plans`}</p>
+              )}
             </section>
           )}
 

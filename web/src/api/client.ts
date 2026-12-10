@@ -12,6 +12,11 @@ import {
   documentListResponseSchema,
   giftListResponseSchema,
   groceryItemSchema,
+  markResultSchema,
+  planDetailSchema,
+  planListResponseSchema,
+  planSchema,
+  taskSchema,
   groceryListResponseSchema,
   giftSchema,
   healthResponseSchema,
@@ -232,6 +237,57 @@ export function createClient(
     },
     async clearGroceries() {
       await send("/api/groceries", { method: "DELETE" });
+    },
+    async listHomeworkPlans() {
+      return planListResponseSchema.parse(await request("/api/homework/plans"));
+    },
+    // 400 "invalid_plan" and 409 "plan_limit" are answers, not failures.
+    async createHomeworkPlan(plan) {
+      const response = await send("/api/homework/plans", jsonBody("POST", plan), [400, 409]);
+      if (response.status === 201) return { status: "created", detail: planDetailSchema.parse(await response.json()) };
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      if (body.error === "plan_limit") return { status: "plan_limit" };
+      if (body.error === "invalid_plan") return { status: "invalid_plan" };
+      throw new ApiError(response.status);
+    },
+    async getHomeworkPlan(id) {
+      return planDetailSchema.parse(await request(`/api/homework/plans/${id}`));
+    },
+    async renameHomeworkPlan(id, name) {
+      return planSchema.parse(await request(`/api/homework/plans/${id}`, jsonBody("PUT", { name })));
+    },
+    async addHomeworkTask(planId, task) {
+      const response = await send(`/api/homework/plans/${planId}/tasks`, jsonBody("POST", task), [409]);
+      if (response.status === 409) return { status: "task_limit" };
+      return { status: "added", task: taskSchema.parse(await response.json()) };
+    },
+    async renameHomeworkTask(planId, taskId, title) {
+      return taskSchema.parse(await request(`/api/homework/plans/${planId}/tasks/${taskId}`, jsonBody("PUT", { title })));
+    },
+    async removeHomeworkTask(planId, taskId) {
+      const response = await send(`/api/homework/plans/${planId}/tasks/${taskId}`, { method: "DELETE" }, [409]);
+      if (response.status === 204) return "removed";
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      return body.error === "last_task" ? "last_task" : "task_has_marks";
+    },
+    async reorderHomeworkTasks(planId, taskIds) {
+      const body = (await request(`/api/homework/plans/${planId}/tasks/reorder`, jsonBody("POST", { taskIds }))) as { tasks: unknown[] };
+      return body.tasks.map((task) => taskSchema.parse(task));
+    },
+    async setHomeworkOffDay(planId, day, off) {
+      const response = await send(`/api/homework/plans/${planId}/off-days/${day}`, { method: off ? "PUT" : "DELETE" }, [409]);
+      if (response.status !== 409) return "ok";
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      return body.error === "day_has_marks" ? "day_has_marks" : "not_a_plan_day";
+    },
+    async setHomeworkMark(planId, mark) {
+      const response = await send(`/api/homework/plans/${planId}/marks`, jsonBody("PUT", mark), [400, 409]);
+      if (response.ok) return { status: "ok", mark: markResultSchema.parse(await response.json()).mark };
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      if (body.error === "bad_choice") return { status: "bad_choice" };
+      if (body.error === "future_day") return { status: "future_day" };
+      if (body.error === "not_a_plan_day") return { status: "not_a_plan_day" };
+      throw new ApiError(response.status);
     },
     async listMaintenance() {
       return maintenanceListResponseSchema.parse(await request("/api/maintenance"));

@@ -12,6 +12,8 @@ export const SETTINGS: Destination = { label: "Settings", path: "/settings", ico
 
 /** Groceries is reached from More and from Home, not from a tab (GRO-01). */
 export const GROCERIES_PATH = "/groceries";
+/** Homework is reached from More and from Home, not from a tab (HWK-01). */
+export const HOMEWORK_PATH = "/homework";
 
 /** Phone tab bar and tablet icon rail: Settings lives inside More. */
 export const COMPACT_NAV: Destination[] = [HOME, GIVING, HEALTH, CAR, MORE];
@@ -29,7 +31,7 @@ export const SIDEBAR_MIN = 1024;
 
 /** Which destination is highlighted. On compact layouts Settings belongs to More. */
 export function isActive(dest: Destination, pathname: string, kind: NavKind): boolean {
-  const inMore = pathname === SETTINGS.path || pathname === GROCERIES_PATH;
+  const inMore = pathname === SETTINGS.path || pathname === GROCERIES_PATH || pathname === HOMEWORK_PATH || pathname.startsWith(HOMEWORK_PATH + "/");
   const current = kind !== "sidebar" && inMore ? MORE.path : pathname;
   return dest.path === "/" ? current === "/" : current === dest.path || current.startsWith(dest.path + "/");
 }

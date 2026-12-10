@@ -1,10 +1,17 @@
-import type { CancelInviteResult, HealthWorkoutRow, ImportWorkoutsResult, SaveSettingsRequest, Settings, AccessChangeResult, AccessForm, AccessRequestDecision, AdminAccessRequestsResponse, RequestAccessResult, DeleteDataResult, DeleteMyDataResult, AddGroceryRequest, AdminPeopleResponse, InvitePersonResult, MeResponse, AvailabilityResponse, DocumentListResponse, EditGroceryRequest, GroceryItem, GroceryListResponse, MaintenanceDocument, MaintenanceListResponse, MaintenanceRecord, PlaceListResponse, SaveMaintenanceRequest, SaveServiceIntervalRequest, ServiceInterval, ServiceIntervalListResponse, ServicePlace, GiftListResponse, GiftRecord, HealthResponse, ImportMileageResult, ImportRow, ReadingListResponse, SaveGiftRequest, SaveReadingResult, SaveSpecialContributionRequest, SaveWorkoutRequest, SpecialContributionListResponse, SpecialContributionRecord, SaveWeightResult, WeightEntryRecord, WeightListResponse, WorkoutGoal, WorkoutListResponse, WorkoutRecord } from "@life-tracker/shared";
+import type { AddTaskRequest, CreatePlanRequest, HomeworkMark, HomeworkPlan, HomeworkTask, MarkRequest, PlanDetail, PlanListResponse, CancelInviteResult, HealthWorkoutRow, ImportWorkoutsResult, SaveSettingsRequest, Settings, AccessChangeResult, AccessForm, AccessRequestDecision, AdminAccessRequestsResponse, RequestAccessResult, DeleteDataResult, DeleteMyDataResult, AddGroceryRequest, AdminPeopleResponse, InvitePersonResult, MeResponse, AvailabilityResponse, DocumentListResponse, EditGroceryRequest, GroceryItem, GroceryListResponse, MaintenanceDocument, MaintenanceListResponse, MaintenanceRecord, PlaceListResponse, SaveMaintenanceRequest, SaveServiceIntervalRequest, ServiceInterval, ServiceIntervalListResponse, ServicePlace, GiftListResponse, GiftRecord, HealthResponse, ImportMileageResult, ImportRow, ReadingListResponse, SaveGiftRequest, SaveReadingResult, SaveSpecialContributionRequest, SaveWorkoutRequest, SpecialContributionListResponse, SpecialContributionRecord, SaveWeightResult, WeightEntryRecord, WeightListResponse, WorkoutGoal, WorkoutListResponse, WorkoutRecord } from "@life-tracker/shared";
 
 /** What happens to an uploaded document (MIL-07). The server decides; nothing is stored unless the status is "saved". */
 export type UploadDocumentResult = { status: "saved"; document: MaintenanceDocument } | { status: "too_large" | "unsupported_type" | "limit_reached" | "too_much" | "not_found" };
 
 /** What happens to an added grocery item. "list_full" means the list holds its limit of items and nothing was added (GRO-01). */
 export type AddGroceryResult = { status: "added" | "already_added"; item: GroceryItem } | { status: "list_full" };
+
+/** What happens to a new homework plan (HWK-01). Only "created" saves anything. */
+export type CreateHomeworkPlanResult = { status: "created"; detail: PlanDetail } | { status: "invalid_plan" | "plan_limit" };
+export type AddHomeworkTaskResult = { status: "added"; task: HomeworkTask } | { status: "task_limit" };
+export type RemoveHomeworkTaskResult = "removed" | "task_has_marks" | "last_task";
+export type SetOffDayResult = "ok" | "not_a_plan_day" | "day_has_marks";
+export type SetHomeworkMarkResult = { status: "ok"; mark: HomeworkMark | null } | { status: "bad_choice" | "future_day" | "not_a_plan_day" };
 
 /**
  * The one interface the UI uses to reach data (ADR-0014). `client.ts` implements it over HTTP and
@@ -75,6 +82,23 @@ export interface Api {
   deleteGrocery(id: string): Promise<void>;
   /** Finish trip and clear list: deletes every item for good. Nothing is kept (AC-GRO-01.5). */
   clearGroceries(): Promise<void>;
+  /** The person's homework plans (HWK-01). */
+  listHomeworkPlans(): Promise<PlanListResponse>;
+  /** Makes a plan with its tasks. Bad dates, no covered day, or too many plans come back as a status, and nothing is saved. */
+  createHomeworkPlan(plan: CreatePlanRequest): Promise<CreateHomeworkPlanResult>;
+  /** One plan with its tasks, break days and marks. Another person's plan is "not found" (an ApiError). */
+  getHomeworkPlan(id: number): Promise<PlanDetail>;
+  renameHomeworkPlan(id: number, name: string): Promise<HomeworkPlan>;
+  addHomeworkTask(planId: number, task: AddTaskRequest): Promise<AddHomeworkTaskResult>;
+  renameHomeworkTask(planId: number, taskId: number, title: string): Promise<HomeworkTask>;
+  /** A task that has marks, or the last task of a plan, is not removed. */
+  removeHomeworkTask(planId: number, taskId: number): Promise<RemoveHomeworkTaskResult>;
+  /** Puts the tasks in the order given, which must list every task of the plan once. */
+  reorderHomeworkTasks(planId: number, taskIds: number[]): Promise<HomeworkTask[]>;
+  /** Switches a covered date off (a break) or back on. A date with marks is not switched off. */
+  setHomeworkOffDay(planId: number, day: string, off: boolean): Promise<SetOffDayResult>;
+  /** Saves one mark; a blank value clears it. Future days, break days and values that are not on a choice board are refused. */
+  setHomeworkMark(planId: number, mark: MarkRequest): Promise<SetHomeworkMarkResult>;
   /** Car services, newest first (MIL-05). */
   listMaintenance(): Promise<MaintenanceListResponse>;
   /** The shops used before, for the drop-down. */
