@@ -227,7 +227,7 @@ Decision: ship 1 and 2 first (an iPhone Reminder every Friday morning linking to
 
 ### 6.11 Viewports
 
-Three breakpoints: **mobile** (under 640 px, the default, bottom tabs), **tablet** (640 to 1023 px, left icon rail), **desktop** (1024 px and up, left sidebar). Destinations: Home, Giving, Health, Car, Settings. The phone tab bar has five tabs (Home, Giving, Health, Car, More), with Settings inside More (ADR-0017 as amended by ADR-0021). See wireframes-suite.html.
+Three breakpoints: **mobile** (under 640 px, the default, bottom tabs), **tablet** (640 to 1023 px, left icon rail), **desktop** (1024 px and up, left sidebar). Destinations: Home, Giving, Health, Car, More, the same five at every width. Settings, Groceries and Homework are inside More (ADR-0017 as amended by ADR-0021 and ADR-0030). See wireframes-suite.html.
 
 ## 7. Security, privacy, and delivery requirements
 
