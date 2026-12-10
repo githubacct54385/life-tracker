@@ -13,7 +13,7 @@ For the technical list, run `pnpm tests:list`. For what only a person can check,
 - The site loads, and a visitor who is not signed in gets nothing from the data. <!-- AC-FND-01.2 AC-MIG-04.2 AC-MIG-04.3 AC-MIG-04.6 -->
 - A signed-in person who is not the owner is refused everywhere. An expired or tampered sign-in is refused. <!-- AC-MIG-04.2 AC-MIG-04.3 AC-MIG-04.6 -->
 - Navigation fits each screen: bottom tabs on a phone, a side rail on a tablet, a sidebar on a desktop, in light and dark themes. <!-- AC-FND-04.1 AC-FND-04.2 AC-FND-04.3 AC-FND-04.4 AC-FND-04.5 -->
-- On a phone, Settings is found under More. <!-- AC-FND-04.1 -->
+- On a phone, a tablet and a desktop, the menu has the same five entries (Home, Giving, Health, Car, More), and Settings, Groceries and Homework are found under More, which stays highlighted. <!-- AC-FND-04.1 -->
 - The app can be installed on a phone, and the opening screen still loads with no signal, with a message. Private data is never kept for offline use, except the grocery list. <!-- AC-FND-05.2 AC-FND-05.3 -->
 - Saving a reading uses the time zone chosen in Settings. <!-- AC-SET-01.5 -->
 - Most of the tests below run against the real server and a real database, not pretend ones. <!-- AC-OPS-04.3 -->

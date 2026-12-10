@@ -70,11 +70,11 @@ describe("app shell navigation", () => {
     }
   });
 
-  it("[AC-FND-04.3] at 1024 px and wider navigation is a left sidebar with Settings", async () => {
+  it("[AC-FND-04.3] at 1024 px and wider navigation is a left sidebar with More", async () => {
     for (const width of [1024, 1280]) {
       const nav = await open(width);
       expect(nav.dataset.nav).toBe("sidebar");
-      expect(labels(nav)).toEqual(["Home", "Giving", "Health", "Car", "Settings"]);
+      expect(labels(nav)).toEqual(["Home", "Giving", "Health", "Car", "More"]);
       cleanup();
     }
     const nav = await open(1280);
@@ -100,9 +100,21 @@ describe("app shell navigation", () => {
     expect(within(nav).getByRole("link", { name: "More" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("[AC-FND-04.3] the More page is not used on desktop and sends you to Settings", async () => {
+  it("[AC-FND-04.1][AC-FND-04.3] the menu has the same five entries at every width, and More opens its page with Settings, Groceries and Homework", async () => {
+    for (const width of [360, 768, 1280]) {
+      const nav = await open(width);
+      expect(labels(nav), `${width}px`).toEqual(["Home", "Giving", "Health", "Car", "More"]);
+      await userEvent.click(within(nav).getByRole("link", { name: "More" }));
+      expect(screen.getByRole("heading", { name: "More" })).toBeTruthy();
+      for (const entry of ["Groceries", "Homework", "Settings"]) expect(screen.getByRole("link", { name: new RegExp(`^${entry}`) }), `${width}px ${entry}`).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it("[AC-FND-04.1] on desktop the More address opens the More page, not Settings", async () => {
     await open(1280, "/more");
-    expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "More" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Settings" })).toBeNull();
   });
 
   it("[AC-OPS-11.9] a local test build shows the environment strip above the navigation on every page", async () => {

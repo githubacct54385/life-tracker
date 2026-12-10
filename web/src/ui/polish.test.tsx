@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { COMPACT_NAV, WIDE_NAV } from "../nav/destinations";
+import { MAIN_NAV } from "../nav/destinations";
 import { Page, documentTitle } from "../pages/Page";
 import { CarPage } from "../pages/car/CarPage";
 import { HubLink } from "./HubLink";
@@ -13,9 +13,8 @@ afterEach(cleanup);
 
 describe("navigation icons", () => {
   it("[AC-SET-02.8] every destination has its own icon, and each icon is a drawing hidden from screen readers", () => {
-    const all = [...COMPACT_NAV, ...WIDE_NAV];
-    expect(new Set(COMPACT_NAV.map((d) => d.icon)).size).toBe(COMPACT_NAV.length);
-    for (const dest of all) {
+    expect(new Set(MAIN_NAV.map((d) => d.icon)).size).toBe(MAIN_NAV.length);
+    for (const dest of MAIN_NAV) {
       const { container, unmount } = render(<Icon name={dest.icon} />);
       const svg = container.querySelector("svg")!;
       expect(svg.getAttribute("aria-hidden")).toBe("true");
