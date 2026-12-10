@@ -1,0 +1,171 @@
+// The homework endpoints end to end against a real Postgres built from the real migrations (HWK-01).
+import { HOMEWORK_LIMITS, REQUEST_GUARD_HEADER, REQUEST_GUARD_VALUE, TIME_ZONE_HEADER } from "@life-tracker/shared";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { createApp } from "./app.js";
+import { homeworkRepository } from "./repositories/homeworkRepository.js";
+import { connectFreshAppDatabase, disconnectAppDatabase } from "./repositories/odometerTestDatabase.js";
+import { addTestPerson, asPerson, testQuery } from "./repositories/personTestDatabase.js";
+import { createGiftService } from "./services/giftService.js";
+import { createHomeworkService } from "./services/homeworkService.js";
+import { createMaintenanceService } from "./services/maintenanceService.js";
+import { createOdometerService } from "./services/odometerService.js";
+import { peopleService } from "./services/peopleService.js";
+import { createWeightService } from "./services/weightService.js";
+import { createWorkoutService } from "./services/workoutService.js";
+import { createLogger } from "./telemetry/logger.js";
+import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens.js";
+import { fakeGiftRepo } from "./testing/fakeGiftRepository.js";
+import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
+import { fakeRepo } from "./testing/fakeOdometerRepository.js";
+import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
+import { fakeWorkoutRepo } from "./testing/fakeWorkoutRepository.js";
+
+const server = inject("postgres");
+
+// Synthetic plans only. 2026-12-07 is a Monday; "now" is the evening of Wednesday 2026-12-09 UTC.
+const NOW = new Date("2026-12-09T18:00:00Z");
+const LA = "America/Los_Angeles";
+const PLAN = {
+  name: "Winter packet",
+  startDate: "2026-12-07",
+  dueDate: "2026-12-18",
+  weekdays: [1, 2, 3, 4, 5],
+  tasks: [
+    { kind: "title", title: "Book log" },
+    { kind: "choice", title: "Choice board", options: ["Reading", "Writing", "Math"] },
+  ],
+};
+
+describe.skipIf(!server)("/api/homework (real Postgres)", () => {
+  let call: (method: string, url: string, body?: unknown) => Promise<Response>;
+  let otherId = 0;
+  let other: ReturnType<typeof createHomeworkService>;
+
+  beforeAll(async () => {
+    await connectFreshAppDatabase(server!);
+    otherId = await addTestPerson("someone-else@example.test");
+    other = createHomeworkService(asPerson(homeworkRepository, () => otherId), { now: () => NOW });
+    const issuer = await createTestIssuer();
+    const ownerToken = await issuer.sign(TEST_SETTINGS.OWNER_EMAIL);
+    const app = createApp({
+      logger: createLogger(() => {}),
+      checkDatabase: async () => true,
+      odometer: createOdometerService(fakeRepo()),
+      gifts: createGiftService(fakeGiftRepo()),
+      workouts: createWorkoutService(fakeWorkoutRepo()),
+      weight: createWeightService(fakeWeightRepo()),
+      maintenance: createMaintenanceService(fakeMaintenanceRepo()),
+      homework: createHomeworkService(homeworkRepository, { now: () => NOW }),
+      people: peopleService,
+      keys: issuer.keys,
+    });
+    call = (method, url, body) => {
+      const headers: Record<string, string> = { "content-type": "application/json", "cf-access-jwt-assertion": ownerToken, [TIME_ZONE_HEADER]: LA };
+      if (method !== "GET") headers[REQUEST_GUARD_HEADER] = REQUEST_GUARD_VALUE;
+      return Promise.resolve(app.request(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }, TEST_SETTINGS));
+    };
+  });
+  afterAll(disconnectAppDatabase);
+
+  const make = async (over: object = {}) => (await (await call("POST", "/api/homework/plans", { ...PLAN, ...over })).json()) as { plan: { id: number }; tasks: { id: number }[] };
+  const detailOf = async (planId: number) => (await (await call("GET", `/api/homework/plans/${planId}`)).json()) as { plan: Record<string, unknown>; tasks: { id: number; title: string }[]; offDays: string[]; marks: { taskId: number; day: string; value: string }[] };
+
+  it("[AC-HWK-01.2][AC-HWK-01.3][AC-HWK-01.4][AC-HWK-01.5][AC-HWK-01.6] make a plan, switch a break, mark, change, clear, reorder and remove, stored in Postgres, with dates kept exactly as written", async () => {
+    const { plan, tasks } = await make();
+    expect(await detailOf(plan.id)).toMatchObject({ plan: { name: "Winter packet", startDate: "2026-12-07", dueDate: "2026-12-18", weekdays: [1, 2, 3, 4, 5] }, offDays: [], marks: [] });
+
+    expect((await call("PUT", `/api/homework/plans/${plan.id}/off-days/2026-12-11`)).status).toBe(204);
+    expect((await call("PUT", `/api/homework/plans/${plan.id}/off-days/2026-12-11`)).status).toBe(204); // twice: still one
+    expect((await detailOf(plan.id)).offDays).toEqual(["2026-12-11"]);
+
+    const put = (taskId: number, day: string, value: string) => call("PUT", `/api/homework/plans/${plan.id}/marks`, { taskId, day, value });
+    expect((await put(tasks[0]!.id, "2026-12-08", "A made-up book")).status).toBe(200);
+    expect((await put(tasks[1]!.id, "2026-12-08", "Math")).status).toBe(200);
+    expect((await put(tasks[0]!.id, "2026-12-08", "Another made-up book")).status).toBe(200);
+    expect((await put(tasks[1]!.id, "2026-12-08", "Painting")).status).toBe(400);
+    expect((await put(tasks[0]!.id, "2026-12-11", "A made-up book")).status).toBe(409); // a break
+    expect((await put(tasks[0]!.id, "2026-12-10", "A made-up book")).status).toBe(409); // tomorrow in Los Angeles
+    expect((await detailOf(plan.id)).marks).toEqual([
+      { taskId: tasks[0]!.id, day: "2026-12-08", value: "Another made-up book" },
+      { taskId: tasks[1]!.id, day: "2026-12-08", value: "Math" },
+    ]);
+    expect(await (await put(tasks[1]!.id, "2026-12-08", "")).json()).toEqual({ mark: null });
+    expect((await detailOf(plan.id)).marks).toHaveLength(1);
+
+    const reordered = await call("POST", `/api/homework/plans/${plan.id}/tasks/reorder`, { taskIds: [tasks[1]!.id, tasks[0]!.id] });
+    expect(reordered.status).toBe(200);
+    expect((await detailOf(plan.id)).tasks.map((t) => t.id)).toEqual([tasks[1]!.id, tasks[0]!.id]);
+    expect((await call("DELETE", `/api/homework/plans/${plan.id}/tasks/${tasks[1]!.id}`)).status).toBe(204);
+    const positions = (await testQuery("SELECT position FROM homework_tasks WHERE plan_id = $1 ORDER BY position", [plan.id])).rows.map((r) => r.position);
+    expect(positions).toEqual([0]); // the gap closed up
+  });
+
+  it("[AC-HWK-01.6] two taps on the same day at once leave one mark", async () => {
+    const { plan, tasks } = await make();
+    const tap = () => call("PUT", `/api/homework/plans/${plan.id}/marks`, { taskId: tasks[0]!.id, day: "2026-12-08", value: "A made-up book" });
+    const responses = await Promise.all([tap(), tap(), tap(), tap(), tap()]);
+    expect(responses.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    expect((await testQuery("SELECT count(*)::int AS n FROM homework_marks WHERE plan_id = $1", [plan.id])).rows[0].n).toBe(1);
+  });
+
+  it("[AC-HWK-01.4] adding tasks at once never goes over eight", async () => {
+    const { plan } = await make();
+    await Promise.all(Array.from({ length: 10 }, (_, i) => call("POST", `/api/homework/plans/${plan.id}/tasks`, { kind: "title", title: `Extra ${i}` })));
+    expect((await testQuery("SELECT count(*)::int AS n FROM homework_tasks WHERE plan_id = $1", [plan.id])).rows[0].n).toBeLessThanOrEqual(HOMEWORK_LIMITS.maxTasks);
+  });
+
+  it("[AC-HWK-01.7] one person's plans, tasks and marks are invisible to another, in both directions, and ids from one are useless in the other", async () => {
+    const mine = await make({ name: "Owner packet" });
+    await call("PUT", `/api/homework/plans/${mine.plan.id}/marks`, { taskId: mine.tasks[0]!.id, day: "2026-12-08", value: "A made-up book" });
+
+    const created = await other.createPlan({ ...PLAN, name: "Other packet", tasks: [{ kind: "title", title: "Their task" }] } as never);
+    if (created.status !== "created") throw new Error("setup failed");
+    const theirs = created.detail;
+
+    // The other person cannot see, change or mark the owner's plan.
+    expect(await other.getPlan(mine.plan.id)).toBeUndefined();
+    expect(await other.renamePlan(mine.plan.id, "Stolen")).toBeUndefined();
+    expect(await other.setOffDay(mine.plan.id, "2026-12-09", true)).toBe("not_found");
+    expect(await other.setMark(mine.plan.id, { taskId: mine.tasks[0]!.id, day: "2026-12-08", value: "Changed" }, LA)).toEqual({ status: "not_found" });
+    expect((await other.listPlans()).map((p) => p.name)).toEqual(["Other packet"]);
+
+    // The owner cannot reach theirs either, and cannot attach a mark to their task through the owner's own plan.
+    expect((await call("GET", `/api/homework/plans/${theirs.plan.id}`)).status).toBe(404);
+    expect((await call("PUT", `/api/homework/plans/${theirs.plan.id}/marks`, { taskId: theirs.tasks[0]!.id, day: "2026-12-08", value: "x" })).status).toBe(404);
+    expect((await call("PUT", `/api/homework/plans/${mine.plan.id}/marks`, { taskId: theirs.tasks[0]!.id, day: "2026-12-08", value: "x" })).status).toBe(404);
+    const names = ((await (await call("GET", "/api/homework/plans")).json()) as { plans: { name: string }[] }).plans.map((p) => p.name);
+    expect(names).not.toContain("Other packet");
+
+    // Nothing of the owner's was changed.
+    const detail = await detailOf(mine.plan.id);
+    expect(detail.plan.name).toBe("Owner packet");
+    expect(detail.marks).toEqual([{ taskId: mine.tasks[0]!.id, day: "2026-12-08", value: "A made-up book" }]);
+  });
+
+  it("[AC-HWK-01.2][AC-HWK-01.4][AC-HWK-01.6] the database itself refuses a plan, task or mark that breaks the rules, even if the code were wrong", async () => {
+    const owner = (await testQuery("SELECT id FROM users WHERE email = $1", [TEST_SETTINGS.OWNER_EMAIL])).rows[0].id as string;
+    const plan = (day: string, due: string, mask: number) => testQuery("INSERT INTO homework_plans (user_id, name, start_date, due_date, weekday_mask) VALUES ($1, 'Rules', $2, $3, $4)", [owner, day, due, mask]);
+    await expect(plan("2026-12-10", "2026-12-09", 62)).rejects.toThrow(/check constraint/); // due before start
+    await expect(plan("2026-01-01", "2027-01-02", 62)).rejects.toThrow(/check constraint/); // 367 days
+    await expect(plan("2026-12-07", "2026-12-18", 0)).rejects.toThrow(/check constraint/); // no weekday
+    await expect(plan("2026-12-07", "2026-12-18", 128)).rejects.toThrow(/check constraint/); // a weekday that does not exist
+    await expect(plan("2026-12-07", "2026-12-07", 62)).resolves.toBeDefined(); // a one-day plan is fine
+
+    const planId = (await testQuery("SELECT id FROM homework_plans WHERE name = 'Rules' LIMIT 1")).rows[0].id as string;
+    const task = (kind: string, options: string[] | null, position: number) =>
+      testQuery("INSERT INTO homework_tasks (plan_id, user_id, position, title, kind, options) VALUES ($1, $2, $3, 'T', $4, $5)", [planId, owner, position, kind, options]);
+    await expect(task("choice", ["Only one"], 0)).rejects.toThrow(/check constraint/);
+    await expect(task("title", ["a", "b"], 0)).rejects.toThrow(/check constraint/);
+    await expect(task("choice", null, 0)).rejects.toThrow(/check constraint/);
+    await expect(task("choice", Array.from({ length: 13 }, (_, i) => `o${i}`), 0)).rejects.toThrow(/check constraint/);
+    await expect(task("title", null, 0)).resolves.toBeDefined();
+    await expect(task("title", null, 0)).rejects.toThrow(/unique constraint/); // the same position twice
+
+    const taskId = (await testQuery("SELECT id FROM homework_tasks WHERE plan_id = $1 LIMIT 1", [planId])).rows[0].id as string;
+    const mark = (value: string) => testQuery("INSERT INTO homework_marks (task_id, plan_id, user_id, day, value) VALUES ($1, $2, $3, '2026-12-07', $4)", [taskId, planId, owner, value]);
+    await expect(mark("x".repeat(121))).rejects.toThrow(/check constraint/);
+    await expect(mark("")).rejects.toThrow(/check constraint/);
+    await expect(mark("fine")).resolves.toBeDefined();
+    await expect(mark("again")).rejects.toThrow(/unique constraint|duplicate key/); // one mark per task per day
+  });
+});
