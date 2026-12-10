@@ -31,6 +31,7 @@ const ImportHealthPage = lazy(() => import("./pages/health/ImportHealthPage").th
 // The Homework screens load when they are opened, so they stay out of the first screen (OPS-10 budget).
 const HomeworkPage = lazy(() => import("./pages/homework/HomeworkPage").then((m) => ({ default: m.HomeworkPage })));
 const NewPlanPage = lazy(() => import("./pages/homework/NewPlanPage").then((m) => ({ default: m.NewPlanPage })));
+const CopyPlanPage = lazy(() => import("./pages/homework/CopyPlanPage").then((m) => ({ default: m.CopyPlanPage })));
 const PlanPage = lazy(() => import("./pages/homework/PlanPage").then((m) => ({ default: m.PlanPage })));
 const MileageStatsPage = lazy(() => import("./pages/car/MileageStatsPage").then((m) => ({ default: m.MileageStatsPage })));
 
@@ -71,6 +72,7 @@ export function App() {
         {!demo && <Route path="car/import" element={<ImportMileagePage />} />}
         <Route path="homework" element={<Suspense fallback={<Skeleton lines={4} />}><HomeworkPage /></Suspense>} />
         <Route path="homework/new" element={<Suspense fallback={<Skeleton lines={4} />}><NewPlanPage /></Suspense>} />
+        <Route path="homework/:id/copy" element={<Suspense fallback={<Skeleton lines={4} />}><CopyPlanPage /></Suspense>} />
         <Route path="homework/:id" element={<Suspense fallback={<Skeleton lines={4} />}><PlanPage /></Suspense>} />
         {!demo && <Route path="groceries" element={<GroceriesPage />} />}
         {!demo && <Route path="more" element={<More />} />}

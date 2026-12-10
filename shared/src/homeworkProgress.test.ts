@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addDays } from "./homework";
-import { homeworkProgress, type ProgressMark } from "./homeworkProgress";
+import { homeworkProgress, summarizeProgress, type ProgressMark } from "./homeworkProgress";
 
 // Synthetic plans only. 2026-12-07 is a Monday. The plan runs Monday to Friday, two weeks, with two tasks (ids 1 and 2).
 const PLAN = { startDate: "2026-12-07", dueDate: "2026-12-18", weekdays: [1, 2, 3, 4, 5] };
@@ -148,5 +148,26 @@ describe("properties", () => {
         expect(run(today, a, off.concat("2026-12-10")).owed.length).toBeLessThanOrEqual(run(today, a, off).owed.length);
       }),
     );
+  });
+});
+
+describe("the counts in the plans list", () => {
+  const counts = (today: string, marks: ProgressMark[] = []) => summarizeProgress(PLAN.dueDate, run(today, marks), today);
+
+  it("[AC-HWK-03.3] a plan due today is still current, one due yesterday is finished, and one not started yet is current", () => {
+    expect(counts("2026-12-18").finished).toBe(false);
+    expect(counts("2026-12-19").finished).toBe(true);
+    expect(counts("2026-12-01").finished).toBe(false);
+  });
+
+  it("[AC-HWK-03.3] counts the days done, made up and still owed, and they match the plan's own progress", () => {
+    const marks = [...done("2026-12-07"), ...done("2026-12-08", "2026-12-10")];
+    expect(counts("2026-12-11", marks)).toEqual({ finished: false, done: 1, madeUp: 1, owed: 2 });
+    const p = run("2026-12-11", marks);
+    expect([p.owed.length, p.madeUp.length]).toEqual([2, 1]);
+  });
+
+  it("[AC-HWK-03.3] a finished plan keeps what is still owed, and a plan with nothing marked owes every covered day", () => {
+    expect(counts("2026-12-30")).toEqual({ finished: true, done: 0, madeUp: 0, owed: 10 });
   });
 });

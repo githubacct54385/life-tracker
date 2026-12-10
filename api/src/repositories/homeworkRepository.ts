@@ -36,13 +36,25 @@ export interface NewPlan {
   weekdays: number[];
 }
 
+export interface PlanFacts {
+  taskIds: { planId: number; taskId: number }[];
+  offDays: { planId: number; day: string }[];
+  marks: (HomeworkMark & { planId: number })[];
+}
+
 /** SQL for homework plans (HWK-01). No business rules: those live in services/homeworkService.ts. Every query is for the request's person. */
 export interface HomeworkRepository {
   /** The person's plans, latest due date first. */
   listPlans(): Promise<HomeworkPlan[]>;
   countPlans(): Promise<number>;
+  /** Every task id, break and mark of every plan of the person, for the counts in the plans list (three queries, not three per plan). */
+  listPlanFacts(): Promise<PlanFacts>;
   /** Makes a plan with its tasks, all in one step: either everything is stored or nothing is. Returns the new plan's id. */
   insertPlan(plan: NewPlan, tasks: TaskInput[]): Promise<number>;
+  /** Makes a new plan from the tasks of `sourceId`, in their order, with their options and nothing else (no marks, no breaks). One step: all or nothing. Undefined when the source is not this person's. */
+  copyPlan(sourceId: number, plan: NewPlan): Promise<number | undefined>;
+  /** Removes the plan with its tasks, breaks and marks. False when there is no such plan for this person. */
+  deletePlan(planId: number): Promise<boolean>;
   findPlan(planId: number): Promise<HomeworkPlan | undefined>;
   /** Undefined when there is no such plan for this person. */
   renamePlan(planId: number, name: string): Promise<HomeworkPlan | undefined>;
@@ -113,6 +125,46 @@ export const homeworkRepository: HomeworkRepository = {
       }
       return planId;
     });
+  },
+
+  async listPlanFacts() {
+    const userId = currentUserId();
+    const pool = getPool();
+    const [tasks, offDays, marks] = await Promise.all([
+      pool.query<{ plan_id: string; id: string }>("SELECT plan_id, id FROM homework_tasks WHERE user_id = $1", [userId]),
+      pool.query<{ plan_id: string; day: string }>("SELECT plan_id, day::text AS day FROM homework_off_days WHERE user_id = $1", [userId]),
+      pool.query<MarkRow & { plan_id: string }>("SELECT plan_id, task_id, day::text AS day, value, done_on::text AS done_on FROM homework_marks WHERE user_id = $1", [userId]),
+    ]);
+    return {
+      taskIds: tasks.rows.map((r) => ({ planId: Number(r.plan_id), taskId: Number(r.id) })),
+      offDays: offDays.rows.map((r) => ({ planId: Number(r.plan_id), day: r.day })),
+      marks: marks.rows.map((r) => ({ planId: Number(r.plan_id), ...toMark(r) })),
+    };
+  },
+
+  async copyPlan(sourceId, plan) {
+    const userId = currentUserId();
+    return inTransaction(async (client) => {
+      const source = await client.query("SELECT 1 FROM homework_plans WHERE id = $1 AND user_id = $2", [sourceId, userId]);
+      if ((source.rowCount ?? 0) === 0) return undefined;
+      const inserted = await client.query<{ id: string }>(
+        "INSERT INTO homework_plans (user_id, name, start_date, due_date, weekday_mask) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+        [userId, plan.name, plan.startDate, plan.dueDate, weekdaysToMask(plan.weekdays)],
+      );
+      const planId = Number(inserted.rows[0]!.id);
+      await client.query(
+        `INSERT INTO homework_tasks (plan_id, user_id, position, title, kind, options)
+         SELECT $1, user_id, position, title, kind, options FROM homework_tasks WHERE plan_id = $2 AND user_id = $3 ORDER BY position`,
+        [planId, sourceId, userId],
+      );
+      return planId;
+    });
+  },
+
+  async deletePlan(planId) {
+    // The tasks, breaks and marks go with the plan (ON DELETE CASCADE).
+    const removed = await getPool().query("DELETE FROM homework_plans WHERE id = $1 AND user_id = $2", [planId, currentUserId()]);
+    return (removed.rowCount ?? 0) > 0;
   },
 
   async findPlan(planId) {

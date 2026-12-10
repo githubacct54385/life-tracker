@@ -66,6 +66,30 @@ export function fakeHomeworkRepo(): HomeworkRepository & { as(userId: number): v
       }
       return row.id;
     },
+    async listPlanFacts() {
+      return {
+        taskIds: tasks.filter((t) => t.userId === user).map((t) => ({ planId: t.planId, taskId: t.id })),
+        offDays: off.filter((o) => o.userId === user).map((o) => ({ planId: o.planId, day: o.day })),
+        marks: marks.filter((m) => m.userId === user).map(({ planId, taskId, day, value, doneOn }) => ({ planId, taskId, day, value, doneOn })),
+      };
+    },
+    async copyPlan(sourceId, plan) {
+      if (!mine(sourceId)) return undefined;
+      const row: PlanRow = { id: nextPlan++, userId: user, name: plan.name, startDate: plan.startDate, dueDate: plan.dueDate, mask: weekdaysToMask(plan.weekdays) };
+      plans.push(row);
+      for (const source of planTasks(sourceId)) {
+        const id = nextTask++;
+        tasks.push({ id, planId: row.id, userId: user, position: source.position, task: { ...source.task, id } as HomeworkTask });
+      }
+      return row.id;
+    },
+    async deletePlan(planId) {
+      const index = plans.findIndex((p) => p.id === planId && p.userId === user);
+      if (index < 0) return false;
+      plans.splice(index, 1);
+      for (const list of [tasks, marks, off]) for (let i = list.length - 1; i >= 0; i--) if (list[i]!.planId === planId) list.splice(i, 1);
+      return true;
+    },
     async findPlan(planId) {
       const row = mine(planId);
       return row && toPlan(row);

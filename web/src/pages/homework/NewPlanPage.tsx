@@ -7,6 +7,7 @@ import { FailureText } from "../../ui/FailureText";
 import { useBusy } from "../../ui/useBusy";
 import { todayLocal } from "../giving/giftFormat";
 import { Page } from "../Page";
+import { PLAN_PROBLEMS } from "./homeworkFormat";
 
 const inputClass = "w-full rounded-xl border border-line bg-card px-3 py-3 text-lg text-ink";
 const label = "block font-bold text-ink";
@@ -17,12 +18,6 @@ interface DraftTask {
   title: string;
   options: string;
 }
-
-const PROBLEMS = {
-  bad_dates: "The due date cannot be before the start date.",
-  too_long: `A plan can last at most ${HOMEWORK_LIMITS.maxSpanDays} days.`,
-  no_days: "No day is covered. Pick a weekday that falls between the start and due dates.",
-} as const;
 
 /** The task as the server wants it, or a sentence saying what is wrong with it. */
 function toTask(draft: DraftTask, position: number): TaskInput | string {
@@ -57,7 +52,7 @@ export function NewPlanPage({ today = todayLocal() }: { today?: string } = {}) {
     event.preventDefault();
     if (!name.trim()) return setProblem("Give the plan a name.");
     const shape = checkPlanShape({ startDate, dueDate, weekdays });
-    if (shape) return setProblem(PROBLEMS[shape]);
+    if (shape) return setProblem(PLAN_PROBLEMS[shape]);
     const built = tasks.map((t, i) => toTask(t, i + 1));
     const bad = built.find((t): t is string => typeof t === "string");
     if (bad) return setProblem(bad);

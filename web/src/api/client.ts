@@ -254,6 +254,16 @@ export function createClient(
       if (error === "plan_limit" || error === "invalid_plan") return { status: error };
       throw new ApiError(response.status);
     },
+    async copyHomeworkPlan(sourceId, request) {
+      const response = await send(`/api/homework/plans/${sourceId}/copy`, jsonBody("POST", request), [400, 409]);
+      if (response.status === 201) return { status: "created", detail: planDetailSchema.parse(await response.json()) };
+      const { error } = await errorOf(response);
+      if (error === "plan_limit" || error === "invalid_plan") return { status: error };
+      throw new ApiError(response.status);
+    },
+    async deleteHomeworkPlan(id) {
+      await send(`/api/homework/plans/${id}`, { method: "DELETE" });
+    },
     async getHomeworkPlan(id) {
       return planDetailSchema.parse(await request(`/api/homework/plans/${id}`));
     },

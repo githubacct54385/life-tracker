@@ -271,3 +271,155 @@ describe("the day a mark was recorded (HWK-02)", () => {
   });
 });
 
+
+describe("copying a plan", () => {
+  const dates = { name: "Spring packet", startDate: "2027-01-04", dueDate: "2027-01-15", weekdays: [1, 2, 3, 4, 5] };
+
+  async function markedPlan() {
+    const ctx = setup();
+    const detail = await ctx.create();
+    const [book, board] = detail.tasks;
+    await ctx.service.setMark(detail.plan.id, { taskId: book!.id, day: "2026-12-07", value: "Charlotte's Web" }, LA);
+    await ctx.service.setMark(detail.plan.id, { taskId: board!.id, day: "2026-12-07", value: "Math" }, LA);
+    await ctx.service.setMark(detail.plan.id, { taskId: book!.id, day: "2026-12-08", value: "Chapter 2" }, LA);
+    await ctx.service.setMark(detail.plan.id, { taskId: board!.id, day: "2026-12-08", value: "Reading" }, LA);
+    await ctx.service.setOffDay(detail.plan.id, "2026-12-14", true);
+    return { ...ctx, detail };
+  }
+
+  it("[AC-HWK-03.1] brings the tasks and choice options across in order, with new ids, and no marks, no breaks and nothing owed", async () => {
+    const { service, detail } = await markedPlan();
+    const outcome = await service.copyPlan(detail.plan.id, dates);
+    if (outcome.status !== "created") throw new Error(outcome.status);
+    expect(outcome.detail.plan).toMatchObject(dates);
+    expect(outcome.detail.plan.id).not.toBe(detail.plan.id);
+    expect(outcome.detail.tasks.map(({ kind, title, options }) => ({ kind, title, options }))).toEqual(detail.tasks.map(({ kind, title, options }) => ({ kind, title, options })));
+    expect(outcome.detail.tasks[1]).toMatchObject({ options: ["Reading", "Writing", "Math"] });
+    expect(outcome.detail.tasks.map((t) => t.id)).not.toEqual(detail.tasks.map((t) => t.id));
+    expect(outcome.detail.marks).toEqual([]);
+    expect(outcome.detail.offDays).toEqual([]);
+    // the original is untouched
+    const original = (await service.getPlan(detail.plan.id))!;
+    expect(original.marks).toHaveLength(4);
+    expect(original.offDays).toEqual(["2026-12-14"]);
+    const copy = (await service.listPlans(LA)).find((p) => p.id === outcome.detail.plan.id)!;
+    expect(copy).toMatchObject({ done: 0, madeUp: 0, owed: 0, finished: false });
+  });
+
+  it("[AC-HWK-03.1] the copy's own dates and weekdays are used, not the original's", async () => {
+    const { service, detail } = await markedPlan();
+    const outcome = await service.copyPlan(detail.plan.id, { name: "Short", startDate: "2027-02-01", dueDate: "2027-02-05", weekdays: [2, 4] });
+    expect(outcome.status === "created" && outcome.detail.plan).toMatchObject({ startDate: "2027-02-01", dueDate: "2027-02-05", weekdays: [2, 4] });
+  });
+
+  it("[AC-HWK-03.1] bad dates or a pattern with no covered day are refused as in a new plan, and no plan is created", async () => {
+    const { service, repo, detail } = await markedPlan();
+    expect(await service.copyPlan(detail.plan.id, { ...dates, startDate: "2027-01-15", dueDate: "2027-01-04" })).toEqual({ status: "invalid_plan", reason: "bad_dates" });
+    expect(await service.copyPlan(detail.plan.id, { ...dates, startDate: "2027-01-04", dueDate: "2027-01-05", weekdays: [0, 6] })).toEqual({ status: "invalid_plan", reason: "no_days" });
+    expect(repo.plans).toHaveLength(1);
+  });
+
+  it("[AC-HWK-03.1] with the most plans already made it is refused, and there are still that many", async () => {
+    const { service, repo, detail } = await markedPlan();
+    for (let i = 1; i < HOMEWORK_LIMITS.maxPlans; i++) await service.createPlan(request({ name: `Plan ${i}` }));
+    expect(repo.plans).toHaveLength(HOMEWORK_LIMITS.maxPlans);
+    expect(await service.copyPlan(detail.plan.id, dates)).toEqual({ status: "plan_limit" });
+    expect(repo.plans).toHaveLength(HOMEWORK_LIMITS.maxPlans);
+  });
+
+  it("[AC-HWK-03.2] another person's plan, or one that does not exist, is not found, and nothing is created", async () => {
+    const { service, repo, detail } = await markedPlan();
+    repo.as(2);
+    expect(await service.copyPlan(detail.plan.id, dates)).toEqual({ status: "not_found" });
+    expect(await service.copyPlan(9999, dates)).toEqual({ status: "not_found" });
+    // not found wins even when the dates are bad, so a refusal never confirms that someone else's plan exists
+    expect(await service.copyPlan(detail.plan.id, { ...dates, startDate: "2027-01-15", dueDate: "2027-01-04" })).toEqual({ status: "not_found" });
+    expect(repo.plans).toHaveLength(1);
+    expect(repo.tasks).toHaveLength(2);
+  });
+});
+
+describe("the plans list", () => {
+  it("[AC-HWK-03.3] current plans come first (soonest due first), then finished plans (latest due first)", async () => {
+    const { service, create } = setup();
+    const lateFinished = await create({ name: "Finished late", startDate: "2026-11-02", dueDate: "2026-12-08" });
+    const earlyFinished = await create({ name: "Finished early", startDate: "2026-10-05", dueDate: "2026-10-30" });
+    const dueToday = await create({ name: "Due today", startDate: "2026-12-01", dueDate: "2026-12-09" });
+    const later = await create({ name: "Due later", startDate: "2026-12-07", dueDate: "2026-12-31" });
+    const notStarted = await create({ name: "Not started", startDate: "2027-01-04", dueDate: "2027-01-15" });
+    const list = await service.listPlans(LA);
+    expect(list.map((p) => p.id)).toEqual([dueToday, later, notStarted, lateFinished, earlyFinished].map((d) => d.plan.id));
+    expect(list.map((p) => p.finished)).toEqual([false, false, false, true, true]);
+  });
+
+  it("[AC-HWK-03.3] each plan shows how many days were done, made up and are still owed, matching its own page", async () => {
+    const { repo, create } = setup();
+    const onMonday = createHomeworkService(repo, { now: () => new Date("2026-12-07T18:00:00Z") });
+    const onWednesday = createHomeworkService(repo, { now: () => NOW });
+    const detail = await create(); // Mon 7 to Fri 18 Dec, two tasks
+    const fill = (service: typeof onMonday, day: string) =>
+      Promise.all(detail.tasks.map((t) => service.setMark(detail.plan.id, { taskId: t.id, day, value: t.kind === "choice" ? "Math" : "Chapter" }, LA)));
+    await fill(onMonday, "2026-12-07"); // Monday, ticked on Monday: done
+    // Tuesday is never ticked: owed. Wednesday is today and not ticked yet: neither owed nor done.
+    expect((await onWednesday.listPlans(LA))[0]).toMatchObject({ done: 1, madeUp: 0, owed: 1, finished: false });
+    await fill(onWednesday, "2026-12-08"); // Tuesday ticked on Wednesday: made up
+    const [plan] = await onWednesday.listPlans(LA);
+    expect(plan).toMatchObject({ done: 1, madeUp: 1, owed: 0 });
+    const page = (await onWednesday.getPlan(detail.plan.id))!;
+    expect(page.marks).toHaveLength(4);
+  });
+
+  it("[AC-HWK-03.3] a plan due on the 9th is current in Los Angeles that evening, finished in Auckland, and the setting moves it between the groups", async () => {
+    const { service, create } = setup();
+    await create({ name: "Due the 9th", startDate: "2026-12-01", dueDate: "2026-12-09" });
+    await create({ name: "Due the 18th" });
+    expect((await service.listPlans(LA)).map((p) => [p.name, p.finished])).toEqual([["Due the 9th", false], ["Due the 18th", false]]);
+    expect((await service.listPlans(AUCKLAND)).map((p) => [p.name, p.finished])).toEqual([["Due the 18th", false], ["Due the 9th", true]]);
+  });
+
+  it("[AC-HWK-03.3] a finished plan is never removed and can still be opened with all its marks", async () => {
+    const { service, create } = setup();
+    const old = await create({ name: "Old packet", startDate: "2026-11-02", dueDate: "2026-11-13" });
+    await service.setMark(old.plan.id, { taskId: old.tasks[0]!.id, day: "2026-11-02", value: "Chapter 1" }, LA);
+    expect((await service.listPlans(LA)).map((p) => p.name)).toEqual(["Old packet"]);
+    expect((await service.getPlan(old.plan.id))!.marks).toHaveLength(1);
+  });
+
+  it("[AC-HWK-03.3] a made-up day is counted as made up, not done and not owed", async () => {
+    const { repo, create } = setup();
+    const service = createHomeworkService(repo, { now: () => new Date("2026-12-11T18:00:00Z") });
+    const detail = await create({ startDate: "2026-12-07", dueDate: "2026-12-18" });
+    const day = "2026-12-08";
+    for (const t of detail.tasks) await service.setMark(detail.plan.id, { taskId: t.id, day, value: t.kind === "choice" ? "Math" : "x" }, LA);
+    expect((await service.listPlans(LA))[0]).toMatchObject({ done: 0, madeUp: 1, owed: 3 });
+  });
+});
+
+describe("deleting a plan", () => {
+  it("[AC-HWK-03.4] removes the plan with its tasks, breaks and marks, and leaves the person's other plans alone", async () => {
+    const { service, repo, create } = setup();
+    const doomed = await create({ name: "Doomed" });
+    const kept = await create({ name: "Kept" });
+    await service.setMark(doomed.plan.id, { taskId: doomed.tasks[0]!.id, day: "2026-12-07", value: "Chapter" }, LA);
+    await service.setMark(kept.plan.id, { taskId: kept.tasks[0]!.id, day: "2026-12-07", value: "Chapter" }, LA);
+    await service.setOffDay(doomed.plan.id, "2026-12-14", true);
+    expect(await service.deletePlan(doomed.plan.id)).toBe(true);
+    expect(await service.getPlan(doomed.plan.id)).toBeUndefined();
+    expect(repo.tasks.filter((t) => t.planId === doomed.plan.id)).toEqual([]);
+    expect(repo.marks.filter((m) => m.planId === doomed.plan.id)).toEqual([]);
+    expect(repo.off.filter((o) => o.planId === doomed.plan.id)).toEqual([]);
+    expect((await service.getPlan(kept.plan.id))!.marks).toHaveLength(1);
+    expect(repo.tasks).toHaveLength(2);
+  });
+
+  it("[AC-HWK-03.4] deleting twice says not found the second time, and another person's plan is not found and stays", async () => {
+    const { service, repo, create } = setup();
+    const detail = await create();
+    repo.as(2);
+    expect(await service.deletePlan(detail.plan.id)).toBe(false);
+    repo.as(1);
+    expect(await service.getPlan(detail.plan.id)).toBeDefined();
+    expect(await service.deletePlan(detail.plan.id)).toBe(true);
+    expect(await service.deletePlan(detail.plan.id)).toBe(false);
+  });
+});

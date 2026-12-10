@@ -193,7 +193,9 @@ A plan with daily tasks for a child's homework packet, marked by the parent on t
 | The plan page lists every covered day with its tasks, marks today, and lets the parent mark, change or clear each task for each day that has come | MVP |
 | A Homework entry in More and a Home card, the same as Groceries. Not a tab | MVP |
 | Missed days (a past covered day with a task not done), an owed count at the top of the plan, a "made up on" date when a missed day is marked later (on any day, a weekend included), and a warning when the owed days are more than the covered days left before the due date. Past the due date, what is owed shows as overdue. Nothing is moved automatically (HWK-02) | MVP |
-| Copy a plan, and history (HWK-03) | Next |
+| Copy a plan: a form that starts from today with the old plan's name ("(copy)"), length and weekdays, brings across the tasks and choice options and nothing marked, no breaks, and saves nothing until the parent confirms (HWK-03) | MVP |
+| History: the list shows current plans first and finished plans (due date passed) below, each with days done, made up and owed. Plans are never removed automatically, and a finished plan can be opened and still changed (HWK-03) | MVP |
+| Delete a plan, after a confirmation. This removes its tasks, breaks and marks for good (HWK-03) | MVP |
 | Reminders | Not planned |
 
 ### 6.9 Demo mode
