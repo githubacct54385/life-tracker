@@ -16,6 +16,15 @@ import {
   guessSection,
   MAX_GROCERY_ITEMS,
   type GroceryItem,
+  type HomeworkMark,
+  type HomeworkPlan,
+  type HomeworkTask,
+  HOMEWORK_LIMITS,
+  addDays,
+  checkPlanShape,
+  coveredDays,
+  planCalendar,
+  weekdayOf,
   documentListResponseSchema,
   maintenanceDocumentSchema,
   MAX_DOCUMENT_BYTES,
@@ -128,6 +137,37 @@ function seedSpecial(): SpecialContributionRecord[] {
 }
 
 /** A made-up shopping list for the demo (AC-GRO-01.8). */
+interface HomeworkState {
+  plans: HomeworkPlan[];
+  tasks: Map<number, HomeworkTask[]>;
+  off: Map<number, string[]>;
+  marks: Map<number, HomeworkMark[]>;
+  nextPlanId: number;
+  nextTaskId: number;
+}
+const emptyHomework = (): HomeworkState => ({ plans: [], tasks: new Map(), off: new Map(), marks: new Map(), nextPlanId: 1, nextTaskId: 1 });
+
+/** One made-up plan around today: a two-week packet, weekdays only. No child is named. */
+function seedHomework(today: string): HomeworkState {
+  const state = emptyHomework();
+  const monday = addDays(today, -((weekdayOf(today) + 6) % 7));
+  const plan: HomeworkPlan = { id: 1, name: "Winter packet", startDate: addDays(monday, -7), dueDate: addDays(monday, 11), weekdays: [1, 2, 3, 4, 5] };
+  const tasks: HomeworkTask[] = [
+    { id: 1, kind: "title", title: "Book log", options: null },
+    { id: 2, kind: "choice", title: "Choice board", options: ["Reading", "Writing", "Math"] },
+  ];
+  state.plans = [plan];
+  state.tasks.set(1, tasks);
+  state.off.set(1, []);
+  state.marks.set(1, [
+    { taskId: 1, day: addDays(monday, -7), value: "A made-up picture book" },
+    { taskId: 2, day: addDays(monday, -7), value: "Reading" },
+  ]);
+  state.nextPlanId = 2;
+  state.nextTaskId = 3;
+  return state;
+}
+
 function seedGroceries(): GroceryItem[] {
   const item = (n: number, name: string, quantity: string, found = false): GroceryItem => ({
     id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
@@ -176,6 +216,7 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
   let nextWeightId = 15;
   const newestWeights = () => [...weights].sort((a, b) => (a.date < b.date ? 1 : -1));
   let groceries = seed ? [] : seedGroceries(); // the public demo has no grocery list (SET-10)
+  const homework = seedHomework(localDate(now())); // a made-up plan, also in the public demo (AC-HWK-01.8)
   let workouts = seed?.workouts ?? seedWorkouts();
   let nextWorkoutId = 4;
   let workoutGoal: number | null = seed?.workoutGoal ?? null;
@@ -416,6 +457,87 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
       return workoutGoalSchema.parse({ perWeek: workoutGoal });
     },
 
+    async listHomeworkPlans() {
+      return { plans: homework.plans.map((plan) => ({ ...plan })) };
+    },
+    async createHomeworkPlan(request) {
+      if (homework.plans.length >= HOMEWORK_LIMITS.maxPlans) return { status: "plan_limit" };
+      if (checkPlanShape(request)) return { status: "invalid_plan" };
+      const plan: HomeworkPlan = { id: homework.nextPlanId++, name: request.name, startDate: request.startDate, dueDate: request.dueDate, weekdays: [...request.weekdays].sort() };
+      const tasks = request.tasks.map((t): HomeworkTask => (t.kind === "title" ? { id: homework.nextTaskId++, kind: "title", title: t.title, options: null } : { id: homework.nextTaskId++, kind: "choice", title: t.title, options: [...t.options] }));
+      homework.plans = [...homework.plans, plan];
+      homework.tasks.set(plan.id, tasks);
+      homework.off.set(plan.id, []);
+      homework.marks.set(plan.id, []);
+      return { status: "created", detail: { plan, tasks, offDays: [], marks: [] } };
+    },
+    async getHomeworkPlan(id) {
+      const plan = homework.plans.find((p) => p.id === id);
+      if (!plan) throw new Error("Not found");
+      return { plan, tasks: homework.tasks.get(id) ?? [], offDays: homework.off.get(id) ?? [], marks: homework.marks.get(id) ?? [] };
+    },
+    async renameHomeworkPlan(id, name) {
+      const plan = homework.plans.find((p) => p.id === id);
+      if (!plan) throw new Error("Not found");
+      const renamed = { ...plan, name: name.trim() };
+      homework.plans = homework.plans.map((p) => (p.id === id ? renamed : p));
+      return renamed;
+    },
+    async addHomeworkTask(planId, input) {
+      const tasks = homework.tasks.get(planId);
+      if (!tasks) throw new Error("Not found");
+      if (tasks.length >= HOMEWORK_LIMITS.maxTasks) return { status: "task_limit" };
+      const task: HomeworkTask = input.kind === "title" ? { id: homework.nextTaskId++, kind: "title", title: input.title, options: null } : { id: homework.nextTaskId++, kind: "choice", title: input.title, options: [...input.options] };
+      homework.tasks.set(planId, [...tasks, task]);
+      return { status: "added", task };
+    },
+    async renameHomeworkTask(planId, taskId, title) {
+      const tasks = homework.tasks.get(planId) ?? [];
+      const found = tasks.find((t) => t.id === taskId);
+      if (!found) throw new Error("Not found");
+      const renamed = { ...found, title: title.trim() } as HomeworkTask;
+      homework.tasks.set(planId, tasks.map((t) => (t.id === taskId ? renamed : t)));
+      return renamed;
+    },
+    async removeHomeworkTask(planId, taskId) {
+      const tasks = homework.tasks.get(planId) ?? [];
+      if ((homework.marks.get(planId) ?? []).some((m) => m.taskId === taskId)) return "task_has_marks";
+      if (tasks.length <= 1) return "last_task";
+      homework.tasks.set(planId, tasks.filter((t) => t.id !== taskId));
+      return "removed";
+    },
+    async reorderHomeworkTasks(planId, taskIds) {
+      const tasks = homework.tasks.get(planId) ?? [];
+      const ordered = taskIds.map((id) => tasks.find((t) => t.id === id));
+      if (ordered.some((t) => !t) || ordered.length !== tasks.length) throw new Error("Not found");
+      homework.tasks.set(planId, ordered as HomeworkTask[]);
+      return ordered as HomeworkTask[];
+    },
+    async setHomeworkOffDay(planId, day, off) {
+      const plan = homework.plans.find((p) => p.id === planId);
+      if (!plan) throw new Error("Not found");
+      const offDays = homework.off.get(planId) ?? [];
+      if (!planCalendar(plan, offDays).some((d) => d.date === day && d.inPattern)) return "not_a_plan_day";
+      if (off && (homework.marks.get(planId) ?? []).some((m) => m.day === day)) return "day_has_marks";
+      homework.off.set(planId, off ? [...new Set([...offDays, day])].sort() : offDays.filter((d) => d !== day));
+      return "ok";
+    },
+    async setHomeworkMark(planId, { taskId, day, value }) {
+      const plan = homework.plans.find((p) => p.id === planId);
+      const task = (homework.tasks.get(planId) ?? []).find((t) => t.id === taskId);
+      if (!plan || !task) throw new Error("Not found");
+      if (!coveredDays(plan, homework.off.get(planId) ?? []).includes(day)) return { status: "not_a_plan_day" };
+      if (day > localDate(now())) return { status: "future_day" };
+      const others = (homework.marks.get(planId) ?? []).filter((m) => !(m.taskId === taskId && m.day === day));
+      if (value === "") {
+        homework.marks.set(planId, others);
+        return { status: "ok", mark: null };
+      }
+      if (task.kind === "choice" && !task.options.includes(value)) return { status: "bad_choice" };
+      const mark = { taskId, day, value };
+      homework.marks.set(planId, [...others, mark]);
+      return { status: "ok", mark };
+    },
     async listMaintenance() {
       return maintenanceListResponseSchema.parse({ records: newestServices() });
     },
@@ -644,7 +766,7 @@ export const DEMO_WRITES = [
   "logReading", "editReading", "deleteReading", "importReadings", "logGift", "editGift", "deleteGift", "logWeight", "editWeight", "deleteWeight",
   "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries",
   "logWorkout", "editWorkout", "deleteWorkout", "saveWorkoutGoal", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace",
-  "deleteServicePlace", "saveServiceInterval", "deleteServiceInterval", "uploadDocument", "deleteDocument", "invitePerson", "cancelInvite", "removeAccess",
+  "deleteServicePlace", "saveServiceInterval", "createHomeworkPlan", "renameHomeworkPlan", "addHomeworkTask", "renameHomeworkTask", "removeHomeworkTask", "reorderHomeworkTasks", "setHomeworkOffDay", "setHomeworkMark", "deleteServiceInterval", "uploadDocument", "deleteDocument", "invitePerson", "cancelInvite", "removeAccess",
   "restoreAccess", "deletePersonData", "deleteMyData", "decideAccessRequest", "saveSettings", "importWorkouts",
 ] as const satisfies ReadonlyArray<keyof Api>;
 

@@ -182,6 +182,19 @@ A shopping list for the store (GRO-01). One list per person, no separate runs, n
 | Duplicate check, units for quantities, share the list as text, your own walking order, recipes to list, drag and drop between sections | Later |
 | Share one live list with another person. Needs an ADR first, because people never share data (section 5) | Later |
 
+### 6.8b Homework
+
+A plan with daily tasks for a child's homework packet, marked by the parent on their own login (HWK-01). The child has no account and nothing about a child's identity is stored: the plan carries only a name the parent chooses (the form asks the parent not to type a full name). In the repo and the demo any plan is made up.
+
+| Feature | Priority |
+|---|---|
+| Make a plan: a name, a start date, a due date (up to 366 days) and a weekday pattern. Single dates can be switched off for breaks. Nothing is built in | MVP |
+| Daily tasks per plan (up to 8): a title typed each day, or a choice board of 2 to 12 options where one is picked. Add, rename, reorder and remove (a task with marks is kept) | MVP |
+| The plan page lists every covered day with its tasks, marks today, and lets the parent mark, change or clear each task for each day that has come | MVP |
+| A Homework entry in More and a Home card, the same as Groceries. Not a tab | MVP |
+| Missed days and how many are owed (HWK-02); copy a plan, and history (HWK-03) | Next |
+| Reminders | Not planned |
+
 ### 6.9 Demo mode
 
 - Reachable without login (for example `/demo`), clearly marked "Demo, fake data".

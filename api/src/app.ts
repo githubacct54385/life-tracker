@@ -23,12 +23,14 @@ import { odometerRoutes } from "./handlers/odometerHandler.js";
 import type { GiftService } from "./services/giftService.js";
 import { maintenanceRoutes } from "./handlers/maintenanceHandler.js";
 import { groceryRoutes } from "./handlers/groceryHandler.js";
+import { homeworkRoutes } from "./handlers/homeworkHandler.js";
 import { weightRoutes } from "./handlers/weightHandler.js";
 import { workoutRoutes } from "./handlers/workoutHandler.js";
 import type { OdometerService } from "./services/odometerService.js";
 import type { DocumentService } from "./services/documentService.js";
 import type { MaintenanceService } from "./services/maintenanceService.js";
 import type { GroceryService } from "./services/groceryService.js";
+import type { HomeworkService } from "./services/homeworkService.js";
 import type { WeightService } from "./services/weightService.js";
 import type { WorkoutService } from "./services/workoutService.js";
 import { unavailablePartOf } from "./http/unavailable.js";
@@ -46,6 +48,8 @@ export interface AppDeps {
   documents?: DocumentService;
   /** The grocery list (GRO-01). Without it the grocery routes answer 404. */
   groceries?: GroceryService;
+  /** Homework plans (HWK-01). Without it the homework routes answer 404. */
+  homework?: HomeworkService;
   /** Who is making the request, and the scope that limits every query to that person (SET-04). */
   people: PeopleService;
   /** Where to get Access's public keys. Defaults to the published ones; tests pass their own. */
@@ -148,6 +152,7 @@ export function createApp(deps: AppDeps): Hono<{ Bindings: AppBindings }> {
   app.route("/weight", weightRoutes(deps));
   app.route("/maintenance", maintenanceRoutes(deps));
   if (deps.groceries) app.route("/groceries", groceryRoutes({ logger: deps.logger, groceries: deps.groceries }));
+  if (deps.homework) app.route("/homework", homeworkRoutes({ logger: deps.logger, homework: deps.homework }));
 
   app.notFound((c) => c.json({ error: "not_found" }, 404));
   app.onError((error, c) => {

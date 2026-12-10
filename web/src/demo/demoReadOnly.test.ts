@@ -6,7 +6,7 @@ const NOW = new Date("2026-12-02T12:00:00");
 afterEach(dismissDemoNote);
 
 // Every other method of the interface only reads. A new method of the interface lands in neither list, and the first test fails until it is placed.
-const READS = ["health", "getAvailability", "listReadings", "listAllReadings", "listGifts", "listWeights", "listSpecialContributions", "listGroceries", "listWorkouts", "getWorkoutGoal", "listMaintenance", "listServicePlaces", "signOut", "checkSignedIn", "getSettings", "getMe", "listPeople", "getAccessForm", "requestAccess", "listAccessRequests", "listServiceIntervals", "listDocuments", "documentUrl", "documentDownloadUrl"];
+const READS = ["health", "getAvailability", "listReadings", "listAllReadings", "listGifts", "listWeights", "listSpecialContributions", "listGroceries", "listHomeworkPlans", "getHomeworkPlan", "listWorkouts", "getWorkoutGoal", "listMaintenance", "listServicePlaces", "signOut", "checkSignedIn", "getSettings", "getMe", "listPeople", "getAccessForm", "requestAccess", "listAccessRequests", "listServiceIntervals", "listDocuments", "documentUrl", "documentDownloadUrl"];
 
 describe("the read-only demo data (SET-10)", () => {
   it("[AC-SET-10.14] every method of the interface is either a read or a listed write, so a new write cannot slip through", () => {
@@ -17,7 +17,7 @@ describe("the read-only demo data (SET-10)", () => {
   it("[AC-SET-10.14] every write rejects with the demo's read-only error and changes nothing that any list shows", async () => {
     const api = createDemoApi({ now: () => NOW, readOnly: true, rolling: true });
     const snapshot = async () =>
-      JSON.stringify([await api.listAllReadings(), await api.listGifts(), await api.listSpecialContributions(), await api.listWeights(), await api.listWorkouts(), await api.getWorkoutGoal(), await api.listMaintenance(), await api.listServicePlaces(), await api.listServiceIntervals(), await api.listGroceries(), await api.listDocuments(), await api.listPeople(), await api.listAccessRequests()]);
+      JSON.stringify([await api.listAllReadings(), await api.listGifts(), await api.listSpecialContributions(), await api.listWeights(), await api.listWorkouts(), await api.getWorkoutGoal(), await api.listMaintenance(), await api.listServicePlaces(), await api.listServiceIntervals(), await api.listGroceries(), await api.listHomeworkPlans(), await api.listDocuments(), await api.listPeople(), await api.listAccessRequests()]);
     const before = await snapshot();
     for (const name of DEMO_WRITES) {
       const write = api[name] as (...args: unknown[]) => Promise<unknown>;

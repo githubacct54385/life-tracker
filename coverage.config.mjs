@@ -9,14 +9,14 @@ const settings = JSON.parse(readFileSync(path.join(here, "coverage.config.json")
 
 /** The `test.coverage` block for a package: "shared", "api", "api-int" or "web". */
 export function coverageFor(name) {
-  const thresholds = settings.thresholds[name];
-  if (!thresholds) throw new Error(`No coverage thresholds for "${name}" in coverage.config.json`);
+  if (!settings.thresholds[name]) throw new Error(`No coverage thresholds for "${name}" in coverage.config.json`);
   return {
     provider: "v8",
     include: ["src/**/*.{ts,tsx}"],
     exclude: settings.exclude.map((entry) => entry.pattern.replace(/^(web|api|shared)\//, "")),
     reporter: ["text-summary", "json-summary", "html"],
     reportsDirectory: `coverage/${name}`,
-    thresholds: { lines: thresholds.lines, branches: thresholds.branches },
+    // No `thresholds` here on purpose: coverage is reported, never enforced, so a dip in the number cannot block a merge. The numbers in
+    // coverage.config.json are still shown in the CI summary and the badges as the level to stay near.
   };
 }

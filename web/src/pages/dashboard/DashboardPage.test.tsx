@@ -169,6 +169,31 @@ describe("Dashboard", () => {
     expect(screen.queryByRole("region", { name: "Groceries" })).toBeNull();
   });
 
+  it("[AC-HWK-01.1] shows a Homework card with the plan that is running today, and it opens that plan", async () => {
+    open(createDemoApi({ now: () => new Date(2026, 11, 9, 12) }), "2026-12-09");
+    const card = await tile("Homework");
+    expect(within(card).getByText("Winter packet")).toBeTruthy();
+    expect(within(card).getByText(/Due Dec 18, 2026/)).toBeTruthy();
+    expect(within(card).getByRole("link", { name: "Homework" }).getAttribute("href")).toBe("/homework/1");
+  });
+
+  it("[AC-HWK-01.1] the Homework card says how many plans there are when none is running today, and opens the list", async () => {
+    open(createDemoApi({ now: () => new Date(2026, 11, 9, 12) }), "2027-03-01");
+    const card = await tile("Homework");
+    expect(within(card).getByText("1 plan")).toBeTruthy();
+    expect(within(card).getByRole("link", { name: "Homework" }).getAttribute("href")).toBe("/homework");
+  });
+
+  it("[AC-HWK-01.1] hides the Homework card when there are no plans or the plans cannot be loaded", async () => {
+    open({ ...createDemoApi(), listHomeworkPlans: async () => ({ plans: [] }) } as Api);
+    expect(await within(await tile("Weight")).findByText("173.6 lb")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Homework" })).toBeNull();
+    cleanup();
+    open({ ...createDemoApi(), listHomeworkPlans: () => Promise.reject(new Error("down")) } as Api);
+    expect(await within(await tile("Weight")).findByText("173.6 lb")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Homework" })).toBeNull();
+  });
+
   it("[AC-GRO-01.9] hides the Groceries card when the list cannot be loaded, and the other tiles still show", async () => {
     const api = { ...createDemoApi(), listGroceries: () => Promise.reject(new Error("down")) } as Api;
     open(api);

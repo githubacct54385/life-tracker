@@ -96,6 +96,11 @@ For the technical list, run `pnpm tests:list`. For what only a person can check,
 - The grocery list fits every screen size, and every tap target is big enough. <!-- AC-GRO-01.7 -->
 - With no signal the list opens from the saved copy, changes show at once, and they reach the server when the signal returns. <!-- AC-GRO-02.1 AC-GRO-02.2 AC-GRO-02.3 AC-GRO-02.7 -->
 
+## Homework (HWK-01)
+
+- A plan is made with a name, dates, the days of the week and two tasks. A break day is switched off and back on, and a day that already has marks refuses to switch off. Today is marked with a typed title and a picked choice, and both are still there after a reload. The Home card and the list show the plan. The server refuses a pick that is not on the choice board, and a plan that is not there answers "not found". <!-- AC-HWK-01.1 AC-HWK-01.2 AC-HWK-01.3 AC-HWK-01.4 AC-HWK-01.5 AC-HWK-01.6 AC-HWK-01.7 AC-HWK-01.9 -->
+- The three Homework screens fit every screen size, every tap target is big enough, they pass the accessibility check in light and dark, and the new plan form and the plan page work by keyboard. <!-- AC-HWK-01.9 -->
+
 ## People and sign-in (SET-05, SET-07, SET-08, SET-09, SET-10, SET-11)
 
 - The owner opens Settings, then Admin, invites a person by Google email, and gets a short message to copy that names the site, the email and the 14 days. The person signs in with Google in their own window (a pretend Google on the same computer, checked like the real one), is taken into the app, and shows in the owner's list as a signed-in user with the invitation used up. Removing their access blocks their very next request, restoring it lets them back in. <!-- AC-SET-08.2 AC-SET-08.3 AC-SET-08.4 AC-SET-08.6 AC-SET-07.1 -->

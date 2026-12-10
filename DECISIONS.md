@@ -546,3 +546,15 @@ Nothing else is kept. No health, mileage, giving, document or account data is sa
 **Rolling back** is a new Release of a fix or a revert, never an automatic migration rollback (see ADR-0004 and docs/setup.md).
 
 **Not chosen.** Semantic version numbers (a decision on every release for no benefit here), a committed `CHANGELOG.md` (needs write access to `main`), and a plain-English summary written by hand for each release (it would drift from what shipped).
+
+## ADR-0029: Homework plans store only what the parent types about the plan
+
+**Decision.** HWK-01 adds four tables, each with `user_id`: `homework_plans` (name, start and due dates, weekday pattern), `homework_tasks`, `homework_off_days` and `homework_marks` (what was typed or picked for a task on a day). All four are in `PERSON_TABLES`, so "Delete my data" and an admin's delete remove them, children first.
+
+**What is not stored.** No child's name, birthdate, photo or school. There is no child record and no child login: the parent marks work on their own account. The plan form tells the parent to use a nickname or a plan name, because a free-text field cannot be checked for a real name.
+
+**Dates.** Plan and mark dates are plain dates with no time zone. "Today" and "this day has not come yet" use the person's time zone setting, sent with each request (SET-08).
+
+**Rules held in the database as well as the service.** Due date not before start, at most 365 days between them (366 days inclusive), a weekday pattern of 1 to 127, a choice board of 2 to 12 options, one mark per task per day, one position per task in a plan. Two quick taps on the same day make one mark (an upsert on the task and day).
+
+**Why.** The owner wants the parent to track a child's packet without the app holding anything that identifies the child. Everything else follows ADR-0026: one person's plans are invisible to another, and a plan id from someone else answers "not found".

@@ -34,6 +34,10 @@ const server = inject("postgres");
 
 /** One row for a person in each table. A table that is added to PERSON_TABLES must be added here too, and the first test fails until it is. */
 const SEEDS: Record<(typeof PERSON_TABLES)[number], string> = {
+  homework_plans: "INSERT INTO homework_plans (user_id, name, start_date, due_date, weekday_mask) VALUES ($1, 'Sample packet', '2026-12-07', '2026-12-18', 62)",
+  homework_tasks: "INSERT INTO homework_tasks (plan_id, user_id, position, title, kind) SELECT id, user_id, 0, 'Book log', 'title' FROM homework_plans WHERE user_id = $1::bigint",
+  homework_off_days: "INSERT INTO homework_off_days (plan_id, user_id, day) SELECT id, user_id, '2026-12-09' FROM homework_plans WHERE user_id = $1::bigint",
+  homework_marks: "INSERT INTO homework_marks (task_id, plan_id, user_id, day, value) SELECT id, plan_id, user_id, '2026-12-08', 'A made-up book' FROM homework_tasks WHERE user_id = $1::bigint",
   grocery_items: "INSERT INTO grocery_items (id, user_id, name, section) VALUES (gen_random_uuid(), $1, 'Milk', 'Dairy and eggs')",
   maintenance_documents:
     "INSERT INTO maintenance_documents (record_id, object_key, content_type, bytes, user_id) SELECT id, $1::bigint::text || '/' || gen_random_uuid()::text, 'application/pdf', 10, $1::bigint FROM maintenance_records WHERE user_id = $1::bigint",

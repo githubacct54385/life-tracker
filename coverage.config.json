@@ -1,5 +1,5 @@
 {
-  "_about": "Coverage settings for every package (OPS-09). The minimums are today's real numbers, rounded down. Raise them when coverage rises; never lower one to make CI pass. A file that cannot sensibly be covered is excluded below with a reason, not hidden by a lower minimum.",
+  "_about": "Coverage settings for every package (OPS-09). The minimums are today's real numbers, rounded down. They are reported in the CI summary and the badges but CI does not fail below them (owner decision, 2026-12-10: the owner picks the test cases, so a percentage gate adds little). Raise them when coverage rises. A file that cannot sensibly be covered is excluded below with a reason, not hidden by a lower minimum.",
   "thresholds": {
     "shared": {
       "lines": 99,
