@@ -115,7 +115,16 @@ export const planSchema = z.object({
 });
 export type HomeworkPlan = z.infer<typeof planSchema>;
 
-export const planListResponseSchema = z.object({ plans: z.array(planSchema) });
+/** A plan in the list (HWK-03): the plan, whether it is finished (its due date has passed), and how many of its days were done, made up and are still owed. */
+export const planSummarySchema = planSchema.extend({
+  finished: z.boolean(),
+  done: z.number().int().min(0),
+  madeUp: z.number().int().min(0),
+  owed: z.number().int().min(0),
+});
+export type HomeworkPlanSummary = z.infer<typeof planSummarySchema>;
+
+export const planListResponseSchema = z.object({ plans: z.array(planSummarySchema) });
 export type PlanListResponse = z.infer<typeof planListResponseSchema>;
 
 /** A task as the screens see it. A title task has no options, a choice board always has them. */
@@ -125,7 +134,8 @@ export const taskSchema = z.discriminatedUnion("kind", [
 ]);
 export type HomeworkTask = z.infer<typeof taskSchema>;
 
-export const markSchema = z.object({ taskId: z.number().int().positive(), day: isoDateSchema, value: z.string().min(1).max(HOMEWORK_LIMITS.markValue) });
+/** A mark: the value for a task on `day`, and `doneOn`, the day it was recorded (a later day than `day` means it was made up). */
+export const markSchema = z.object({ taskId: z.number().int().positive(), day: isoDateSchema, value: z.string().min(1).max(HOMEWORK_LIMITS.markValue), doneOn: isoDateSchema });
 export type HomeworkMark = z.infer<typeof markSchema>;
 
 export const planDetailSchema = z.object({

@@ -10,7 +10,7 @@ const TASKS = [
   { id: 11, kind: "title", title: "Book log", options: null },
   { id: 12, kind: "choice", title: "Choice board", options: ["Reading", "Writing"] },
 ];
-const DETAIL = { plan: PLAN, tasks: TASKS, offDays: [], marks: [{ taskId: 11, day: "2026-12-08", value: "A made-up book" }] };
+const DETAIL = { plan: PLAN, tasks: TASKS, offDays: [], marks: [{ taskId: 11, day: "2026-12-08", value: "A made-up book", doneOn: "2026-12-09" }] };
 
 type Sent = { method?: string; url: string; guard: string | null; body?: string };
 function network(sent: Sent[]): typeof fetch {
@@ -18,7 +18,13 @@ function network(sent: Sent[]): typeof fetch {
     sent.push({ method: init?.method, url: input, guard: new Headers(init?.headers).get("x-life-tracker"), body: init?.body as string | undefined });
     const key = `${init?.method} ${input}`;
     const body = init?.body ? JSON.parse(init.body as string) : {};
-    if (key === "GET /api/homework/plans") return Response.json({ plans: [PLAN] });
+    if (key === "GET /api/homework/plans") return Response.json({ plans: [{ ...PLAN, finished: false, done: 1, madeUp: 0, owed: 2 }] });
+    if (key === "POST /api/homework/plans/7/copy") {
+      if (body.name === "Bad") return Response.json({ error: "invalid_plan", reason: "bad_dates" }, { status: 400 });
+      if (body.name === "Full") return Response.json({ error: "plan_limit" }, { status: 409 });
+      return Response.json({ ...DETAIL, plan: { ...PLAN, id: 8, name: body.name }, marks: [] }, { status: 201 });
+    }
+    if (key === "DELETE /api/homework/plans/7") return new Response(null, { status: 204 });
     if (key === "POST /api/homework/plans") {
       if (body.name === "Bad") return Response.json({ error: "invalid_plan", reason: "bad_dates" }, { status: 400 });
       if (body.name === "Full") return Response.json({ error: "plan_limit" }, { status: 409 });
@@ -37,7 +43,7 @@ function network(sent: Sent[]): typeof fetch {
     if (key === "PUT /api/homework/plans/7/marks") {
       if (body.value === "Painting") return Response.json({ error: "bad_choice" }, { status: 400 });
       if (body.day === "2026-12-10") return Response.json({ error: "future_day" }, { status: 409 });
-      return Response.json({ mark: body.value === "" ? null : { taskId: body.taskId, day: body.day, value: body.value } });
+      return Response.json({ mark: body.value === "" ? null : { taskId: body.taskId, day: body.day, value: body.value, doneOn: "2026-12-09" } });
     }
     return Response.json({ error: "not_found" }, { status: 404 });
   }) as typeof fetch;
@@ -52,6 +58,14 @@ describe("client.ts homework requests", () => {
     const make = (name: string) => api.createHomeworkPlan({ name, startDate: "2026-12-07", dueDate: "2026-12-18", weekdays: [1], tasks: [{ kind: "title", title: "T" }] });
     expect(await make("Bad")).toEqual({ status: "invalid_plan" });
     expect(await make("Full")).toEqual({ status: "plan_limit" });
+    expect((await api.listHomeworkPlans()).plans[0]).toMatchObject({ finished: false, done: 1, madeUp: 0, owed: 2 });
+    const copy = (name: string) => api.copyHomeworkPlan(7, { name, startDate: "2027-01-04", dueDate: "2027-01-15", weekdays: [1] });
+    expect(await copy("Spring packet")).toMatchObject({ status: "created", detail: { plan: { id: 8, name: "Spring packet" }, marks: [] } });
+    expect(await copy("Bad")).toEqual({ status: "invalid_plan" });
+    expect(await copy("Full")).toEqual({ status: "plan_limit" });
+    await expect(api.copyHomeworkPlan(9, { name: "Elsewhere", startDate: "2027-01-04", dueDate: "2027-01-15", weekdays: [1] })).rejects.toThrow(); // not found
+    await expect(api.deleteHomeworkPlan(7)).resolves.toBeUndefined();
+    await expect(api.deleteHomeworkPlan(9)).rejects.toThrow();
     expect((await api.getHomeworkPlan(7)).tasks).toHaveLength(2);
     await expect(api.getHomeworkPlan(8)).rejects.toThrow();
     expect((await api.renameHomeworkPlan(7, "New name")).name).toBe("New name");
@@ -64,7 +78,7 @@ describe("client.ts homework requests", () => {
     expect(await api.setHomeworkOffDay(7, "2026-12-11", true)).toBe("ok");
     expect(await api.setHomeworkOffDay(7, "2026-12-08", true)).toBe("day_has_marks");
     expect(await api.setHomeworkOffDay(7, "2026-12-11", false)).toBe("ok");
-    expect(await api.setHomeworkMark(7, { taskId: 11, day: "2026-12-08", value: "A made-up book" })).toEqual({ status: "ok", mark: { taskId: 11, day: "2026-12-08", value: "A made-up book" } });
+    expect(await api.setHomeworkMark(7, { taskId: 11, day: "2026-12-08", value: "A made-up book" })).toEqual({ status: "ok", mark: { taskId: 11, day: "2026-12-08", value: "A made-up book", doneOn: "2026-12-09" } });
     expect(await api.setHomeworkMark(7, { taskId: 11, day: "2026-12-08", value: "" })).toEqual({ status: "ok", mark: null });
     expect(await api.setHomeworkMark(7, { taskId: 12, day: "2026-12-08", value: "Painting" })).toEqual({ status: "bad_choice" });
     expect(await api.setHomeworkMark(7, { taskId: 11, day: "2026-12-10", value: "x" })).toEqual({ status: "future_day" });
@@ -75,11 +89,12 @@ describe("client.ts homework requests", () => {
 });
 
 describe("demo homework behaviour", () => {
-  it("[AC-HWK-01.8] starts with one made-up plan that has marks, and never calls the network", async () => {
+  it("[AC-HWK-01.8][AC-HWK-03.5] starts with a current and a finished made-up plan that have marks, and never calls the network", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const api = createDemoApi({ now: NOW });
     const { plans } = await api.listHomeworkPlans();
-    expect(plans).toHaveLength(1);
+    expect(plans.map((p) => [p.name, p.finished])).toEqual([["Winter packet", false], ["Fall reading packet", true]]);
+    expect(plans[1]).toMatchObject({ done: 7, madeUp: 1, owed: 2 });
     const detail = await api.getHomeworkPlan(plans[0]!.id);
     expect(detail.tasks.length).toBeGreaterThan(1);
     expect(detail.marks.length).toBeGreaterThan(0);
@@ -108,8 +123,45 @@ describe("demo homework behaviour", () => {
   });
 
   it("[AC-HWK-01.8] the public demo shows the made-up plan, and every homework write is listed as a demo write", async () => {
-    expect((await createDemoApi({ now: NOW, rolling: true }).listHomeworkPlans()).plans).toHaveLength(1);
-    const writes: Array<keyof Api> = ["createHomeworkPlan", "renameHomeworkPlan", "addHomeworkTask", "renameHomeworkTask", "removeHomeworkTask", "reorderHomeworkTasks", "setHomeworkOffDay", "setHomeworkMark"];
+    expect((await createDemoApi({ now: NOW, rolling: true }).listHomeworkPlans()).plans).toHaveLength(2);
+    const writes: Array<keyof Api> = ["createHomeworkPlan", "copyHomeworkPlan", "deleteHomeworkPlan", "renameHomeworkPlan", "addHomeworkTask", "renameHomeworkTask", "removeHomeworkTask", "reorderHomeworkTasks", "setHomeworkOffDay", "setHomeworkMark"];
     for (const name of writes) expect(DEMO_WRITES as readonly string[]).toContain(name);
+  });
+});
+
+describe("demo copy and delete (HWK-03)", () => {
+  const dates = { name: "Spring packet", startDate: "2026-12-14", dueDate: "2026-12-25", weekdays: [1, 2, 3, 4, 5] };
+
+  it("[AC-HWK-03.1] copies the tasks and options without marks or breaks, and refuses bad dates", async () => {
+    const api = createDemoApi({ now: NOW });
+    const made = await api.copyHomeworkPlan(1, dates);
+    if (made.status !== "created") throw new Error(made.status);
+    expect(made.detail.tasks.map((t) => [t.title, t.options])).toEqual([["Book log", null], ["Choice board", ["Reading", "Writing", "Math"]]]);
+    expect([made.detail.marks, made.detail.offDays]).toEqual([[], []]);
+    expect(made.detail.tasks.map((t) => t.id)).not.toContain(1);
+    expect((await api.getHomeworkPlan(1)).marks.length).toBeGreaterThan(0);
+    expect(await api.copyHomeworkPlan(1, { ...dates, startDate: "2026-12-25", dueDate: "2026-12-14" })).toEqual({ status: "invalid_plan" });
+    expect((await api.listHomeworkPlans()).plans).toHaveLength(3);
+  });
+
+  it("[AC-HWK-03.2] a plan that is not there is not found, and nothing is created", async () => {
+    const api = createDemoApi({ now: NOW });
+    await expect(api.copyHomeworkPlan(99, dates)).rejects.toThrow(/not found/i);
+    expect((await api.listHomeworkPlans()).plans).toHaveLength(2);
+  });
+
+  it("[AC-HWK-03.4] deleting removes the plan and leaves the others, and a second delete is not found", async () => {
+    const api = createDemoApi({ now: NOW });
+    await api.deleteHomeworkPlan(2);
+    expect((await api.listHomeworkPlans()).plans.map((p) => p.name)).toEqual(["Winter packet"]);
+    await expect(api.getHomeworkPlan(2)).rejects.toThrow();
+    await expect(api.deleteHomeworkPlan(2)).rejects.toThrow(/not found/i);
+  });
+
+  it("[AC-HWK-03.5] in the public demo copying and deleting change nothing", async () => {
+    const api = createDemoApi({ now: NOW, readOnly: true });
+    await expect(api.copyHomeworkPlan(1, dates)).rejects.toThrow();
+    await expect(api.deleteHomeworkPlan(1)).rejects.toThrow();
+    expect((await api.listHomeworkPlans()).plans).toHaveLength(2);
   });
 });

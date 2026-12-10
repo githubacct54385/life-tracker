@@ -191,7 +191,7 @@ describe("/api/homework", () => {
     const { plan, tasks } = await makePlan();
     const put = (value: string, day = "2026-12-08") => call("PUT", `/api/homework/plans/${plan.id}/marks`, { taskId: tasks[0]!.id, day, value });
     const first = await put(" A made-up book ");
-    expect([first.status, await first.json()]).toEqual([200, { mark: { taskId: tasks[0]!.id, day: "2026-12-08", value: "A made-up book" } }]);
+    expect([first.status, await first.json()]).toEqual([200, { mark: { taskId: tasks[0]!.id, day: "2026-12-08", value: "A made-up book", doneOn: "2026-12-09" } }]);
     expect((await (await put("Another made-up book")).json()).mark.value).toBe("Another made-up book");
     expect(((await (await call("GET", `/api/homework/plans/${plan.id}`)).json()) as { marks: unknown[] }).marks).toHaveLength(1);
     expect(await (await put("   ")).json()).toEqual({ mark: null });
@@ -235,6 +235,8 @@ describe("/api/homework", () => {
       ["PUT", `${base}/off-days/2026-12-09`],
       ["DELETE", `${base}/off-days/2026-12-09`],
       ["PUT", `${base}/marks`, { taskId: tasks[0]!.id, day: "2026-12-08", value: "Changed" }],
+      ["POST", `${base}/copy`, { name: "Mine now", startDate: "2027-01-04", dueDate: "2027-01-15", weekdays: [1] }],
+      ["DELETE", base],
     ];
     for (const [method, url, body] of attempts) {
       const response = await call(method, url, body);
@@ -253,5 +255,83 @@ describe("/api/homework", () => {
     const text = logged.join("\n");
     expect(text).not.toMatch(/Quokka|Wombat|Book log|Winter packet/);
     expect(logged.some((line) => line.includes("homework.plan_created"))).toBe(true);
+  });
+
+  const COPY = { name: "Spring packet", startDate: "2027-01-04", dueDate: "2027-01-15", weekdays: [1, 2, 3, 4, 5] };
+
+  it("[AC-HWK-03.1] copies a plan's tasks and options under new dates, with no marks or breaks, and leaves the original as it was", async () => {
+    const { plan, tasks } = await makePlan();
+    await call("PUT", `/api/homework/plans/${plan.id}/marks`, { taskId: tasks[0]!.id, day: "2026-12-08", value: "A made-up book" });
+    await call("PUT", `/api/homework/plans/${plan.id}/off-days/2026-12-14`);
+    const response = await call("POST", `/api/homework/plans/${plan.id}/copy`, COPY);
+    expect(response.status).toBe(201);
+    const copy = await response.json();
+    expect(copy.plan).toMatchObject(COPY);
+    expect(copy.plan.id).not.toBe(plan.id);
+    expect(copy.tasks.map((t: { title: string; options: string[] | null }) => [t.title, t.options])).toEqual([["Book log", null], ["Choice board", ["Reading", "Writing", "Math"]]]);
+    expect([copy.marks, copy.offDays]).toEqual([[], []]);
+    const original = await (await call("GET", `/api/homework/plans/${plan.id}`)).json();
+    expect([original.marks.length, original.offDays]).toEqual([1, ["2026-12-14"]]);
+  });
+
+  it("[AC-HWK-03.1] refuses a copy with bad dates (400 with the reason) or a malformed request, and nothing is created", async () => {
+    const { plan } = await makePlan();
+    const bad = await call("POST", `/api/homework/plans/${plan.id}/copy`, { ...COPY, startDate: "2027-01-15", dueDate: "2027-01-04" });
+    expect([bad.status, await bad.json()]).toEqual([400, { error: "invalid_plan", reason: "bad_dates" }]);
+    for (const body of [undefined, {}, { ...COPY, name: "  " }, { ...COPY, weekdays: [] }, { ...COPY, startDate: "2027-02-30" }]) {
+      expect((await call("POST", `/api/homework/plans/${plan.id}/copy`, body)).status, JSON.stringify(body)).toBe(400);
+    }
+    expect((await call("POST", "/api/homework/plans/0/copy", COPY)).status).toBe(400);
+    expect(repo.plans).toHaveLength(1);
+  });
+
+  it("[AC-HWK-03.1] with the most plans already made, a copy is refused with 409 and nothing is created", async () => {
+    const { plan } = await makePlan();
+    for (let i = 1; i < HOMEWORK_LIMITS.maxPlans; i++) await makePlan({ name: `Plan ${i}` });
+    const response = await call("POST", `/api/homework/plans/${plan.id}/copy`, COPY);
+    expect([response.status, await response.json()]).toEqual([409, { error: "plan_limit" }]);
+    expect(repo.plans).toHaveLength(HOMEWORK_LIMITS.maxPlans);
+  });
+
+  it("[AC-HWK-03.2] another person's plan, or a missing one, is 404 not found for a copy, and nothing is created", async () => {
+    const { plan } = await makePlan();
+    repo.as(2);
+    for (const id of [plan.id, 9999]) {
+      const response = await call("POST", `/api/homework/plans/${id}/copy`, COPY);
+      expect([response.status, await response.json()]).toEqual([404, { error: "not_found" }]);
+    }
+    expect(repo.plans).toHaveLength(1);
+  });
+
+  it("[AC-HWK-03.3] the list marks finished plans, orders current first, and counts done, made up and owed", async () => {
+    await makePlan({ name: "Old", startDate: "2026-11-02", dueDate: "2026-11-13" });
+    await makePlan({ name: "Now" });
+    const { plans } = await (await call("GET", "/api/homework/plans")).json();
+    expect(plans.map((p: { name: string; finished: boolean; done: number; madeUp: number; owed: number }) => [p.name, p.finished, p.done, p.madeUp, p.owed])).toEqual([
+      ["Now", false, 0, 0, 2],
+      ["Old", true, 0, 0, 10],
+    ]);
+    // Auckland is already the 10th, but both plans are on the same side there too; the zone header is what decides "today"
+    const auckland = await (await call("GET", "/api/homework/plans", undefined, { zone: "Pacific/Auckland" })).json();
+    expect(auckland.plans[0].owed).toBe(3);
+  });
+
+  it("[AC-HWK-03.4] deletes a plan with everything on it (204), then says not found, and keeps the other plans", async () => {
+    const doomed = await makePlan({ name: "Doomed" });
+    const kept = await makePlan({ name: "Kept" });
+    await call("PUT", `/api/homework/plans/${doomed.plan.id}/marks`, { taskId: doomed.tasks[0]!.id, day: "2026-12-08", value: "Gone soon" });
+    expect((await call("DELETE", `/api/homework/plans/${doomed.plan.id}`)).status).toBe(204);
+    expect((await call("GET", `/api/homework/plans/${doomed.plan.id}`)).status).toBe(404);
+    expect((await call("DELETE", `/api/homework/plans/${doomed.plan.id}`)).status).toBe(404);
+    expect((await call("GET", `/api/homework/plans/${kept.plan.id}`)).status).toBe(200);
+    expect(repo.marks).toEqual([]);
+    expect((await call("DELETE", "/api/homework/plans/abc")).status).toBe(400);
+  });
+
+  it("[AC-HWK-03.4] without the request guard header a delete or copy is refused", async () => {
+    const { plan } = await makePlan();
+    expect((await call("DELETE", `/api/homework/plans/${plan.id}`, undefined, { guard: false })).status).toBeGreaterThanOrEqual(400);
+    expect((await call("POST", `/api/homework/plans/${plan.id}/copy`, COPY, { guard: false })).status).toBeGreaterThanOrEqual(400);
+    expect(repo.plans).toHaveLength(1);
   });
 });

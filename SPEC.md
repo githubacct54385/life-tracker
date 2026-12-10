@@ -192,7 +192,10 @@ A plan with daily tasks for a child's homework packet, marked by the parent on t
 | Daily tasks per plan (up to 8): a title typed each day, or a choice board of 2 to 12 options where one is picked. Add, rename, reorder and remove (a task with marks is kept) | MVP |
 | The plan page lists every covered day with its tasks, marks today, and lets the parent mark, change or clear each task for each day that has come | MVP |
 | A Homework entry in More and a Home card, the same as Groceries. Not a tab | MVP |
-| Missed days and how many are owed (HWK-02); copy a plan, and history (HWK-03) | Next |
+| Missed days (a past covered day with a task not done), an owed count at the top of the plan, a "made up on" date when a missed day is marked later (on any day, a weekend included), and a warning when the owed days are more than the covered days left before the due date. Past the due date, what is owed shows as overdue. Nothing is moved automatically (HWK-02) | MVP |
+| Copy a plan: a form that starts from today with the old plan's name ("(copy)"), length and weekdays, brings across the tasks and choice options and nothing marked, no breaks, and saves nothing until the parent confirms (HWK-03) | MVP |
+| History: the list shows current plans first and finished plans (due date passed) below, each with days done, made up and owed. Plans are never removed automatically, and a finished plan can be opened and still changed (HWK-03) | MVP |
+| Delete a plan, after a confirmation. This removes its tasks, breaks and marks for good (HWK-03) | MVP |
 | Reminders | Not planned |
 
 ### 6.9 Demo mode
@@ -224,7 +227,7 @@ Decision: ship 1 and 2 first (an iPhone Reminder every Friday morning linking to
 
 ### 6.11 Viewports
 
-Three breakpoints: **mobile** (under 640 px, the default, bottom tabs), **tablet** (640 to 1023 px, left icon rail), **desktop** (1024 px and up, left sidebar). Destinations: Home, Giving, Health, Car, Settings. The phone tab bar has five tabs (Home, Giving, Health, Car, More), with Settings inside More (ADR-0017 as amended by ADR-0021). See wireframes-suite.html.
+Three breakpoints: **mobile** (under 640 px, the default, bottom tabs), **tablet** (640 to 1023 px, left icon rail), **desktop** (1024 px and up, left sidebar). Destinations: Home, Giving, Health, Car, More, the same five at every width. Settings, Groceries and Homework are inside More (ADR-0017 as amended by ADR-0021 and ADR-0030). See wireframes-suite.html.
 
 ## 7. Security, privacy, and delivery requirements
 

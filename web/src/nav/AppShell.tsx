@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation } from "react-router";
 import { APP_NAME } from "@life-tracker/shared";
-import { COMPACT_NAV, DEMO_NAV, GROCERIES_PATH, WIDE_NAV, isActive, type Destination, type NavKind } from "./destinations";
+import { DEMO_NAV, GROCERIES_PATH, MAIN_NAV, isActive, type Destination, type NavKind } from "./destinations";
 import { useWaking } from "../api/wakeStatus";
 import { useDemoMode } from "../ui/demoNote";
 import { OfflineNotice } from "../pwa/OfflineNotice";
@@ -30,7 +30,7 @@ function Nav({ kind, items }: { kind: NavKind; items: Destination[] }) {
     <nav aria-label="Main" data-nav={kind} className={containerClass[kind]}>
       {kind === "sidebar" && <p className="mb-3 px-3 text-base font-bold text-g900">{APP_NAME}</p>}
       {items.map((dest) => {
-        const active = isActive(dest, pathname, kind);
+        const active = isActive(dest, pathname);
         return (
           <Link
             key={dest.path}
@@ -57,7 +57,7 @@ export function AppShell() {
     <>
       <EnvironmentStrip />
       <div className={`min-h-dvh bg-bg text-ink ${kind === "tabs" ? "" : "flex"}`}>
-        <Nav kind={kind} items={demo ? DEMO_NAV : kind === "sidebar" ? WIDE_NAV : COMPACT_NAV} />
+        <Nav kind={kind} items={demo ? DEMO_NAV : MAIN_NAV} />
         <main className={`min-w-0 flex-1 p-5 ${kind === "tabs" ? "pb-24" : ""}`}>
           {waking && online && (
             <p role="status" className="mx-auto mb-4 max-w-3xl rounded-xl bg-g100 px-4 py-3 text-sm text-g900">

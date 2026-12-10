@@ -1,6 +1,7 @@
 // Test support only (used by *.int.test.ts, never by production code): a throwaway Postgres built from the REAL
 // migrations, connected as the least-privilege app role. It lives in repositories/ because only that layer may use db/.
 import path from "node:path";
+import pg from "pg";
 import { fileURLToPath } from "node:url";
 import { closePool, getPool, useConnection } from "../db/connection.js";
 import { testOwnerId } from "./personTestDatabase.js";
@@ -9,8 +10,22 @@ import { createAppRole, createFreshDatabase, type PostgresInfo } from "../db/tes
 
 const migrationsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../db/migrations");
 
+let adminConfig: pg.ClientConfig | undefined;
+
+/** Runs one statement as the database's owner, for a test that must change the schema (the app role cannot). */
+export async function adminQuery(text: string): Promise<void> {
+  const client = new pg.Client(adminConfig);
+  await client.connect();
+  try {
+    await client.query(text);
+  } finally {
+    await client.end();
+  }
+}
+
 export async function connectFreshAppDatabase(server: PostgresInfo): Promise<void> {
   const { admin, name } = await createFreshDatabase(server);
+  adminConfig = admin;
   await applyMigrations(admin, await readMigrationFiles(migrationsDir));
   await useConnection(await createAppRole(server, name));
 }

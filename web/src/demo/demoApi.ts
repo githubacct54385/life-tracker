@@ -18,13 +18,15 @@ import {
   type GroceryItem,
   type HomeworkMark,
   type HomeworkPlan,
+  type HomeworkPlanSummary,
   type HomeworkTask,
   HOMEWORK_LIMITS,
   addDays,
   checkPlanShape,
+  homeworkProgress,
+  summarizeProgress,
   coveredDays,
   planCalendar,
-  weekdayOf,
   documentListResponseSchema,
   maintenanceDocumentSchema,
   MAX_DOCUMENT_BYTES,
@@ -147,24 +149,42 @@ interface HomeworkState {
 }
 const emptyHomework = (): HomeworkState => ({ plans: [], tasks: new Map(), off: new Map(), marks: new Map(), nextPlanId: 1, nextTaskId: 1 });
 
-/** One made-up plan around today: a two-week packet, weekdays only. No child is named. */
+/**
+ * One made-up plan around today, weekdays only, no child named. It has a day done on time, a day made up later, several missed days and only a
+ * few covered days left, so the owed count and the "not enough time" warning show (HWK-02).
+ */
 function seedHomework(today: string): HomeworkState {
   const state = emptyHomework();
-  const monday = addDays(today, -((weekdayOf(today) + 6) % 7));
-  const plan: HomeworkPlan = { id: 1, name: "Winter packet", startDate: addDays(monday, -7), dueDate: addDays(monday, 11), weekdays: [1, 2, 3, 4, 5] };
+  const plan: HomeworkPlan = { id: 1, name: "Winter packet", startDate: addDays(today, -9), dueDate: addDays(today, 2), weekdays: [1, 2, 3, 4, 5] };
   const tasks: HomeworkTask[] = [
     { id: 1, kind: "title", title: "Book log", options: null },
     { id: 2, kind: "choice", title: "Choice board", options: ["Reading", "Writing", "Math"] },
   ];
-  state.plans = [plan];
+  const [first, second] = coveredDays(plan, []);
+  const pair = (day: string, doneOn: string, book: string, pick: string): HomeworkMark[] => [
+    { taskId: 1, day, value: book, doneOn },
+    { taskId: 2, day, value: pick, doneOn },
+  ];
+  // A finished made-up plan, so the history shows (HWK-03): most days done on time, one made up later, the last two never done.
+  const finished: HomeworkPlan = { id: 2, name: "Fall reading packet", startDate: addDays(today, -40), dueDate: addDays(today, -27), weekdays: [1, 2, 3, 4, 5] };
+  const finishedTasks: HomeworkTask[] = [
+    { id: 3, kind: "title", title: "Reading minutes", options: null },
+    { id: 4, kind: "choice", title: "Fun pick", options: ["Draw", "Write", "Build"] },
+  ];
+  const old = coveredDays(finished, []);
+  const oldMarks = old.slice(0, -2).flatMap((day, index): HomeworkMark[] => {
+    const doneOn = index === 3 ? addDays(day, 2) : day;
+    return [{ taskId: 3, day, value: "20 minutes", doneOn }, { taskId: 4, day, value: "Draw", doneOn }];
+  });
+  state.plans = [plan, finished];
   state.tasks.set(1, tasks);
+  state.tasks.set(2, finishedTasks);
   state.off.set(1, []);
-  state.marks.set(1, [
-    { taskId: 1, day: addDays(monday, -7), value: "A made-up picture book" },
-    { taskId: 2, day: addDays(monday, -7), value: "Reading" },
-  ]);
-  state.nextPlanId = 2;
-  state.nextTaskId = 3;
+  state.off.set(2, []);
+  state.marks.set(1, [...pair(first!, first!, "A made-up picture book", "Reading"), ...pair(second!, addDays(today, -1), "A made-up chapter book", "Writing")]);
+  state.marks.set(2, oldMarks);
+  state.nextPlanId = 3;
+  state.nextTaskId = 5;
   return state;
 }
 
@@ -458,7 +478,33 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
     },
 
     async listHomeworkPlans() {
-      return { plans: homework.plans.map((plan) => ({ ...plan })) };
+      const today = localDate(now());
+      const summaries = homework.plans.map((plan): HomeworkPlanSummary => {
+        const taskIds = (homework.tasks.get(plan.id) ?? []).map((t) => t.id);
+        const progress = homeworkProgress(plan, homework.off.get(plan.id) ?? [], taskIds, homework.marks.get(plan.id) ?? [], today);
+        return { ...plan, ...summarizeProgress(plan.dueDate, progress, today) };
+      });
+      // Current plans first (soonest due first), then finished ones (latest due first), as the server does.
+      const byDue = (a: HomeworkPlanSummary, b: HomeworkPlanSummary) => (a.dueDate === b.dueDate ? a.id - b.id : a.dueDate < b.dueDate ? -1 : 1);
+      return { plans: [...summaries.filter((p) => !p.finished).sort(byDue), ...summaries.filter((p) => p.finished).sort((a, b) => byDue(b, a))] };
+    },
+    async copyHomeworkPlan(sourceId, request) {
+      const source = homework.plans.find((p) => p.id === sourceId);
+      if (!source) throw new Error("Not found");
+      if (checkPlanShape(request)) return { status: "invalid_plan" };
+      if (homework.plans.length >= HOMEWORK_LIMITS.maxPlans) return { status: "plan_limit" };
+      const plan: HomeworkPlan = { id: homework.nextPlanId++, name: request.name, startDate: request.startDate, dueDate: request.dueDate, weekdays: [...request.weekdays].sort() };
+      const tasks = (homework.tasks.get(sourceId) ?? []).map((t): HomeworkTask => (t.kind === "title" ? { id: homework.nextTaskId++, kind: "title", title: t.title, options: null } : { id: homework.nextTaskId++, kind: "choice", title: t.title, options: [...t.options] }));
+      homework.plans = [...homework.plans, plan];
+      homework.tasks.set(plan.id, tasks);
+      homework.off.set(plan.id, []);
+      homework.marks.set(plan.id, []);
+      return { status: "created", detail: { plan, tasks, offDays: [], marks: [] } };
+    },
+    async deleteHomeworkPlan(id) {
+      if (!homework.plans.some((p) => p.id === id)) throw new Error("Not found");
+      homework.plans = homework.plans.filter((p) => p.id !== id);
+      for (const map of [homework.tasks, homework.off, homework.marks]) map.delete(id);
     },
     async createHomeworkPlan(request) {
       if (homework.plans.length >= HOMEWORK_LIMITS.maxPlans) return { status: "plan_limit" };
@@ -528,13 +574,15 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
       if (!plan || !task) throw new Error("Not found");
       if (!coveredDays(plan, homework.off.get(planId) ?? []).includes(day)) return { status: "not_a_plan_day" };
       if (day > localDate(now())) return { status: "future_day" };
-      const others = (homework.marks.get(planId) ?? []).filter((m) => !(m.taskId === taskId && m.day === day));
+      const current = homework.marks.get(planId) ?? [];
+      const others = current.filter((m) => !(m.taskId === taskId && m.day === day));
       if (value === "") {
         homework.marks.set(planId, others);
         return { status: "ok", mark: null };
       }
       if (task.kind === "choice" && !task.options.includes(value)) return { status: "bad_choice" };
-      const mark = { taskId, day, value };
+      // A change keeps the day the mark was first recorded, like the server does.
+      const mark = { taskId, day, value, doneOn: current.find((m) => m.taskId === taskId && m.day === day)?.doneOn ?? localDate(now()) };
       homework.marks.set(planId, [...others, mark]);
       return { status: "ok", mark };
     },
@@ -766,7 +814,7 @@ export const DEMO_WRITES = [
   "logReading", "editReading", "deleteReading", "importReadings", "logGift", "editGift", "deleteGift", "logWeight", "editWeight", "deleteWeight",
   "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries",
   "logWorkout", "editWorkout", "deleteWorkout", "saveWorkoutGoal", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace",
-  "deleteServicePlace", "saveServiceInterval", "createHomeworkPlan", "renameHomeworkPlan", "addHomeworkTask", "renameHomeworkTask", "removeHomeworkTask", "reorderHomeworkTasks", "setHomeworkOffDay", "setHomeworkMark", "deleteServiceInterval", "uploadDocument", "deleteDocument", "invitePerson", "cancelInvite", "removeAccess",
+  "deleteServicePlace", "saveServiceInterval", "createHomeworkPlan", "copyHomeworkPlan", "deleteHomeworkPlan", "renameHomeworkPlan", "addHomeworkTask", "renameHomeworkTask", "removeHomeworkTask", "reorderHomeworkTasks", "setHomeworkOffDay", "setHomeworkMark", "deleteServiceInterval", "uploadDocument", "deleteDocument", "invitePerson", "cancelInvite", "removeAccess",
   "restoreAccess", "deletePersonData", "deleteMyData", "decideAccessRequest", "saveSettings", "importWorkouts",
 ] as const satisfies ReadonlyArray<keyof Api>;
 

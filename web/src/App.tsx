@@ -1,7 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { DashboardPage } from "./pages/dashboard/DashboardPage";
-import { useNavKind } from "./nav/useNavKind";
 import { MorePage } from "./pages/MorePage";
 import { GivingPage } from "./pages/giving/GivingPage";
 import { LogGiftPage } from "./pages/giving/LogGiftPage";
@@ -31,13 +30,9 @@ const ImportHealthPage = lazy(() => import("./pages/health/ImportHealthPage").th
 // The Homework screens load when they are opened, so they stay out of the first screen (OPS-10 budget).
 const HomeworkPage = lazy(() => import("./pages/homework/HomeworkPage").then((m) => ({ default: m.HomeworkPage })));
 const NewPlanPage = lazy(() => import("./pages/homework/NewPlanPage").then((m) => ({ default: m.NewPlanPage })));
+const CopyPlanPage = lazy(() => import("./pages/homework/CopyPlanPage").then((m) => ({ default: m.CopyPlanPage })));
 const PlanPage = lazy(() => import("./pages/homework/PlanPage").then((m) => ({ default: m.PlanPage })));
 const MileageStatsPage = lazy(() => import("./pages/car/MileageStatsPage").then((m) => ({ default: m.MileageStatsPage })));
-
-// More exists only where Settings is hidden inside it (phone and tablet). On desktop Settings is in the sidebar.
-function More() {
-  return useNavKind() === "sidebar" ? <Navigate to="/settings" replace /> : <MorePage />;
-}
 
 /**
  * Every page of the app. Inside the demo (SET-10) the same routes are used, so the demo shows the real screens, but only Home, Giving, Health
@@ -71,9 +66,10 @@ export function App() {
         {!demo && <Route path="car/import" element={<ImportMileagePage />} />}
         <Route path="homework" element={<Suspense fallback={<Skeleton lines={4} />}><HomeworkPage /></Suspense>} />
         <Route path="homework/new" element={<Suspense fallback={<Skeleton lines={4} />}><NewPlanPage /></Suspense>} />
+        <Route path="homework/:id/copy" element={<Suspense fallback={<Skeleton lines={4} />}><CopyPlanPage /></Suspense>} />
         <Route path="homework/:id" element={<Suspense fallback={<Skeleton lines={4} />}><PlanPage /></Suspense>} />
         {!demo && <Route path="groceries" element={<GroceriesPage />} />}
-        {!demo && <Route path="more" element={<More />} />}
+        {!demo && <Route path="more" element={<MorePage />} />}
         {!demo && <Route path="settings" element={<SettingsPage />} />}
         {!demo && <Route path="settings/admin" element={<AdminPage />} />}
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -13,7 +13,7 @@ For the technical list, run `pnpm tests:list`. For what only a person can check,
 - The site loads, and a visitor who is not signed in gets nothing from the data. <!-- AC-FND-01.2 AC-MIG-04.2 AC-MIG-04.3 AC-MIG-04.6 -->
 - A signed-in person who is not the owner is refused everywhere. An expired or tampered sign-in is refused. <!-- AC-MIG-04.2 AC-MIG-04.3 AC-MIG-04.6 -->
 - Navigation fits each screen: bottom tabs on a phone, a side rail on a tablet, a sidebar on a desktop, in light and dark themes. <!-- AC-FND-04.1 AC-FND-04.2 AC-FND-04.3 AC-FND-04.4 AC-FND-04.5 -->
-- On a phone, Settings is found under More. <!-- AC-FND-04.1 -->
+- On a phone, a tablet and a desktop, the menu has the same five entries (Home, Giving, Health, Car, More), and Settings, Groceries and Homework are found under More, which stays highlighted. <!-- AC-FND-04.1 -->
 - The app can be installed on a phone, and the opening screen still loads with no signal, with a message. Private data is never kept for offline use, except the grocery list. <!-- AC-FND-05.2 AC-FND-05.3 -->
 - Saving a reading uses the time zone chosen in Settings. <!-- AC-SET-01.5 -->
 - Most of the tests below run against the real server and a real database, not pretend ones. <!-- AC-OPS-04.3 -->
@@ -100,6 +100,16 @@ For the technical list, run `pnpm tests:list`. For what only a person can check,
 
 - A plan is made with a name, dates, the days of the week and two tasks. A break day is switched off and back on, and a day that already has marks refuses to switch off. Today is marked with a typed title and a picked choice, and both are still there after a reload. The Home card and the list show the plan. The server refuses a pick that is not on the choice board, and a plan that is not there answers "not found". <!-- AC-HWK-01.1 AC-HWK-01.2 AC-HWK-01.3 AC-HWK-01.4 AC-HWK-01.5 AC-HWK-01.6 AC-HWK-01.7 AC-HWK-01.9 -->
 - The three Homework screens fit every screen size, every tap target is big enough, they pass the accessibility check in light and dark, and the new plan form and the plan page work by keyboard. <!-- AC-HWK-01.9 -->
+
+## Homework: missed days and owed (HWK-02)
+
+- A plan whose days have passed with nothing done shows the owed count and a "Not enough time" warning (words and an icon) with both numbers. A missed day is flagged, is made up by marking its tasks, says when it was made up, and the owed count drops. Clearing the mark makes it owed again, and it is still owed after a reload. A day outside the plan is refused by the server. <!-- AC-HWK-02.1 AC-HWK-02.2 AC-HWK-02.3 AC-HWK-02.4 AC-HWK-02.5 AC-HWK-02.6 -->
+- The plan screen with a missed day, a made-up day, the owed count and the warning fits every screen size, passes the accessibility check in light and dark, and works by keyboard. <!-- AC-HWK-02.6 -->
+
+## Homework: copy a plan, history and delete (HWK-03)
+
+- A plan with a choice board and one mark is finished, so it is listed under "Finished plans" with its done, made up and owed counts and still opens with its mark. Copying it with new dates brings the tasks and the board's options across and no mark, and the new plan is listed as current. A copy of a plan that is not there is refused as "not found" and creates nothing. Delete asks first: Keep it deletes nothing, Yes removes the plan and its marks and leaves the copy. <!-- AC-HWK-03.1 AC-HWK-03.2 AC-HWK-03.3 AC-HWK-03.4 AC-HWK-03.5 -->
+- The list with both groups, the copy form and the delete question fit every screen size, pass the accessibility check in light and dark, and work by keyboard. <!-- AC-HWK-03.5 -->
 
 ## People and sign-in (SET-05, SET-07, SET-08, SET-09, SET-10, SET-11)
 

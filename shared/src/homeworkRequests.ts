@@ -38,6 +38,10 @@ export const createPlanRequestSchema = z.object({
 });
 export type CreatePlanRequest = z.infer<typeof createPlanRequestSchema>;
 
+/** A copy of a plan (HWK-03): the new name, dates and pattern. The tasks come from the plan being copied, so none are sent. */
+export const copyPlanRequestSchema = createPlanRequestSchema.omit({ tasks: true });
+export type CopyPlanRequest = z.infer<typeof copyPlanRequestSchema>;
+
 export const renamePlanRequestSchema = z.object({ name: planNameSchema });
 export type RenamePlanRequest = z.infer<typeof renamePlanRequestSchema>;
 

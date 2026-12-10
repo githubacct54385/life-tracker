@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import {
   TIME_ZONE_HEADER,
   addTaskRequestSchema,
+  copyPlanRequestSchema,
   createPlanRequestSchema,
   isRealDate,
   markRequestSchema,
@@ -36,7 +37,7 @@ export function homeworkRoutes({ logger, homework }: HomeworkDeps): Hono {
   const routes = new Hono();
 
   routes.get("/plans", async (c) => {
-    const plans = await homework.listPlans();
+    const plans = await homework.listPlans(c.req.header(TIME_ZONE_HEADER));
     logger.info("homework.plans_listed", { rowCount: plans.length });
     return c.json(planListResponseSchema.parse({ plans }));
   });
@@ -49,6 +50,26 @@ export function homeworkRoutes({ logger, homework }: HomeworkDeps): Hono {
     if (outcome.status === "plan_limit") return c.json({ error: "plan_limit" }, 409);
     logger.info("homework.plan_created", { rowCount: outcome.detail.tasks.length });
     return c.json(planDetailSchema.parse(outcome.detail), 201);
+  });
+
+  routes.post("/plans/:id/copy", async (c) => {
+    const id = parseId(c.req.param("id"));
+    const body = copyPlanRequestSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (id === undefined || !body.success) return bad(c);
+    const outcome = await homework.copyPlan(id, body.data);
+    if (outcome.status === "not_found") return notFound(c);
+    if (outcome.status === "invalid_plan") return c.json({ error: "invalid_plan", reason: outcome.reason }, 400);
+    if (outcome.status === "plan_limit") return c.json({ error: "plan_limit" }, 409);
+    logger.info("homework.plan_copied", { rowCount: outcome.detail.tasks.length });
+    return c.json(planDetailSchema.parse(outcome.detail), 201);
+  });
+
+  routes.delete("/plans/:id", async (c) => {
+    const id = parseId(c.req.param("id"));
+    if (id === undefined) return bad(c);
+    if (!(await homework.deletePlan(id))) return notFound(c);
+    logger.info("homework.plan_deleted");
+    return c.body(null, 204);
   });
 
   routes.get("/plans/:id", async (c) => {

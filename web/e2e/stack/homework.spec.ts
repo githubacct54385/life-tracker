@@ -50,10 +50,10 @@ test(
     await page.goto("/");
     await expect(page.getByRole("region", { name: "Homework" })).toContainText("Winter packet");
     await page.goto("/homework");
-    await expect(page.getByRole("link", { name: "Winter packet" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Winter packet", exact: true })).toBeVisible();
 
     // Refusals, straight to the API: a pick that is not on the board, and a plan that is not there.
-    await page.getByRole("link", { name: "Winter packet" }).click();
+    await page.getByRole("link", { name: "Winter packet", exact: true }).click();
     const planId = new URL(page.url()).pathname.split("/").pop();
     const detail = await (await page.request.get(`/api/homework/plans/${planId}`)).json();
     const board = detail.tasks.find((t: { kind: string }) => t.kind === "choice");

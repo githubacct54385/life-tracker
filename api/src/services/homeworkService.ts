@@ -1,13 +1,17 @@
 // Business rules for homework plans (HWK-01). A plan is made with its tasks in one step; its dates and weekday pattern are fixed once made
-// (the copy in HWK-03 is how a new stretch is started). Breaks, tasks and marks are checked here, so the screen is never the only guard.
+// (copying it, HWK-03, is how a new stretch is started). Breaks, tasks and marks are checked here, so the screen is never the only guard.
 // Nothing here touches SQL, and nothing here can see another person's plan: the repository only ever answers for the request's person.
 import {
   calendarDateIn,
   checkPlanShape,
   coveredDays,
   HOMEWORK_LIMITS,
+  homeworkProgress,
   isValidTimeZone,
+  summarizeProgress,
+  type CopyPlanRequest,
   type CreatePlanRequest,
+  type HomeworkPlanSummary,
   type HomeworkMark,
   type HomeworkPlan,
   type HomeworkTask,
@@ -20,6 +24,7 @@ import { homeworkRepository, type HomeworkRepository } from "../repositories/hom
 import { DEFAULT_OWNER_TIME_ZONE } from "./odometerService.js";
 
 export type CreatePlanOutcome = { status: "created"; detail: PlanDetail } | { status: "invalid_plan"; reason: PlanShapeProblem } | { status: "plan_limit" };
+export type CopyPlanOutcome = CreatePlanOutcome | { status: "not_found" };
 export type AddTaskOutcome = { status: "added"; task: HomeworkTask } | { status: "task_limit" } | { status: "not_found" };
 export type RemoveTaskOutcome = "removed" | "not_found" | "task_has_marks" | "last_task";
 export type ReorderOutcome = { status: "ok"; tasks: HomeworkTask[] } | { status: "not_found" } | { status: "mismatch" };
@@ -27,8 +32,13 @@ export type OffDayOutcome = "ok" | "not_found" | "not_a_plan_day" | "day_has_mar
 export type MarkOutcome = { status: "ok"; mark: HomeworkMark | null } | { status: "not_found" | "not_a_plan_day" | "future_day" | "bad_choice" };
 
 export interface HomeworkService {
-  listPlans(): Promise<HomeworkPlan[]>;
+  /** Current plans first (soonest due first), then finished ones (latest due first), each with its done, made up and owed counts. `timeZone` decides which day is today. */
+  listPlans(timeZone?: string): Promise<HomeworkPlanSummary[]>;
   createPlan(request: CreatePlanRequest): Promise<CreatePlanOutcome>;
+  /** A new plan with the tasks (and options) of one of this person's plans, and none of its marks or breaks. Another person's plan is "not found". */
+  copyPlan(sourceId: number, request: CopyPlanRequest): Promise<CopyPlanOutcome>;
+  /** Removes a plan and everything on it. False when it is not this person's. */
+  deletePlan(planId: number): Promise<boolean>;
   /** The plan with its tasks, breaks and marks. Undefined when it is not this person's. */
   getPlan(planId: number): Promise<PlanDetail | undefined>;
   renamePlan(planId: number, name: string): Promise<HomeworkPlan | undefined>;
@@ -57,7 +67,18 @@ export function createHomeworkService(repo: HomeworkRepository, options: Homewor
   }
 
   return {
-    listPlans: () => repo.listPlans(),
+    async listPlans(timeZone) {
+      const today = calendarDateIn(isValidTimeZone(timeZone) ? timeZone : defaultZone, now());
+      const [plans, facts] = await Promise.all([repo.listPlans(), repo.listPlanFacts()]);
+      const summaries = plans.map((plan): HomeworkPlanSummary => {
+        const taskIds = facts.taskIds.filter((t) => t.planId === plan.id).map((t) => t.taskId);
+        const offDays = facts.offDays.filter((o) => o.planId === plan.id).map((o) => o.day);
+        const marks = facts.marks.filter((m) => m.planId === plan.id);
+        return { ...plan, ...summarizeProgress(plan.dueDate, homeworkProgress(plan, offDays, taskIds, marks, today), today) };
+      });
+      // The repository gives latest due date first, which is right for finished plans; current ones read best with the soonest due on top.
+      return [...summaries.filter((p) => !p.finished).reverse(), ...summaries.filter((p) => p.finished)];
+    },
 
     async createPlan(request) {
       const problem = checkPlanShape(request);
@@ -67,6 +88,19 @@ export function createHomeworkService(repo: HomeworkRepository, options: Homewor
       const plan = (await repo.findPlan(planId))!;
       return { status: "created", detail: await detailOf(plan) };
     },
+
+    async copyPlan(sourceId, request) {
+      // Looked up first, so a plan that is not this person's is "not found" whatever dates were sent (AC-HWK-03.2).
+      if (!(await repo.findPlan(sourceId))) return { status: "not_found" };
+      const problem = checkPlanShape(request);
+      if (problem) return { status: "invalid_plan", reason: problem };
+      if ((await repo.countPlans()) >= HOMEWORK_LIMITS.maxPlans) return { status: "plan_limit" };
+      const planId = await repo.copyPlan(sourceId, { name: request.name, startDate: request.startDate, dueDate: request.dueDate, weekdays: request.weekdays });
+      if (planId === undefined) return { status: "not_found" };
+      return { status: "created", detail: await detailOf((await repo.findPlan(planId))!) };
+    },
+
+    deletePlan: (planId) => repo.deletePlan(planId),
 
     async getPlan(planId) {
       const plan = await repo.findPlan(planId);
@@ -137,7 +171,7 @@ export function createHomeworkService(repo: HomeworkRepository, options: Homewor
         return { status: "ok", mark: null };
       }
       if (task.kind === "choice" && !task.options.includes(request.value)) return { status: "bad_choice" };
-      const mark = await repo.upsertMark(planId, task.id, request.day, request.value);
+      const mark = await repo.upsertMark(planId, task.id, request.day, request.value, today);
       return mark ? { status: "ok", mark } : { status: "not_found" };
     },
   };

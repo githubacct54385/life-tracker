@@ -558,3 +558,14 @@ Nothing else is kept. No health, mileage, giving, document or account data is sa
 **Rules held in the database as well as the service.** Due date not before start, at most 365 days between them (366 days inclusive), a weekday pattern of 1 to 127, a choice board of 2 to 12 options, one mark per task per day, one position per task in a plan. Two quick taps on the same day make one mark (an upsert on the task and day).
 
 **Why.** The owner wants the parent to track a child's packet without the app holding anything that identifies the child. Everything else follows ADR-0026: one person's plans are invisible to another, and a plan id from someone else answers "not found".
+
+**Amendment (HWK-02).** Each mark also stores `done_on`, the person's own date when it was first recorded, kept apart from the day it is for. A day whose last mark was recorded on a later date is "made up". A changed mark keeps its first date, and clearing then marking again records a new one. Missed, owed, days left and overdue are never stored: they are worked out from the marks, the breaks and the person's today every time (`shared/src/homeworkProgress.ts`), so they cannot drift.
+
+**Amendment (HWK-03).** A new plan is made by copying an old one: the repository does it in one transaction (the new plan, then the source's tasks with their options in order, selected by the source's id and the same person), so there is never a plan without its tasks. Marks and breaks are not copied. The plans list works out "finished" (the due date is before the person's own today), done, made up and owed from the stored marks with the same `homeworkProgress` the plan page uses, in three queries for the whole list. Finished plans stay in the list and stay editable, so a late day can still be made up. Deleting a plan removes it and, by `ON DELETE CASCADE`, its tasks, breaks and marks. Both new routes check the person like every other homework route, so someone else's plan answers "not found".
+
+## ADR-0030: The same five menu entries at every screen width
+
+**Decision.** The phone tab bar, the tablet icon rail and the desktop sidebar all list the same five entries: Home, Giving, Health, Car and More. Settings, Groceries and Homework are reached from More on every width. This amends ADR-0017 as amended by ADR-0021, which gave the desktop sidebar a Settings entry instead of More.
+
+**Why.** The desktop list was written when Settings was the only thing in More. Groceries (GRO-01) and Homework (HWK-01) were then added to More only, so on a wide screen they had no menu entry and could be reached only from the Home cards. A feature must be reachable on every screen size, so there is now one list (`MAIN_NAV` in `web/src/nav/destinations.ts`) and a new feature is added to the More page once. The cost is that desktop loses the one-click Settings link. The wireframes (wireframes-suite.html) still show the older desktop sidebar.
+

@@ -3,7 +3,7 @@ import { HOMEWORK_LIMITS, REQUEST_GUARD_HEADER, REQUEST_GUARD_VALUE, TIME_ZONE_H
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { createApp } from "./app.js";
 import { homeworkRepository } from "./repositories/homeworkRepository.js";
-import { connectFreshAppDatabase, disconnectAppDatabase } from "./repositories/odometerTestDatabase.js";
+import { adminQuery, connectFreshAppDatabase, disconnectAppDatabase } from "./repositories/odometerTestDatabase.js";
 import { addTestPerson, asPerson, testQuery } from "./repositories/personTestDatabase.js";
 import { createGiftService } from "./services/giftService.js";
 import { createHomeworkService } from "./services/homeworkService.js";
@@ -87,8 +87,8 @@ describe.skipIf(!server)("/api/homework (real Postgres)", () => {
     expect((await put(tasks[0]!.id, "2026-12-11", "A made-up book")).status).toBe(409); // a break
     expect((await put(tasks[0]!.id, "2026-12-10", "A made-up book")).status).toBe(409); // tomorrow in Los Angeles
     expect((await detailOf(plan.id)).marks).toEqual([
-      { taskId: tasks[0]!.id, day: "2026-12-08", value: "Another made-up book" },
-      { taskId: tasks[1]!.id, day: "2026-12-08", value: "Math" },
+      { taskId: tasks[0]!.id, day: "2026-12-08", value: "Another made-up book", doneOn: "2026-12-09" },
+      { taskId: tasks[1]!.id, day: "2026-12-08", value: "Math", doneOn: "2026-12-09" },
     ]);
     expect(await (await put(tasks[1]!.id, "2026-12-08", "")).json()).toEqual({ mark: null });
     expect((await detailOf(plan.id)).marks).toHaveLength(1);
@@ -99,6 +99,17 @@ describe.skipIf(!server)("/api/homework (real Postgres)", () => {
     expect((await call("DELETE", `/api/homework/plans/${plan.id}/tasks/${tasks[1]!.id}`)).status).toBe(204);
     const positions = (await testQuery("SELECT position FROM homework_tasks WHERE plan_id = $1 ORDER BY position", [plan.id])).rows.map((r) => r.position);
     expect(positions).toEqual([0]); // the gap closed up
+  });
+
+  it("[AC-HWK-02.3] a mark records the day it was made, a change keeps that day, and clearing then marking again records a new one", async () => {
+    const { plan, tasks } = await make();
+    const mark = (value: string) => call("PUT", `/api/homework/plans/${plan.id}/marks`, { taskId: tasks[0]!.id, day: "2026-12-07", value });
+    expect(await (await mark("A made-up book")).json()).toMatchObject({ mark: { day: "2026-12-07", doneOn: "2026-12-09" } }); // a Monday, recorded on Wednesday: made up
+    await testQuery("UPDATE homework_marks SET done_on = '2026-12-08' WHERE plan_id = $1", [plan.id]); // pretend it was first recorded a day earlier
+    expect(await (await mark("A fixed typo")).json()).toMatchObject({ mark: { value: "A fixed typo", doneOn: "2026-12-08" } });
+    await mark("");
+    expect(await (await mark("Marked again")).json()).toMatchObject({ mark: { doneOn: "2026-12-09" } });
+    expect((await detailOf(plan.id)).marks[0]).toMatchObject({ doneOn: "2026-12-09" });
   });
 
   it("[AC-HWK-01.6] two taps on the same day at once leave one mark", async () => {
@@ -140,7 +151,7 @@ describe.skipIf(!server)("/api/homework (real Postgres)", () => {
     // Nothing of the owner's was changed.
     const detail = await detailOf(mine.plan.id);
     expect(detail.plan.name).toBe("Owner packet");
-    expect(detail.marks).toEqual([{ taskId: mine.tasks[0]!.id, day: "2026-12-08", value: "A made-up book" }]);
+    expect(detail.marks).toEqual([{ taskId: mine.tasks[0]!.id, day: "2026-12-08", value: "A made-up book", doneOn: "2026-12-09" }]);
   });
 
   it("[AC-HWK-01.7] erasing a person's data removes their plans, tasks, breaks and marks and leaves everyone else's", async () => {
@@ -182,5 +193,73 @@ describe.skipIf(!server)("/api/homework (real Postgres)", () => {
     await expect(mark("")).rejects.toThrow(/check constraint/);
     await expect(mark("fine")).resolves.toBeDefined();
     await expect(mark("again")).rejects.toThrow(/unique constraint|duplicate key/); // one mark per task per day
+  });
+
+  const COPY = { name: "Spring packet", startDate: "2027-01-04", dueDate: "2027-01-15", weekdays: [1, 2, 3, 4, 5] };
+  const planCount = async () => Number((await testQuery("SELECT count(*) AS n FROM homework_plans")).rows[0].n);
+
+  it("[AC-HWK-03.1][AC-HWK-03.2] a copy takes the tasks and options in order and nothing else, and another person's plan is not found", async () => {
+    const { plan, tasks } = await make();
+    await call("PUT", `/api/homework/plans/${plan.id}/marks`, { taskId: tasks[0]!.id, day: "2026-12-08", value: "A made-up book" });
+    await call("PUT", `/api/homework/plans/${plan.id}/off-days/2026-12-11`);
+    const copy = (await (await call("POST", `/api/homework/plans/${plan.id}/copy`, COPY)).json()) as { plan: { id: number }; tasks: { id: number; title: string; options: string[] | null }[] };
+    expect(copy.tasks.map((t) => [t.title, t.options])).toEqual([["Book log", null], ["Choice board", ["Reading", "Writing", "Math"]]]);
+    expect(copy.tasks.map((t) => t.id)).not.toContain(tasks[0]!.id);
+    const stored = await detailOf(copy.plan.id);
+    expect(stored).toMatchObject({ plan: COPY, offDays: [], marks: [] });
+    expect((await detailOf(plan.id)).marks).toHaveLength(1);
+
+    const before = await planCount();
+    expect((await other.copyPlan(plan.id, COPY)).status).toBe("not_found");
+    expect(await planCount()).toBe(before);
+  });
+
+  it("[AC-HWK-03.1] the copy is all or nothing: if saving its tasks fails, no half-made plan is left behind", async () => {
+    const { plan } = await make();
+    const before = await planCount();
+    await adminQuery("CREATE FUNCTION fail_task_copy() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'copy interrupted'; END $$ LANGUAGE plpgsql");
+    await adminQuery("CREATE TRIGGER fail_task_copy BEFORE INSERT ON homework_tasks FOR EACH ROW EXECUTE FUNCTION fail_task_copy()");
+    try {
+      const response = await call("POST", `/api/homework/plans/${plan.id}/copy`, { ...COPY, name: "Interrupted copy" });
+      expect(response.status).toBeGreaterThanOrEqual(500);
+    } finally {
+      await adminQuery("DROP TRIGGER fail_task_copy ON homework_tasks");
+      await adminQuery("DROP FUNCTION fail_task_copy()");
+    }
+    expect(await planCount()).toBe(before);
+    expect(Number((await testQuery("SELECT count(*) AS n FROM homework_plans WHERE name = $1", ["Interrupted copy"])).rows[0].n)).toBe(0);
+  });
+
+  it("[AC-HWK-03.3] the list's counts match the plan's own page, with finished plans after current ones", async () => {
+    const { plan, tasks } = await make({ name: "Counted", startDate: "2026-12-07", dueDate: "2026-12-18" });
+    for (const [i, t] of tasks.entries()) await call("PUT", `/api/homework/plans/${plan.id}/marks`, { taskId: t.id, day: "2026-12-07", value: i === 0 ? "Chapter" : "Math" });
+    const old = await make({ name: "Counted old", startDate: "2020-01-06", dueDate: "2020-01-10" });
+    const list = (await (await call("GET", "/api/homework/plans")).json()) as { plans: { id: number; finished: boolean; done: number; madeUp: number; owed: number }[] };
+    const mine = list.plans.find((p) => p.id === plan.id)!;
+    expect(mine).toMatchObject({ finished: false, madeUp: 1, owed: 1, done: 0 }); // Monday ticked on Wednesday: made up. Tuesday: owed.
+    const oldRow = list.plans.find((p) => p.id === old.plan.id)!;
+    expect(oldRow).toMatchObject({ finished: true, done: 0, madeUp: 0, owed: 5 });
+    expect(list.plans.findIndex((p) => p.finished)).toBeGreaterThan(list.plans.map((p) => p.finished).lastIndexOf(false));
+    expect((await detailOf(old.plan.id)).plan).toMatchObject({ dueDate: "2020-01-10" }); // a finished plan opens
+  });
+
+  it("[AC-HWK-03.4] deleting a plan removes its tasks, breaks and marks, and nobody else's plans", async () => {
+    const doomed = await make({ name: "Doomed" });
+    const kept = await make({ name: "Kept" });
+    const theirs = await other.createPlan({ ...PLAN, name: "Theirs", tasks: [{ kind: "title", title: "Reading" }] } as never);
+    if (theirs.status !== "created") throw new Error(theirs.status);
+    await call("PUT", `/api/homework/plans/${doomed.plan.id}/marks`, { taskId: doomed.tasks[0]!.id, day: "2026-12-08", value: "Gone soon" });
+    await call("PUT", `/api/homework/plans/${doomed.plan.id}/off-days/2026-12-11`);
+    await call("PUT", `/api/homework/plans/${kept.plan.id}/marks`, { taskId: kept.tasks[0]!.id, day: "2026-12-08", value: "Stays" });
+
+    expect(await other.deletePlan(doomed.plan.id)).toBe(false); // someone else's: not found, and still there
+    expect((await call("GET", `/api/homework/plans/${doomed.plan.id}`)).status).toBe(200);
+    expect((await call("DELETE", `/api/homework/plans/${doomed.plan.id}`)).status).toBe(204);
+    expect((await call("DELETE", `/api/homework/plans/${doomed.plan.id}`)).status).toBe(404);
+    for (const table of ["homework_tasks", "homework_marks", "homework_off_days"]) {
+      expect(Number((await testQuery(`SELECT count(*) AS n FROM ${table} WHERE plan_id = $1`, [doomed.plan.id])).rows[0].n), table).toBe(0);
+    }
+    expect((await detailOf(kept.plan.id)).marks).toHaveLength(1);
+    expect(await other.getPlan(theirs.detail.plan.id)).toBeDefined();
   });
 });

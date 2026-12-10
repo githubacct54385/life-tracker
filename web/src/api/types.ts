@@ -1,4 +1,4 @@
-import type { AddTaskRequest, CreatePlanRequest, HomeworkMark, HomeworkPlan, HomeworkTask, MarkRequest, PlanDetail, PlanListResponse, CancelInviteResult, HealthWorkoutRow, ImportWorkoutsResult, SaveSettingsRequest, Settings, AccessChangeResult, AccessForm, AccessRequestDecision, AdminAccessRequestsResponse, RequestAccessResult, DeleteDataResult, DeleteMyDataResult, AddGroceryRequest, AdminPeopleResponse, InvitePersonResult, MeResponse, AvailabilityResponse, DocumentListResponse, EditGroceryRequest, GroceryItem, GroceryListResponse, MaintenanceDocument, MaintenanceListResponse, MaintenanceRecord, PlaceListResponse, SaveMaintenanceRequest, SaveServiceIntervalRequest, ServiceInterval, ServiceIntervalListResponse, ServicePlace, GiftListResponse, GiftRecord, HealthResponse, ImportMileageResult, ImportRow, ReadingListResponse, SaveGiftRequest, SaveReadingResult, SaveSpecialContributionRequest, SaveWorkoutRequest, SpecialContributionListResponse, SpecialContributionRecord, SaveWeightResult, WeightEntryRecord, WeightListResponse, WorkoutGoal, WorkoutListResponse, WorkoutRecord } from "@life-tracker/shared";
+import type { AddTaskRequest, CopyPlanRequest, CreatePlanRequest, HomeworkMark, HomeworkPlan, HomeworkTask, MarkRequest, PlanDetail, PlanListResponse, CancelInviteResult, HealthWorkoutRow, ImportWorkoutsResult, SaveSettingsRequest, Settings, AccessChangeResult, AccessForm, AccessRequestDecision, AdminAccessRequestsResponse, RequestAccessResult, DeleteDataResult, DeleteMyDataResult, AddGroceryRequest, AdminPeopleResponse, InvitePersonResult, MeResponse, AvailabilityResponse, DocumentListResponse, EditGroceryRequest, GroceryItem, GroceryListResponse, MaintenanceDocument, MaintenanceListResponse, MaintenanceRecord, PlaceListResponse, SaveMaintenanceRequest, SaveServiceIntervalRequest, ServiceInterval, ServiceIntervalListResponse, ServicePlace, GiftListResponse, GiftRecord, HealthResponse, ImportMileageResult, ImportRow, ReadingListResponse, SaveGiftRequest, SaveReadingResult, SaveSpecialContributionRequest, SaveWorkoutRequest, SpecialContributionListResponse, SpecialContributionRecord, SaveWeightResult, WeightEntryRecord, WeightListResponse, WorkoutGoal, WorkoutListResponse, WorkoutRecord } from "@life-tracker/shared";
 
 /** What happens to an uploaded document (MIL-07). The server decides; nothing is stored unless the status is "saved". */
 export type UploadDocumentResult = { status: "saved"; document: MaintenanceDocument } | { status: "too_large" | "unsupported_type" | "limit_reached" | "too_much" | "not_found" };
@@ -8,6 +8,8 @@ export type AddGroceryResult = { status: "added" | "already_added"; item: Grocer
 
 /** What happens to a new homework plan (HWK-01). Only "created" saves anything. */
 export type CreateHomeworkPlanResult = { status: "created"; detail: PlanDetail } | { status: "invalid_plan" | "plan_limit" };
+/** The same answers for a copy (HWK-03). A plan that is not the person's is "not found" (an ApiError), like getHomeworkPlan. */
+export type CopyHomeworkPlanResult = CreateHomeworkPlanResult;
 export type AddHomeworkTaskResult = { status: "added"; task: HomeworkTask } | { status: "task_limit" };
 export type RemoveHomeworkTaskResult = "removed" | "task_has_marks" | "last_task";
 export type SetOffDayResult = "ok" | "not_a_plan_day" | "day_has_marks";
@@ -86,6 +88,10 @@ export interface Api {
   listHomeworkPlans(): Promise<PlanListResponse>;
   /** Makes a plan with its tasks. Bad dates, no covered day, or too many plans come back as a status, and nothing is saved. */
   createHomeworkPlan(plan: CreatePlanRequest): Promise<CreateHomeworkPlanResult>;
+  /** A new plan with the tasks and choice options of plan `sourceId`, and none of its marks or breaks (HWK-03). Bad dates or too many plans come back as a status. */
+  copyHomeworkPlan(sourceId: number, request: CopyPlanRequest): Promise<CopyHomeworkPlanResult>;
+  /** Removes a plan with its tasks, breaks and marks (HWK-03). Another person's plan is "not found" (an ApiError). */
+  deleteHomeworkPlan(id: number): Promise<void>;
   /** One plan with its tasks, break days and marks. Another person's plan is "not found" (an ApiError). */
   getHomeworkPlan(id: number): Promise<PlanDetail>;
   renameHomeworkPlan(id: number, name: string): Promise<HomeworkPlan>;

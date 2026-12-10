@@ -66,6 +66,30 @@ export function fakeHomeworkRepo(): HomeworkRepository & { as(userId: number): v
       }
       return row.id;
     },
+    async listPlanFacts() {
+      return {
+        taskIds: tasks.filter((t) => t.userId === user).map((t) => ({ planId: t.planId, taskId: t.id })),
+        offDays: off.filter((o) => o.userId === user).map((o) => ({ planId: o.planId, day: o.day })),
+        marks: marks.filter((m) => m.userId === user).map(({ planId, taskId, day, value, doneOn }) => ({ planId, taskId, day, value, doneOn })),
+      };
+    },
+    async copyPlan(sourceId, plan) {
+      if (!mine(sourceId)) return undefined;
+      const row: PlanRow = { id: nextPlan++, userId: user, name: plan.name, startDate: plan.startDate, dueDate: plan.dueDate, mask: weekdaysToMask(plan.weekdays) };
+      plans.push(row);
+      for (const source of planTasks(sourceId)) {
+        const id = nextTask++;
+        tasks.push({ id, planId: row.id, userId: user, position: source.position, task: { ...source.task, id } as HomeworkTask });
+      }
+      return row.id;
+    },
+    async deletePlan(planId) {
+      const index = plans.findIndex((p) => p.id === planId && p.userId === user);
+      if (index < 0) return false;
+      plans.splice(index, 1);
+      for (const list of [tasks, marks, off]) for (let i = list.length - 1; i >= 0; i--) if (list[i]!.planId === planId) list.splice(i, 1);
+      return true;
+    },
     async findPlan(planId) {
       const row = mine(planId);
       return row && toPlan(row);
@@ -125,7 +149,7 @@ export function fakeHomeworkRepo(): HomeworkRepository & { as(userId: number): v
       return marks
         .filter((m) => m.planId === planId && m.userId === user)
         .sort((a, b) => (a.day === b.day ? a.taskId - b.taskId : a.day < b.day ? -1 : 1))
-        .map(({ taskId, day, value }) => ({ taskId, day, value }));
+        .map(({ taskId, day, value, doneOn }) => ({ taskId, day, value, doneOn }));
     },
     async countMarksOnTask(planId, taskId) {
       return marks.filter((m) => m.planId === planId && m.taskId === taskId && m.userId === user).length;
@@ -133,12 +157,13 @@ export function fakeHomeworkRepo(): HomeworkRepository & { as(userId: number): v
     async countMarksOnDay(planId, day) {
       return marks.filter((m) => m.planId === planId && m.day === day && m.userId === user).length;
     },
-    async upsertMark(planId, taskId, day, value) {
+    async upsertMark(planId, taskId, day, value, doneOn) {
       if (!planTasks(planId).some((t) => t.id === taskId)) return undefined;
       const existing = marks.find((m) => m.taskId === taskId && m.day === day);
-      if (existing) existing.value = value;
-      else marks.push({ taskId, day, value, planId, userId: user });
-      return { taskId, day, value };
+      if (existing) existing.value = value; // keeps the date it was first recorded
+      else marks.push({ taskId, day, value, doneOn, planId, userId: user });
+      const mark = existing ?? { taskId, day, value, doneOn };
+      return { taskId: mark.taskId, day: mark.day, value: mark.value, doneOn: mark.doneOn };
     },
     async deleteMark(planId, taskId, day) {
       const index = marks.findIndex((m) => m.planId === planId && m.taskId === taskId && m.day === day && m.userId === user);

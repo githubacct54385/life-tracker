@@ -15,10 +15,11 @@ export const GROCERIES_PATH = "/groceries";
 /** Homework is reached from More and from Home, not from a tab (HWK-01). */
 export const HOMEWORK_PATH = "/homework";
 
-/** Phone tab bar and tablet icon rail: Settings lives inside More. */
-export const COMPACT_NAV: Destination[] = [HOME, GIVING, HEALTH, CAR, MORE];
-/** Desktop sidebar: everything is one click away. */
-export const WIDE_NAV: Destination[] = [HOME, GIVING, HEALTH, CAR, SETTINGS];
+/**
+ * The main menu at every width: the phone tab bar, the tablet icon rail and the desktop sidebar all list these five, so a person can reach
+ * the same features on any screen. Settings, Groceries and Homework are inside More (ADR-0017 as amended by ADR-0030).
+ */
+export const MAIN_NAV: Destination[] = [HOME, GIVING, HEALTH, CAR, MORE];
 
 /** The public demo offers only these four screens (SET-10). */
 export const DEMO_NAV: Destination[] = [HOME, GIVING, HEALTH, CAR];
@@ -29,9 +30,9 @@ export type NavKind = "tabs" | "rail" | "sidebar";
 export const RAIL_MIN = 640;
 export const SIDEBAR_MIN = 1024;
 
-/** Which destination is highlighted. On compact layouts Settings belongs to More. */
-export function isActive(dest: Destination, pathname: string, kind: NavKind): boolean {
+/** Which destination is highlighted. Settings, Groceries and Homework belong to More, at every width. */
+export function isActive(dest: Destination, pathname: string): boolean {
   const inMore = pathname === SETTINGS.path || pathname === GROCERIES_PATH || pathname === HOMEWORK_PATH || pathname.startsWith(HOMEWORK_PATH + "/");
-  const current = kind !== "sidebar" && inMore ? MORE.path : pathname;
+  const current = inMore ? MORE.path : pathname;
   return dest.path === "/" ? current === "/" : current === dest.path || current.startsWith(dest.path + "/");
 }
