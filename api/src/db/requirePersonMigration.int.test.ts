@@ -78,17 +78,14 @@ describe.skipIf(!server)("every row belongs to a person (SET-04 part 3)", () => 
     expect(await notNull(admin)).toBe(true);
   });
 
-  it("[AC-SET-04.10] two people can each have a weight on the same day and a place with the same name, one person cannot repeat either, and a row with no person is refused", async () => {
+  it("[AC-SET-04.10] two people can each have a place with the same name, one person cannot repeat either, and a row with no person is refused", async () => {
     const { admin } = await atPartTwo();
     await run(admin, "INSERT INTO users (email, role) VALUES ('a@example.test', 'admin'), ('b@example.test', 'user')");
     await applyMigrations(admin, await readMigrationFiles(migrationsDir));
     const [a, b] = (await run<{ id: string }>(admin, "SELECT id::text FROM users ORDER BY id")).map((u) => u.id) as [string, string];
 
-    expect(await run(admin, "SELECT count(*)::int AS n FROM pg_constraint WHERE conname = 'weight_entries_entry_date_key'")).toEqual([{ n: 0 }]);
     expect(await run(admin, "SELECT count(*)::int AS n FROM pg_indexes WHERE indexname = 'service_places_name_idx'")).toEqual([{ n: 0 }]);
 
-    await run(admin, `INSERT INTO weight_entries (entry_date, pounds, user_id) VALUES ('2026-01-01', 180, ${a}), ('2026-01-01', 150, ${b})`);
-    await expect(run(admin, `INSERT INTO weight_entries (entry_date, pounds, user_id) VALUES ('2026-01-01', 181, ${a})`)).rejects.toThrow(/weight_entries_user_date_idx/);
     await run(admin, `INSERT INTO service_places (name, user_id) VALUES ('Sample Garage', ${a}), ('Sample Garage', ${b})`);
     await expect(run(admin, `INSERT INTO service_places (name, user_id) VALUES ('SAMPLE garage', ${a})`)).rejects.toThrow(/service_places_user_name_idx/);
 

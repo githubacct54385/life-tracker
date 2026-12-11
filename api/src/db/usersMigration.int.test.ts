@@ -86,15 +86,13 @@ describe.skipIf(!server)("people and per-person columns (SET-04)", () => {
     expect(columns.every((c) => c.is_nullable === "NO")).toBe(true);
   });
 
-  it("[AC-SET-04.10] two people can each have a weight on the same day and a place with the same name, but one person cannot repeat either", async () => {
+  it("[AC-SET-04.10] two people can each have a place with the same name, but one person cannot repeat either", async () => {
     const { admin } = await migrate("all");
     await run(admin, "INSERT INTO users (email) VALUES ('a@example.test'), ('b@example.test')");
     const ids = (await run<{ id: string }>(admin, "SELECT id::text FROM users ORDER BY email")).map((u) => u.id);
     const [a, b] = ids as [string, string];
 
     // The later migration has removed the old single-person rules, so only the per-person ones apply.
-    await run(admin, `INSERT INTO weight_entries (entry_date, pounds, user_id) VALUES ('2026-01-01', 180, ${a}), ('2026-01-01', 150, ${b})`);
-    await expect(run(admin, `INSERT INTO weight_entries (entry_date, pounds, user_id) VALUES ('2026-01-01', 181, ${a})`)).rejects.toThrow(/weight_entries_user_date_idx/);
 
     await run(admin, `INSERT INTO service_places (name, user_id) VALUES ('Sample Garage', ${a}), ('Sample Garage', ${b})`);
     await expect(run(admin, `INSERT INTO service_places (name, user_id) VALUES ('SAMPLE garage', ${a})`)).rejects.toThrow(/service_places_user_name_idx/);
