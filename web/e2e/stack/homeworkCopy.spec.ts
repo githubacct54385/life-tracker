@@ -46,6 +46,7 @@ test(
     await page.getByLabel("Due date").fill(iso(10));
     await page.getByRole("button", { name: "Make plan" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Winter copy" })).toBeVisible();
+    await page.getByText("Edit tasks", { exact: true }).click();
     await expect(page.getByText("Book log").first()).toBeVisible();
     await expect(page.getByText("Choice board").first()).toBeVisible();
     await expect(page.getByText("Made up on")).toHaveCount(0);

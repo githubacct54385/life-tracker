@@ -49,7 +49,7 @@ test(
 
     // Kept after a reload.
     await page.reload();
-    await today.getByRole("button", { name: /, today,/ }).click();
+    await today.getByRole("button", { name: /, (today|done),/ }).click(); // today is "done" now that both tasks are marked
     await expect(today.getByLabel("Book log", { exact: true })).toHaveValue("A made-up book");
     await expect(today.getByLabel("Choice board", { exact: true })).toHaveValue("Writing");
 
