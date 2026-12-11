@@ -206,3 +206,19 @@ describe("a pick-at-least-one group", () => {
     expect(homeworkProgress(PLAN, [], ALL, [mark(4)], "2026-12-08", ALL).owed).toEqual([]);
   });
 });
+
+describe("per-day counts (HWK-05)", () => {
+  it("[AC-HWK-05.1] counts the tasks done out of all of them for a day", () => {
+    const p = run("2026-12-09", [{ taskId: 1, day: "2026-12-07", doneOn: "2026-12-07" }]);
+    expect(p.days[0]).toMatchObject({ count: 1, total: 2 });
+    expect(p.days[1]).toMatchObject({ count: 0, total: 2 });
+    expect(run("2026-12-09", done("2026-12-07")).days[0]).toMatchObject({ count: 2, total: 2 });
+  });
+
+  it("[AC-HWK-05.1] a pick-at-least-one group is one item, done when any of its tasks is", () => {
+    const at = (marks: ProgressMark[]) => homeworkProgress(PLAN, [], [1, 2, 3], marks, "2026-12-09", [2, 3]).days[0]!;
+    expect(at([])).toMatchObject({ count: 0, total: 2 });
+    expect(at([{ taskId: 1, day: "2026-12-07", doneOn: "2026-12-07" }])).toMatchObject({ count: 1, total: 2, complete: false });
+    expect(at([{ taskId: 1, day: "2026-12-07", doneOn: "2026-12-07" }, { taskId: 3, day: "2026-12-07", doneOn: "2026-12-07" }])).toMatchObject({ count: 2, total: 2, complete: true });
+  });
+});

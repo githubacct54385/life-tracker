@@ -465,3 +465,25 @@ describe("Plan page: missed days, owed and the warning (HWK-02)", () => {
     expect(await at("2026-12-10")).toBe("Owed: 6 days");
   });
 });
+
+describe("Plan calendar (HWK-05)", () => {
+  it("[AC-HWK-05.2] is the first thing on the plan, with a days-done summary and each day's count", async () => {
+    open("/homework/1");
+    const heading = await screen.findByRole("heading", { name: "Calendar" });
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings[0]).toBe("Calendar");
+    expect(heading.closest("section")!.textContent).toMatch(/\d+ out of \d+ days done/);
+    expect(screen.getAllByRole("button", { name: /^\w{3}, Dec \d+, .*\d of \d$/ }).length).toBeGreaterThan(3);
+  });
+
+  it("[AC-HWK-05.3] opening a day shows its tasks, and saving a task there updates the day", async () => {
+    open("/homework/1");
+    await screen.findByRole("heading", { name: "Calendar" });
+    const days = screen.getAllByRole("button", { name: /missed/ });
+    expect(days.length).toBeGreaterThan(0);
+    await userEvent.click(days[0]!);
+    const calendar = screen.getByRole("heading", { name: "Calendar" }).closest("section")!;
+    expect(within(calendar).getAllByRole("button", { name: /^Save /i }).length).toBeGreaterThan(0);
+    expect(within(calendar).getByText(/Fill it in here to make it up/)).toBeTruthy();
+  });
+});

@@ -196,6 +196,7 @@ A plan with daily tasks for a child's homework packet, marked by the parent on t
 | Copy a plan: a form that starts from today with the old plan's name ("(copy)"), length and weekdays, brings across the tasks and choice options and nothing marked, no breaks, and saves nothing until the parent confirms (HWK-03) | MVP |
 | History: the list shows current plans first and finished plans (due date passed) below, each with days done, made up and owed. Plans are never removed automatically, and a finished plan can be opened and still changed (HWK-03) | MVP |
 | Delete a plan, after a confirmation. This removes its tasks, breaks and marks for good (HWK-03) | MVP |
+| Calendar: the first thing on a plan is a month calendar with a "N out of M days done" summary and each day's count (for example 2/2). Done, partly done, missed, today, future and break days each look different without relying on colour. Opening a day shows its tasks to fill in, which makes up a missed day (HWK-05) | MVP |
 | Reminders | Not planned |
 
 ### 6.9 Demo mode
