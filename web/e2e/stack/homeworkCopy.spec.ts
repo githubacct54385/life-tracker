@@ -23,7 +23,10 @@ test(
     await page.getByRole("button", { name: "Make plan" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Autumn packet" })).toBeVisible();
     const oldId = new URL(page.url()).pathname.split("/").pop();
-    const day = page.getByRole("listitem").filter({ hasText: "Missed, owed" }).first();
+    const day = page.getByRole("region", { name: "Calendar" });
+    const missedDays = day.getByRole("button", { name: /, (missed|partly done, still owed)/ });
+    if ((await missedDays.count()) === 0) await day.getByRole("button", { name: "Previous month" }).click();
+    await missedDays.first().click();
     await day.getByLabel("Book log", { exact: true }).fill("A made-up book");
     await day.getByRole("button", { name: /^Save Book log/ }).click();
     await expect(page.getByRole("status")).toContainText("Saved Book log");

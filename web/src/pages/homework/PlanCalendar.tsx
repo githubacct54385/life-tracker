@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
-import { addDays, weekdayOf, type CalendarDay, type DayProgress, type HomeworkTask } from "@life-tracker/shared";
+import { addDays, weekdayOf, type CalendarDay, type DayProgress, type HomeworkProgress, type HomeworkTask } from "@life-tracker/shared";
 import { Icon } from "../../ui/Icon";
-import { formatDay } from "./homeworkFormat";
+import { ChoiceBoard } from "./ChoiceBoard";
+import { formatDay, formatFullDate } from "./homeworkFormat";
 import { MarkControl } from "./MarkControl";
 
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -34,16 +35,18 @@ function lookOf(day: DayProgress): LookKey {
  * The calendar at the top of a plan: a summary, a month grid with each day's count, and the selected day's tasks to fill in. Days come from
  * `homeworkProgress`, so what shows here is always what is stored.
  */
-export function PlanCalendar({ calendar, progress, tasks, values, today, startDate, dueDate, onSave }: {
+export function PlanCalendar({ calendar, progress: summary, tasks, values, today, startDate, dueDate, onSave, onSetOff }: {
   calendar: CalendarDay[];
-  progress: DayProgress[];
+  progress: HomeworkProgress;
   tasks: HomeworkTask[];
   values: Map<string, string>;
   today: string;
   startDate: string;
   dueDate: string;
   onSave: (task: HomeworkTask, day: string, value: string) => Promise<void>;
+  onSetOff: (day: string, off: boolean) => Promise<void>;
 }) {
+  const progress = summary.days;
   const clamp = today < startDate ? startDate : today > dueDate ? dueDate : today;
   const [month, setMonth] = useState(monthOf(clamp));
   const [selected, setSelected] = useState<string | null>(null);
@@ -58,9 +61,6 @@ export function PlanCalendar({ calendar, progress, tasks, values, today, startDa
 
   const covered = progress.length;
   const complete = progress.filter((d) => d.state === "done" || d.state === "madeUp").length;
-  const missed = progress.filter((d) => d.state === "missed").length;
-  const partly = progress.filter((d) => d.state === "missed" && d.count > 0).length;
-  const toCome = progress.filter((d) => d.state === "today" || d.state === "future").length;
 
   const first = `${month}-01`;
   const lead = (weekdayOf(first) + 6) % 7;
@@ -74,17 +74,36 @@ export function PlanCalendar({ calendar, progress, tasks, values, today, startDa
     <section aria-labelledby="calendar-heading" className="mt-2 text-ink">
       <h2 id="calendar-heading" className="sr-only">Calendar</h2>
       <div className="rounded-xl border border-line bg-card p-3">
-        <p className="text-2xl font-bold">{complete} out of {covered} days done</p>
+        <p className="text-xl font-bold">{complete} of {covered} days done</p>
         <div className="my-2 flex h-2.5 overflow-hidden rounded-md bg-sunk" aria-hidden="true">
           <i className="block bg-g700" style={{ width: `${covered ? (complete / covered) * 100 : 0}%` }} />
         </div>
-        <p className="flex flex-wrap gap-x-3 text-sm">
-          <span>{complete} done</span>
-          {partly > 0 && <span>{partly} partly</span>}
-          <span>{missed} missed</span>
-          <span>{toCome} still to come</span>
+        <p className="text-lg">
+          <strong>Owed:</strong> {summary.owed.length === 1 ? "1 day" : `${summary.owed.length} days`}
+          {summary.owed.length === 0 && " (nothing to catch up)"}
         </p>
-        <p className="mt-1 text-sm text-muted">Breaks and days off are not counted. A day is done when every task is filled in, and at least one of a "pick at least one" group.</p>
+        {today <= dueDate && (
+          <p className="text-sm">
+            {summary.daysLeft === 1 ? "1 covered day left" : `${summary.daysLeft} covered days left`}, counting today if it is covered, until {formatFullDate(dueDate)}.
+          </p>
+        )}
+        {summary.wontFit && (
+          <p className="mt-2 flex items-start gap-2 rounded-lg border-2 border-ink p-2 font-bold">
+            <Icon name="warning" className="mt-0.5 size-5 flex-none" />
+            <span>
+              Not enough time: {summary.owed.length === 1 ? "1 day owed" : `${summary.owed.length} days owed`}, {summary.daysLeft === 1 ? "1 covered day left" : `${summary.daysLeft} covered days left`}.
+            </span>
+          </p>
+        )}
+        {summary.overdue && (
+          <p className="mt-2 flex items-start gap-2 rounded-lg border-2 border-ink p-2 font-bold">
+            <Icon name="warning" className="mt-0.5 size-5 flex-none" />
+            <span>
+              Overdue: {summary.owed.length === 1 ? "1 day was" : `${summary.owed.length} days were`} not made up by the due date, {formatFullDate(dueDate)}.
+            </span>
+          </p>
+        )}
+        {summary.owed.length > 0 && <p className="mt-1 text-sm">A missed day stays where it is. Fill it in on any day to make it up.</p>}
       </div>
 
       <div className="mt-3 md:grid md:grid-cols-[3fr_2fr] md:items-start md:gap-4">
@@ -104,10 +123,17 @@ export function PlanCalendar({ calendar, progress, tasks, values, today, startDa
               if (!cal || !cal.inPattern) return <div key={date} className="min-h-14 p-1 text-sm text-muted" aria-hidden="true">{num}</div>;
               if (cal.off || !day)
                 return (
-                  <div key={date} aria-label={`${formatDay(date)}, break`} className="flex min-h-14 flex-col justify-between rounded-xl border border-dashed border-line bg-[repeating-linear-gradient(45deg,var(--sunk),var(--sunk)_5px,transparent_5px,transparent_10px)] p-1 text-xs text-muted">
+                  <button
+                    key={date}
+                    type="button"
+                    aria-pressed={selected === date}
+                    onClick={() => open(date)}
+                    className={`flex min-h-14 flex-col justify-between rounded-xl border border-dashed border-line bg-[repeating-linear-gradient(45deg,var(--sunk),var(--sunk)_5px,transparent_5px,transparent_10px)] p-1 text-left text-xs text-muted md:min-h-[4.5rem] md:p-2 md:text-sm ${selected === date ? "ring-4 ring-g500" : ""}`}
+                  >
                     <b className="text-sm">{num}</b>
-                    <span className="text-right">Break</span>
-                  </div>
+                    <span className="w-full text-right">Break</span>
+                    <span className="sr-only">{`, ${formatDay(date)}, break`}</span>
+                  </button>
                 );
               const look = LOOK[lookOf(day)];
               return (
@@ -135,12 +161,26 @@ export function PlanCalendar({ calendar, progress, tasks, values, today, startDa
         </div>
 
         <div ref={panel} className="mt-3 rounded-xl border border-line bg-card p-3 md:mt-0" aria-live="polite">
-          {!selected || !sel ? (
+          {!selected ? (
+            <p className="text-muted">Tap a day to fill it in or see what was done.</p>
+          ) : calByDate.get(selected)?.off ? (
+            <div>
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="text-lg font-bold">{formatDay(selected)}</h3>
+                <button type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-gtext underline" onClick={() => setSelected(null)}>Close</button>
+              </div>
+              <p className="mb-2">Break: no homework this day.</p>
+              <button type="button" className="inline-flex min-h-11 items-center px-2 text-gtext underline" aria-label={`Switch back on ${formatDay(selected)}`} onClick={() => void onSetOff(selected, false)}>Switch back on</button>
+            </div>
+          ) : !sel ? (
             <p className="text-muted">Tap a day to fill it in or see what was done.</p>
           ) : (
             <div>
               <div className="flex items-start justify-between gap-2">
-                <h3 className="text-lg font-bold">{formatDay(selected)}</h3>
+                <h3 className="text-lg font-bold">
+                  {formatDay(selected)}
+                  {selected === today && <span className="ml-2 rounded-md bg-g700 px-2 py-0.5 text-sm font-normal text-white">Today</span>}
+                </h3>
                 <button type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-gtext underline" onClick={() => setSelected(null)}>Close</button>
               </div>
               <p className="mb-2 text-sm">
@@ -150,11 +190,12 @@ export function PlanCalendar({ calendar, progress, tasks, values, today, startDa
                 {sel.state === "missed" && " Fill it in here to make it up."}
               </p>
               <div className="space-y-3">
-                {tasks.map((task) => (
+                {tasks.filter((t) => !t.pickOne).map((task) => (
                   <MarkControl key={task.id} task={task} day={selected} value={values.get(`${task.id}|${selected}`) ?? ""} disabled={selFuture} onSave={onSave} />
                 ))}
+                {tasks.some((t) => t.pickOne) && <ChoiceBoard key={selected} tasks={tasks.filter((t) => t.pickOne)} day={selected} values={values} disabled={selFuture} onSave={onSave} />}
                 {selFuture && <p className="text-sm text-muted">This day has not come yet.</p>}
-                {tasks.some((t) => t.pickOne) && <p className="text-sm text-muted">Pick at least one of: {tasks.filter((t) => t.pickOne).map((t) => t.title).join(", ")}.</p>}
+                <button type="button" className="inline-flex min-h-11 items-center px-2 text-gtext underline" aria-label={`Switch off (break) ${formatDay(selected)}`} onClick={() => void onSetOff(selected, true)}>Switch off (break)</button>
               </div>
             </div>
           )}

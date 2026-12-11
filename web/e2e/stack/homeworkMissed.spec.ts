@@ -22,12 +22,16 @@ test(
     const owed = page.getByText("Owed:").locator("..");
     await expect(owed).toHaveText(/Owed: [6-9] days/);
     await expect(page.getByText(/Not enough time: [6-9] days owed, [1-3] covered days? left\./)).toBeVisible();
-    await expect(page.getByText("Missed, owed").first()).toBeVisible();
+    const calendar = page.getByRole("region", { name: "Calendar" });
+    const missedDays = calendar.getByRole("button", { name: /, (missed|partly done, still owed)/ });
+    if ((await missedDays.count()) === 0) await calendar.getByRole("button", { name: "Previous month" }).click();
+    await expect(missedDays.first()).toBeVisible();
     const before = Number((await owed.textContent())!.match(/Owed: (\d+)/)![1]);
 
     // Make up the oldest day: the count drops by one and the day says it was made up.
-    const label = (await page.getByRole("listitem").filter({ hasText: "Missed, owed" }).first().getAttribute("aria-label"))!;
-    const oldest = page.getByRole("listitem", { name: label, exact: true });
+    await missedDays.first().click();
+    const oldest = calendar;
+    await expect(oldest.getByText(/Missed\./)).toBeVisible();
     await oldest.getByLabel("Book log", { exact: true }).fill("A made-up book");
     await oldest.getByRole("button", { name: /^Save Book log/ }).click();
     await expect(oldest.getByText(/Made up on/)).toBeVisible();

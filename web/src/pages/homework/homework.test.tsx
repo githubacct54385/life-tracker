@@ -31,6 +31,12 @@ function open(path: string, a: Api = api()) {
   );
   return a;
 }
+// The calendar is the way into a day: a day's button reads, for example, "9, Wed, Dec 9, today, 0 of 2".
+const openDay = (label: string) => userEvent.click(screen.getByRole("button", { name: new RegExp(`, ${label}(,|$)`) }));
+const openNov30 = async () => {
+  await userEvent.click(screen.getByRole("button", { name: "Previous month" }));
+  await openDay("Mon, Nov 30");
+};
 const typeInto = async (label: string, value: string) => {
   const input = screen.getByLabelText(label) as HTMLInputElement;
   await userEvent.clear(input);
@@ -70,7 +76,8 @@ describe("Homework list: current and finished plans (HWK-03)", () => {
   it("[AC-HWK-03.3] a finished plan opens and shows all its marks, and can still be changed", async () => {
     open("/homework/2");
     expect(await screen.findByRole("heading", { name: "Fall reading packet" })).toBeTruthy();
-    expect(screen.getAllByDisplayValue("20 minutes").length).toBeGreaterThan(5);
+    await userEvent.click(screen.getAllByRole("button", { name: /, done$|, done,/ })[0]!);
+    expect(screen.getAllByDisplayValue("20 minutes").length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: "Copy this plan" })).toBeTruthy();
   });
 
@@ -252,19 +259,21 @@ describe("Plan page", () => {
     await a.setHomeworkOffDay(1, "2026-12-11", true);
     open("/homework/1", a);
     await screen.findByRole("heading", { level: 1, name: "Winter packet" });
-    const today = screen.getByRole("listitem", { name: "Wed, Dec 9" });
-    expect(today.getAttribute("aria-current")).toBe("date");
-    expect(within(today).getByText("Today")).toBeTruthy();
-    expect(within(today).getByLabelText("Book log")).toBeTruthy();
-    expect(within(today).getByLabelText("Choice board")).toBeTruthy();
-    expect(screen.queryByRole("listitem", { name: "Sat, Dec 5" })).toBeNull(); // not in the pattern
-    const brk = screen.getByRole("listitem", { name: "Fri, Dec 11, break" });
-    expect(within(brk).queryByLabelText("Book log")).toBeNull();
+    await openDay("Wed, Dec 9");
+    expect(screen.getByText("Today")).toBeTruthy();
+    expect(screen.getByLabelText("Book log")).toBeTruthy();
+    expect(screen.getByLabelText("Choice board")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /, Sat, Dec 5/ })).toBeNull(); // not in the pattern
+    await openDay("Fri, Dec 11, break");
+    expect(screen.queryByLabelText("Book log")).toBeNull();
+    expect(screen.getByRole("button", { name: "Switch back on Fri, Dec 11" })).toBeTruthy();
   });
 
   it("[AC-HWK-01.6] types a title, picks a choice, changes it, and clears it", async () => {
     const a = open("/homework/1");
-    const day = await screen.findByRole("listitem", { name: "Wed, Dec 9" });
+    await screen.findByRole("heading", { level: 1, name: "Winter packet" });
+    await openDay("Wed, Dec 9");
+    const day = screen.getByRole("region", { name: "Calendar" });
     await userEvent.type(within(day).getByLabelText("Book log"), "A made-up book");
     await userEvent.click(within(day).getByRole("button", { name: "Save Book log for Wed, Dec 9" }));
     await within(screen.getByRole("status")).findByText(/Saved Book log/);
@@ -278,7 +287,9 @@ describe("Plan page", () => {
 
   it("[AC-HWK-01.6] a future day cannot be marked", async () => {
     open("/homework/1");
-    const day = await screen.findByRole("listitem", { name: "Thu, Dec 10" });
+    await screen.findByRole("heading", { level: 1, name: "Winter packet" });
+    await openDay("Thu, Dec 10");
+    const day = screen.getByRole("region", { name: "Calendar" });
     expect((within(day).getByLabelText("Book log") as HTMLInputElement).disabled).toBe(true);
     expect(within(day).getByText(/has not come yet/)).toBeTruthy();
   });
@@ -286,13 +297,15 @@ describe("Plan page", () => {
   it("[AC-HWK-01.3] switches a day off and back on, and says no for a day with marks", async () => {
     open("/homework/1");
     await screen.findByRole("heading", { level: 1, name: "Winter packet" });
+    await openDay("Thu, Dec 10");
     await userEvent.click(screen.getByRole("button", { name: "Switch off (break) Thu, Dec 10" }));
-    expect(await screen.findByRole("listitem", { name: "Thu, Dec 10, break" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /, Thu, Dec 10, break/ })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Switch back on Thu, Dec 10" }));
-    expect(await screen.findByRole("listitem", { name: "Thu, Dec 10" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /, Thu, Dec 10, not yet/ })).toBeTruthy();
+    await openNov30();
     await userEvent.click(screen.getByRole("button", { name: "Switch off (break) Mon, Nov 30" }));
     expect((await screen.findByRole("status")).textContent).toMatch(/has marked work/);
-    expect(screen.getByRole("listitem", { name: "Mon, Nov 30" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Switch off (break) Mon, Nov 30" })).toBeTruthy(); // still on
   });
 
   it("[AC-HWK-01.4] adds, renames, reorders and removes tasks, but will not remove one with marks", async () => {
@@ -334,8 +347,9 @@ describe("Plan page", () => {
 
   it("[AC-HWK-01.6] says when a save fails", async () => {
     open("/homework/1", api({ setHomeworkMark: () => Promise.reject(new Error("down")) }));
-    const day = await screen.findByRole("listitem", { name: "Wed, Dec 9" });
-    await userEvent.selectOptions(within(day).getByLabelText("Choice board"), "Math");
+    await screen.findByRole("heading", { level: 1, name: "Winter packet" });
+    await openDay("Wed, Dec 9");
+    await userEvent.selectOptions(screen.getByLabelText("Choice board"), "Math");
     expect((await screen.findByRole("status")).textContent).toMatch(/did not save/);
   });
 
@@ -357,16 +371,19 @@ describe("Plan page: missed days, owed and the warning (HWK-02)", () => {
     open("/homework/1");
     await screen.findByRole("heading", { level: 1, name: "Winter packet" });
     expect(owedText()).toBe("Owed: 5 days");
-    for (const day of ["Wed, Dec 2", "Thu, Dec 3", "Fri, Dec 4", "Mon, Dec 7", "Tue, Dec 8"]) expect(within(screen.getByRole("listitem", { name: day })).getByText(/Missed, owed/)).toBeTruthy();
-    for (const day of ["Mon, Nov 30", "Tue, Dec 1", "Wed, Dec 9", "Thu, Dec 10"]) expect(within(screen.getByRole("listitem", { name: day })).queryByText(/Missed, owed/)).toBeNull();
-    expect(screen.getByRole("listitem", { name: "Wed, Dec 2" })).toBeTruthy(); // a flagged day stays where it is
+    for (const day of ["Wed, Dec 2", "Thu, Dec 3", "Fri, Dec 4", "Mon, Dec 7", "Tue, Dec 8"]) expect(screen.getByRole("button", { name: new RegExp(`, ${day}, (missed|partly done, still owed)`) })).toBeTruthy();
+    for (const day of ["Tue, Dec 1", "Wed, Dec 9", "Thu, Dec 10"]) expect(screen.getByRole("button", { name: new RegExp(`, ${day}, (done|made up|today|not yet)`) })).toBeTruthy();
+    await openDay("Wed, Dec 2");
+    expect(screen.getByText(/Missed\./)).toBeTruthy(); // a flagged day stays where it is, and says so when opened
   });
 
   it("[AC-HWK-02.3] a day made up later says when", async () => {
     open("/homework/1");
-    const day = await screen.findByRole("listitem", { name: "Tue, Dec 1" });
-    expect(within(day).getByText("Made up on Tue, Dec 8")).toBeTruthy();
-    expect(within(screen.getByRole("listitem", { name: "Mon, Nov 30" })).queryByText(/Made up/)).toBeNull();
+    await screen.findByRole("heading", { level: 1, name: "Winter packet" });
+    await openDay("Tue, Dec 1");
+    expect(screen.getByText(/Made up on Tue, Dec 8/)).toBeTruthy();
+    await openNov30();
+    expect(screen.queryByText(/Made up on/)).toBeNull();
   });
 
   it("[AC-HWK-02.4][AC-HWK-02.6] warns in words (the demo plan shows a missed day, an owed count and the warning) and an icon with both numbers when more is owed than there are covered days left, and not when it fits", async () => {
@@ -422,14 +439,15 @@ describe("Plan page: missed days, owed and the warning (HWK-02)", () => {
     );
     await screen.findByRole("heading", { level: 1, name: "Two weeks" });
     expect(owedText()).toBe("Owed: 5 days"); // Saturday: Mon to Fri all missed, and today is not a covered day
-    const monday = screen.getByRole("listitem", { name: "Mon, Dec 7" });
+    await openDay("Mon, Dec 7");
+    const monday = screen.getByRole("region", { name: "Calendar" });
     await userEvent.type(within(monday).getByLabelText("Book log", { exact: true }), "A made-up book");
     await userEvent.click(within(monday).getByRole("button", { name: "Save Book log for Mon, Dec 7" }));
-    await within(monday).findByText("Made up on Wed, Dec 9"); // the demo's clock says Wednesday
+    await within(monday).findByText(/Made up on Wed, Dec 9/); // the demo's clock says Wednesday
     expect(owedText()).toBe("Owed: 4 days");
     await userEvent.clear(within(monday).getByLabelText("Book log", { exact: true }));
     await userEvent.click(within(monday).getByRole("button", { name: "Save Book log for Mon, Dec 7" }));
-    await within(monday).findByText(/Missed, owed/);
+    await within(monday).findByText(/Missed\./);
     expect(within(monday).queryByText(/Made up on/)).toBeNull();
     expect(owedText()).toBe("Owed: 5 days");
   });
@@ -437,11 +455,12 @@ describe("Plan page: missed days, owed and the warning (HWK-02)", () => {
   it("[AC-HWK-02.5] switching a missed day off takes it out of the count at once, and back on brings it back", async () => {
     open("/homework/1");
     await screen.findByRole("heading", { level: 1, name: "Winter packet" });
+    await openDay("Wed, Dec 2");
     await userEvent.click(screen.getByRole("button", { name: "Switch off (break) Wed, Dec 2" }));
-    await screen.findByRole("listitem", { name: "Wed, Dec 2, break" });
+    await screen.findByRole("button", { name: /, Wed, Dec 2, break/ });
     expect(owedText()).toBe("Owed: 4 days");
     await userEvent.click(screen.getByRole("button", { name: "Switch back on Wed, Dec 2" }));
-    await screen.findByRole("listitem", { name: "Wed, Dec 2" });
+    await screen.findByRole("button", { name: /, Wed, Dec 2, missed/ });
     expect(owedText()).toBe("Owed: 5 days");
   });
 
@@ -472,7 +491,7 @@ describe("Plan calendar (HWK-05)", () => {
     const heading = await screen.findByRole("heading", { name: "Calendar" });
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings[0]).toBe("Calendar");
-    expect(heading.closest("section")!.textContent).toMatch(/\d+ out of \d+ days done/);
+    expect(heading.closest("section")!.textContent).toMatch(/\d+ of \d+ days done/);
     expect(screen.getAllByRole("button", { name: /, \w{3}, Dec \d+, .*\d of \d$/ }).length).toBeGreaterThan(3);
   });
 
@@ -485,5 +504,58 @@ describe("Plan calendar (HWK-05)", () => {
     const calendar = screen.getByRole("heading", { name: "Calendar" }).closest("section")!;
     expect(within(calendar).getAllByRole("button", { name: /^Save /i }).length).toBeGreaterThan(0);
     expect(within(calendar).getByText(/Fill it in here to make it up/)).toBeTruthy();
+  });
+});
+
+describe("Choice board one step at a time (HWK-06)", () => {
+  // A plan with a required reading log and two categories in the "pick at least one" group.
+  async function openGroupPlan() {
+    const a = api();
+    const made = await a.createHomeworkPlan({
+      name: "Group plan", startDate: "2026-12-07", dueDate: "2026-12-18", weekdays: [1, 2, 3, 4, 5],
+      tasks: [
+        { kind: "title", title: "Reading log" },
+        { kind: "choice", title: "Choice Board: Art", options: ["Make a map", "Create a flag"], pickOne: true },
+        { kind: "choice", title: "Choice Board: Math", options: ["Add to 20", "Subtract to 20"], pickOne: true },
+      ],
+    });
+    if (made.status !== "created") throw new Error("setup failed");
+    render(
+      <MemoryRouter initialEntries={[`/homework/${made.detail.plan.id}`]}>
+        <ApiProvider api={a}>
+          <Routes>
+            <Route path="/homework/:id" element={<PlanPage today={TODAY} />} />
+          </Routes>
+        </ApiProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByRole("heading", { level: 1, name: "Group plan" });
+    await openDay("Wed, Dec 9");
+    return a;
+  }
+
+  it("[AC-HWK-05.3] with nothing picked it asks which one, shows only that category's options, and Back returns to the list", async () => {
+    await openGroupPlan();
+    expect(screen.getByText("Which one do you want to do?")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Art" }));
+    expect(screen.getByRole("radio", { name: "Make a map" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Math" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "‹ Back" }));
+    expect(screen.getByRole("button", { name: "Math" })).toBeTruthy();
+  });
+
+  it("[AC-HWK-05.3] a pick collapses to one card, Add another brings the other categories back, and Change swaps the option", async () => {
+    const a = await openGroupPlan();
+    await userEvent.click(screen.getByRole("button", { name: "Art" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Create a flag" }));
+    expect(await screen.findByText("Create a flag")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Math" })).toBeNull(); // condensed: no other categories
+    await userEvent.click(screen.getByRole("button", { name: "+ Add another (extra credit)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Math" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Add to 20" }));
+    await waitFor(async () => expect((await a.getHomeworkPlan(3)).marks.map((m) => m.value).sort()).toEqual(["Add to 20", "Create a flag"]));
+    await userEvent.click(screen.getByRole("button", { name: "Change Art" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Make a map" }));
+    await waitFor(async () => expect((await a.getHomeworkPlan(3)).marks.map((m) => m.value).sort()).toEqual(["Add to 20", "Make a map"]));
   });
 });

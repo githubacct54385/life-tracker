@@ -113,9 +113,10 @@ test("[AC-HWK-01.9] the plan can be reached and used by keyboard alone", { tag: 
   expect(outlined).toBe(true);
   // A plan page: the day's marking control is reachable and a choice is picked with the keyboard.
   await page.goto("/homework/1");
-  const today = page.getByRole("listitem").filter({ has: page.getByText("Today", { exact: true }) });
-  await today.getByLabel("Choice board", { exact: true }).focus();
-  await expect(today.getByLabel("Choice board", { exact: true })).toBeFocused();
+  await page.getByRole("button", { name: /, today,/ }).click();
+  const board = page.getByLabel("Choice board", { exact: true });
+  await board.focus();
+  await expect(board).toBeFocused();
 });
 
 test("[AC-HWK-03.5] the delete confirmation shows without sideways scroll at every width and passes axe in both themes", { tag: "@AC-HWK-03.5" }, async ({ page }) => {
