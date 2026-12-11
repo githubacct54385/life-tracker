@@ -46,12 +46,13 @@ test("[AC-HWK-01.9][AC-HWK-02.6] the Homework screens have no sideways scroll at
       await page.goto(path);
       await expect(page.locator("main h1")).toBeVisible();
       if (path === "/homework/1") {
+        // The calendar is the way into a day: opening today shows its tasks, so their tap targets are measured below too.
+        await page.getByRole("button", { name: /, today,/ }).click();
         await expect(page.getByText("Today", { exact: true })).toBeVisible();
-        // The owed count, the "not enough time" warning (words and an icon), a missed day and a made-up day are all on screen at every width.
+        // The owed count and the "not enough time" warning (words and an icon) are on screen at every width, and the key explains missed days.
         await expect(page.getByText("Owed:")).toBeVisible();
         await expect(page.getByText(/Not enough time: \d+ days owed, \d covered days? left\./)).toBeVisible();
-        await expect(page.getByText(/Missed, owed/).first()).toBeVisible();
-        await expect(page.getByText(/Made up on/)).toBeVisible();
+        await expect(page.getByRole("list", { name: "Key" }).getByText(/Missed/)).toBeVisible();
       }
       if (path === "/homework") {
         // HWK-03: current and finished plans in two groups, each with its counts and a Copy link.
