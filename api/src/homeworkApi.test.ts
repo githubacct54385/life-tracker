@@ -77,8 +77,8 @@ describe("/api/homework", () => {
     const detail = await created.json();
     expect(detail.plan).toMatchObject({ name: "Winter packet", startDate: "2026-12-07", dueDate: "2026-12-18", weekdays: [1, 2, 3, 4, 5] });
     expect(detail.tasks).toEqual([
-      { id: expect.any(Number), kind: "title", title: "Book log", options: null },
-      { id: expect.any(Number), kind: "choice", title: "Choice board", options: ["Reading", "Writing", "Math"] },
+      { id: expect.any(Number), kind: "title", title: "Book log", options: null, pickOne: false },
+      { id: expect.any(Number), kind: "choice", title: "Choice board", options: ["Reading", "Writing", "Math"], pickOne: false },
     ]);
     expect(detail.offDays).toEqual([]);
     expect(detail.marks).toEqual([]);

@@ -315,6 +315,18 @@ describe("Plan page", () => {
     expect((await screen.findByRole("status")).textContent).toMatch(/has marked work, so it cannot be removed/);
   });
 
+  it("adds a task to the pick-at-least-one group, and says so in the task list", async () => {
+    const a = open("/homework/1");
+    await screen.findByRole("heading", { level: 1, name: "Winter packet" });
+    await userEvent.click(screen.getByRole("button", { name: "Add a task" }));
+    await userEvent.type(screen.getByLabelText("Task name"), "Spelling");
+    await userEvent.click(screen.getByRole("checkbox", { name: /pick at least one/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Add task" }));
+    await within(screen.getByRole("status")).findByText("Added Spelling.");
+    expect((await a.getHomeworkPlan(1)).tasks.map((t) => [t.title, t.pickOne])).toEqual([["Book log", false], ["Choice board", false], ["Spelling", true]]);
+    expect(screen.getByText(/Pick at least one/)).toBeTruthy();
+  });
+
   it("[AC-HWK-01.7] a plan that is not there says not found, the same for every reason", async () => {
     open("/homework/99", api({ getHomeworkPlan: () => Promise.reject(new Error("API request failed with status 404")) }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/not found/);
@@ -389,7 +401,7 @@ describe("Plan page: missed days, owed and the warning (HWK-02)", () => {
   });
 
   it("[AC-HWK-02.1][AC-HWK-02.2] nothing owed: says so, with no warning", async () => {
-    open("/homework/1", api({ getHomeworkPlan: async () => ({ plan: { id: 1, name: "Fresh", startDate: TODAY, dueDate: "2026-12-18", weekdays: [1, 2, 3, 4, 5] }, tasks: [{ id: 1, kind: "title", title: "Log", options: null }], offDays: [], marks: [] }) }));
+    open("/homework/1", api({ getHomeworkPlan: async () => ({ plan: { id: 1, name: "Fresh", startDate: TODAY, dueDate: "2026-12-18", weekdays: [1, 2, 3, 4, 5] }, tasks: [{ id: 1, kind: "title", title: "Log", options: null, pickOne: false }], offDays: [], marks: [] }) }));
     await screen.findByRole("heading", { level: 1, name: "Fresh" });
     expect(owedText()).toBe("Owed: 0 days (nothing to catch up)");
     expect(warning()).toBeNull();

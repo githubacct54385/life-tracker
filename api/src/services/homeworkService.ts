@@ -71,10 +71,12 @@ export function createHomeworkService(repo: HomeworkRepository, options: Homewor
       const today = calendarDateIn(isValidTimeZone(timeZone) ? timeZone : defaultZone, now());
       const [plans, facts] = await Promise.all([repo.listPlans(), repo.listPlanFacts()]);
       const summaries = plans.map((plan): HomeworkPlanSummary => {
-        const taskIds = facts.taskIds.filter((t) => t.planId === plan.id).map((t) => t.taskId);
+        const planTasks = facts.taskIds.filter((t) => t.planId === plan.id);
+        const taskIds = planTasks.map((t) => t.taskId);
+        const pickIds = planTasks.filter((t) => t.pickOne).map((t) => t.taskId);
         const offDays = facts.offDays.filter((o) => o.planId === plan.id).map((o) => o.day);
         const marks = facts.marks.filter((m) => m.planId === plan.id);
-        return { ...plan, ...summarizeProgress(plan.dueDate, homeworkProgress(plan, offDays, taskIds, marks, today), today) };
+        return { ...plan, ...summarizeProgress(plan.dueDate, homeworkProgress(plan, offDays, taskIds, marks, today, pickIds), today) };
       });
       // The repository gives latest due date first, which is right for finished plans; current ones read best with the soonest due on top.
       return [...summaries.filter((p) => !p.finished).reverse(), ...summaries.filter((p) => p.finished)];

@@ -38,12 +38,18 @@ export interface HomeworkProgress {
   wontFit: boolean;
 }
 
-export function homeworkProgress(plan: PlanDates & { dueDate: string }, offDays: readonly string[], taskIds: readonly number[], marks: readonly ProgressMark[], today: string): HomeworkProgress {
+/**
+ * `taskIds` are all the plan's tasks. `pickIds` (HWK-04) are those of them in the "pick at least one" group: a day is complete when every
+ * other task is marked and, if there is a group, at least one of its tasks is. With no group the rule is the old one: every task.
+ */
+export function homeworkProgress(plan: PlanDates & { dueDate: string }, offDays: readonly string[], taskIds: readonly number[], marks: readonly ProgressMark[], today: string, pickIds: readonly number[] = []): HomeworkProgress {
   const days: DayProgress[] = [];
   for (const { date, covered } of planCalendar(plan, offDays)) {
     if (!covered) continue;
     const forDay = marks.filter((m) => m.day === date && taskIds.includes(m.taskId));
-    const complete = taskIds.every((id) => forDay.some((m) => m.taskId === id));
+    const marked = (id: number) => forDay.some((m) => m.taskId === id);
+    const group = taskIds.filter((id) => pickIds.includes(id));
+    const complete = taskIds.every((id) => group.includes(id) || marked(id)) && (group.length === 0 || group.some(marked));
     if (date >= today) {
       days.push({ date, state: date === today ? "today" : "future", complete });
     } else if (!complete) {
