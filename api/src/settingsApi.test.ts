@@ -57,14 +57,14 @@ describe("a person's settings (SET-08.9)", () => {
     expect(await (await call("GET")).json()).toEqual({ timeZone: "Europe/London", menuItems: null });
   });
 
-  it("[AC-SET-08.10] saves the three menu items, and a save of one value keeps the other", async () => {
+  it("[AC-SET-08.11] saves the three menu items, and a save of one value keeps the other", async () => {
     const { call } = setup();
     expect(await (await call("PUT", { menuItems: ["giving", "car", "homework"] })).json()).toEqual({ timeZone: null, menuItems: ["giving", "car", "homework"] });
     expect(await (await call("PUT", { timeZone: "Asia/Tokyo" })).json()).toEqual({ timeZone: "Asia/Tokyo", menuItems: ["giving", "car", "homework"] });
     expect(await (await call("GET")).json()).toEqual({ timeZone: "Asia/Tokyo", menuItems: ["giving", "car", "homework"] });
   });
 
-  it("[AC-SET-08.10] refuses a menu that is not exactly three different known items, and keeps what was saved", async () => {
+  it("[AC-SET-08.11] refuses a menu that is not exactly three different known items, and keeps what was saved", async () => {
     const { call } = setup();
     await call("PUT", { menuItems: ["giving", "groceries", "car"] });
     for (const menuItems of [[], ["giving"], ["giving", "car"], ["giving", "giving", "car"], ["giving", "car", "groceries", "homework"], ["giving", "car", "health"], ["giving", "car", "home"], "giving"]) {

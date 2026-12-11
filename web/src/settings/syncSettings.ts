@@ -5,7 +5,7 @@ import { loadPreferences, savePreferences } from "./preferences";
 const sameItems = (a: readonly string[] | null, b: readonly string[] | null) => (a === null || b === null ? a === b : a.length === b.length && a.every((item, i) => item === b[i]));
 
 /**
- * Makes this device and the person's account agree about the time zone and the menu choice (SET-08, AC-SET-08.9, AC-SET-08.10). The theme is
+ * Makes this device and the person's account agree about the time zone and the menu choice (SET-08, AC-SET-08.9, AC-SET-08.11). The theme is
  * not part of this: it stays on each device.
  * - Nothing saved on the account yet (the first time): this device's values are saved to it, so nobody sets anything again. A menu that was
  *   never chosen on this device is not saved, so the account keeps "never chose".

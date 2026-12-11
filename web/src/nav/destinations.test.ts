@@ -27,12 +27,12 @@ describe("the main menu", () => {
 });
 
 describe("a menu the person chose (ADR-0033)", () => {
-  it("[AC-SET-08.10] is Home, the three chosen items in menu order, and More", () => {
+  it("[AC-SET-08.11] is Home, the three chosen items in menu order, and More", () => {
     expect(mainNav(["homework", "giving", "car"]).map((d) => d.label)).toEqual(["Home", "Giving", "Car", "Homework", "More"]);
     expect(mainNav(null).map((d) => d.label)).toEqual(["Home", "Giving", "Groceries", "Car", "More"]);
   });
 
-  it("[AC-SET-08.10] More lists the item that is left out, and nothing else is highlighted when it is open", () => {
+  it("[AC-SET-08.11] More lists the item that is left out, and nothing else is highlighted when it is open", () => {
     expect(moreItems(null).map((d) => d.label)).toEqual(["Homework"]);
     expect(moreItems(["homework", "giving", "car"]).map((d) => d.label)).toEqual(["Groceries"]);
     const menu = ["homework", "giving", "car"] as const;

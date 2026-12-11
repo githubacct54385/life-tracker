@@ -20,14 +20,14 @@ describe("a person's settings (SET-08)", () => {
     }
   });
 
-  it("[AC-SET-08.10] a menu is exactly three different known items, and the default is one of them", () => {
+  it("[AC-SET-08.11] a menu is exactly three different known items, and the default is one of them", () => {
     expect(menuItemsSchema.safeParse(DEFAULT_MENU_ITEMS).success).toBe(true);
     for (const bad of [[], ["giving"], ["giving", "car"], ["giving", "giving", "car"], MENU_ITEMS, ["giving", "car", "health"], ["giving", "car", "more"]]) {
       expect(menuItemsSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     }
   });
 
-  it("[AC-SET-08.10] puts chosen items in the menu's own order, whatever order they were chosen in", () => {
+  it("[AC-SET-08.11] puts chosen items in the menu's own order, whatever order they were chosen in", () => {
     expect(inMenuOrder(["homework", "giving", "car"])).toEqual(["giving", "car", "homework"]);
     expect(inMenuOrder(["car", "groceries", "giving"])).toEqual(["giving", "groceries", "car"]);
   });

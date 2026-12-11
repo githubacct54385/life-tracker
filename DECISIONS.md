@@ -610,5 +610,5 @@ Nothing else is kept. No health, mileage, giving, document or account data is sa
 - The migration is additive (one nullable column), so the code live during a Release is not affected and nothing is deleted.
 - A menu choice that is not exactly three different known items is refused by the API (400), and ignored if found in saved device preferences.
 - A page of an item under More highlights More, not a menu entry, at every width.
-- Acceptance criterion AC-SET-08.10.
+- Acceptance criterion AC-SET-08.11.
 

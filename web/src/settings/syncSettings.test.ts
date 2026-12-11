@@ -35,7 +35,7 @@ describe("settings that follow a person between devices (SET-08)", () => {
     expect(same.saveSettings).not.toHaveBeenCalled();
   });
 
-  it("[AC-SET-08.10] a menu chosen on this device is saved to an account that has none, and a menu on the account replaces this device's", async () => {
+  it("[AC-SET-08.11] a menu chosen on this device is saved to an account that has none, and a menu on the account replaces this device's", async () => {
     device("Europe/London", ["giving", "car", "homework"]);
     const empty = account({ timeZone: "Europe/London", menuItems: null });
     expect(await syncSettings(empty)).toBe("uploaded");
@@ -46,7 +46,7 @@ describe("settings that follow a person between devices (SET-08)", () => {
     expect(saved.saveSettings).not.toHaveBeenCalled();
   });
 
-  it("[AC-SET-08.10] a menu that is not three different known items in saved preferences counts as no choice", () => {
+  it("[AC-SET-08.11] a menu that is not three different known items in saved preferences counts as no choice", () => {
     localStorage.setItem("life-tracker.preferences", JSON.stringify({ theme: "system", timeZone: "UTC", menuItems: ["giving", "giving", "car"] }));
     expect(loadPreferences().menuItems).toBeNull();
     localStorage.setItem("life-tracker.preferences", JSON.stringify({ theme: "system", timeZone: "UTC", menuItems: ["car", "giving", "homework"] }));

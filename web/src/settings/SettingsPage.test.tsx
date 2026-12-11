@@ -324,7 +324,7 @@ describe("settings kept on the account (SET-08)", () => {
     expect(loadPreferences()).toMatchObject({ theme: "dark", timeZone: "Europe/London" });
   });
 
-  it("[AC-SET-08.10] the menu choice starts with Homework under More, and choosing another item saves the three left in the menu to the account", async () => {
+  it("[AC-SET-08.11] the menu choice starts with Homework under More, and choosing another item saves the three left in the menu to the account", async () => {
     const saveSettings = vi.fn(async () => ({ timeZone: null, menuItems: null }));
     open(saveSettings);
     const group = screen.getByRole("radiogroup", { name: "Under More" });
@@ -336,7 +336,7 @@ describe("settings kept on the account (SET-08)", () => {
     expect(loadPreferences().menuItems).toEqual(["giving", "car", "homework"]);
   });
 
-  it("[AC-SET-08.10] says it is saved on this device only when the menu choice could not reach the account, and keeps the choice", async () => {
+  it("[AC-SET-08.11] says it is saved on this device only when the menu choice could not reach the account, and keeps the choice", async () => {
     open(async () => Promise.reject(new Error("down")));
     await userEvent.click(within(screen.getByRole("radiogroup", { name: "Under More" })).getByRole("radio", { name: "Car" }));
     expect((await screen.findByRole("alert")).textContent).toContain("saved on this device");

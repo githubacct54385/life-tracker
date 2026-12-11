@@ -140,7 +140,7 @@ describe("app shell navigation", () => {
     }
   });
 
-  it("[AC-SET-08.10] a person's own menu shows at every width, with the item they left out on the More page", async () => {
+  it("[AC-SET-08.11] a person's own menu shows at every width, with the item they left out on the More page", async () => {
     localStorage.setItem("life-tracker.preferences", JSON.stringify({ theme: "system", timeZone: "UTC", menuItems: ["giving", "car", "homework"] }));
     for (const width of [360, 768, 1280]) {
       const nav = await open(width);
@@ -154,7 +154,7 @@ describe("app shell navigation", () => {
     }
   });
 
-  it("[AC-SET-08.10] changing the menu in Settings changes it at once, without reloading", async () => {
+  it("[AC-SET-08.11] changing the menu in Settings changes it at once, without reloading", async () => {
     const nav = await open(360, "/settings");
     expect(labels(nav)).toEqual(["Home", "Giving", "Groceries", "Car", "More"]);
     await userEvent.click(within(screen.getByRole("radiogroup", { name: "Under More" })).getByRole("radio", { name: "Giving" }));

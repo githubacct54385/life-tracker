@@ -7,7 +7,7 @@ import { expect, test } from "../support/stack";
 const FRIEND = "settings.person@example.test";
 const guard = { [REQUEST_GUARD_HEADER]: REQUEST_GUARD_VALUE };
 
-test("[AC-SET-08.9][AC-SET-08.10] a person's time zone and menu follow them to a second device, the theme does not, and a bad value is refused", { tag: ["@AC-SET-08.9", "@AC-SET-08.10"] }, async ({ page, browser }) => {
+test("[AC-SET-08.9][AC-SET-08.11] a person's time zone and menu follow them to a second device, the theme does not, and a bad value is refused", { tag: ["@AC-SET-08.9", "@AC-SET-08.11"] }, async ({ page, browser }) => {
   expect((await page.request.post("/api/admin/invites", { data: { email: FRIEND }, headers: guard })).status()).toBe(201);
 
   // Device 1: the first visit saves this device's values to the account, then the person changes the time zone and the theme.

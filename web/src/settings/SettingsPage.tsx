@@ -155,7 +155,7 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
       setSyncProblem(false);
       api.saveSettings({ timeZone: patch.timeZone }).catch(() => setSyncProblem(true));
     }
-    // The menu choice goes to the account too, so the same menu shows on every device (ADR-0033, AC-SET-08.10).
+    // The menu choice goes to the account too, so the same menu shows on every device (ADR-0033, AC-SET-08.11).
     if (patch.menuItems) {
       setSyncProblem(false);
       api.saveSettings({ menuItems: patch.menuItems }).catch(() => setSyncProblem(true));
