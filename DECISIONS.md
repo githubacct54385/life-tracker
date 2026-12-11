@@ -599,3 +599,16 @@ Nothing else is kept. No health, mileage, giving, document or account data is sa
 - `PERSON_TABLES` no longer lists `weight_entries`. The smoke test reads `/api/maintenance` instead of `/api/weight`.
 - Acceptance criteria HLT-01.1 to HLT-01.4 are retired in `docs/ac-ids.txt`. ADR-0007's weight rule is superseded.
 - The README screenshots and the Lighthouse demo pages use Giving in place of Health.
+
+## ADR-0033: A person chooses which item sits under More
+
+**Decision.** The main menu is Home, three of Giving, Groceries, Car and Homework, and More, at every width. A person picks, in Settings, the one of those four that goes under More instead (the default is Homework, so the menu stays Home, Giving, Groceries, Car, More). The choice is saved to the account as `menu_items` on `user_settings` (migration 0028, a nullable `text[]` of exactly three of the four ids, null for "never chose") and follows the person to other devices, like the time zone (ADR-0026, SET-08). The More page lists the item that was left out, then Settings. Home and More are fixed. The public demo keeps its fixed three screens. This extends ADR-0030 and ADR-0032.
+
+**Why.** People use these features differently: one person opens Homework daily and rarely opens Giving, another the reverse. A fixed menu favours one of them, and the menu has room for only three. Picking the one to leave out is always a valid choice, where picking three of four boxes can pass through invalid states.
+
+**Consequences.**
+- The migration is additive (one nullable column), so the code live during a Release is not affected and nothing is deleted.
+- A menu choice that is not exactly three different known items is refused by the API (400), and ignored if found in saved device preferences.
+- A page of an item under More highlights More, not a menu entry, at every width.
+- Acceptance criterion AC-SET-08.11.
+

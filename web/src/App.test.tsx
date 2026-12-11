@@ -34,7 +34,10 @@ async function open(width: number, path = "/") {
 
 const labels = (nav: HTMLElement) => within(nav).getAllByRole("link").map((l) => l.textContent);
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 describe("app shell navigation", () => {
   it("[AC-FND-01.2] the home page shows the app name", async () => {
@@ -135,5 +138,26 @@ describe("app shell navigation", () => {
       expect(await screen.findByRole("heading", { name: heading })).toBeTruthy();
       unmount();
     }
+  });
+
+  it("[AC-SET-08.11] a person's own menu shows at every width, with the item they left out on the More page", async () => {
+    localStorage.setItem("life-tracker.preferences", JSON.stringify({ theme: "system", timeZone: "UTC", menuItems: ["giving", "car", "homework"] }));
+    for (const width of [360, 768, 1280]) {
+      const nav = await open(width);
+      expect(labels(nav), `${width}px`).toEqual(["Home", "Giving", "Car", "Homework", "More"]);
+      await userEvent.click(within(nav).getByRole("link", { name: "More" }));
+      expect(screen.getByRole("link", { name: /^Groceries/ }), `${width}px`).toBeTruthy();
+      expect(within(screen.getByRole("main")).queryByRole("link", { name: /^Homework/ }), `${width}px`).toBeNull(); // Homework is in the menu now, so the More page does not repeat it
+      await userEvent.click(screen.getByRole("link", { name: /^Groceries/ }));
+      expect(within(nav).getByRole("link", { name: "More" }).getAttribute("aria-current")).toBe("page");
+      cleanup();
+    }
+  });
+
+  it("[AC-SET-08.11] changing the menu in Settings changes it at once, without reloading", async () => {
+    const nav = await open(360, "/settings");
+    expect(labels(nav)).toEqual(["Home", "Giving", "Groceries", "Car", "More"]);
+    await userEvent.click(within(screen.getByRole("radiogroup", { name: "Under More" })).getByRole("radio", { name: "Giving" }));
+    expect(labels(nav)).toEqual(["Home", "Groceries", "Car", "Homework", "More"]);
   });
 });

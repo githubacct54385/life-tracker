@@ -55,10 +55,10 @@ function fakeNetwork(sent: { method?: string; body?: string; guard?: string | nu
       return Response.json({ error }, { status });
     }
     if (input === "/api/auth/signout" && init?.method === "POST") return new Response(null, { status: 204 });
-    if (input === "/api/me/settings" && init?.method === "GET") return Response.json({ timeZone: null });
+    if (input === "/api/me/settings" && init?.method === "GET") return Response.json({ timeZone: null, menuItems: null });
     if (input === "/api/me/settings" && init?.method === "PUT") {
-      const patch = JSON.parse(String(init.body)) as { timeZone?: string };
-      return Response.json({ timeZone: patch.timeZone ?? null });
+      const patch = JSON.parse(String(init.body)) as { timeZone?: string; menuItems?: string[] };
+      return Response.json({ timeZone: patch.timeZone ?? null, menuItems: patch.menuItems ?? null });
     }
     if (input === "/api/me" && init?.method === "GET") return Response.json({ role: "admin", email: "sample.owner@example.test" });
     if (input === "/api/admin/people" && init?.method === "GET") return Response.json({ people: [PERSON], invites: [INVITE] });
@@ -712,10 +712,11 @@ describe.each(implementations)("[AC-SET-05.2][AC-SET-05.3][AC-SET-05.6] Request 
 });
 
 describe.each(implementations)("[AC-SET-08.9] Settings contract: %s", (_name, make) => {
-  it("reads the settings with nothing saved yet, and saves the time zone", async () => {
+  it("reads the settings with nothing saved yet, and saves the time zone and the menu", async () => {
     const api = make();
-    expect(await api.getSettings()).toEqual({ timeZone: null });
-    expect(await api.saveSettings({ timeZone: "America/Chicago" })).toEqual({ timeZone: "America/Chicago" });
+    expect(await api.getSettings()).toEqual({ timeZone: null, menuItems: null });
+    expect(await api.saveSettings({ timeZone: "America/Chicago" })).toEqual({ timeZone: "America/Chicago", menuItems: null });
+    expect(await api.saveSettings({ menuItems: ["giving", "car", "homework"] })).toMatchObject({ menuItems: ["giving", "car", "homework"] });
   });
 });
 

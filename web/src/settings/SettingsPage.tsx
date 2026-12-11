@@ -1,17 +1,20 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { DATA_DELETED_PATH, type PersonRole } from "@life-tracker/shared";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { DATA_DELETED_PATH, DEFAULT_MENU_ITEMS, MENU_ITEMS, inMenuOrder, type MenuItem, type PersonRole } from "@life-tracker/shared";
 import { Link } from "react-router";
 import { useApi } from "../api/ApiContext";
 import { useGroceryStore } from "../groceries/GroceryStoreContext";
 import { clearGroceryDevice } from "../groceries/offlineStore";
 import { Page } from "../pages/Page";
+import { MENU_DESTINATIONS } from "../nav/destinations";
 import { Button } from "../ui/Button";
 import { BUILD, versionText, type BuildInfo } from "../version";
 import {
   signOutUrl,
   applyTheme,
   loadPreferences,
+  preferencesVersion,
   savePreferences,
+  subscribePreferences,
   timeZones,
   type Preferences,
   type Theme,
@@ -143,7 +146,7 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
   const [syncProblem, setSyncProblem] = useState(false);
 
   function update(patch: Partial<Preferences>) {
-    const next = { ...prefs, ...patch };
+    const next = { ...loadPreferences(), ...patch };
     setPrefs(next);
     savePreferences(next);
     if (patch.theme) applyTheme(patch.theme);
@@ -152,7 +155,19 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
       setSyncProblem(false);
       api.saveSettings({ timeZone: patch.timeZone }).catch(() => setSyncProblem(true));
     }
+    // The menu choice goes to the account too, so the same menu shows on every device (ADR-0033, AC-SET-08.11).
+    if (patch.menuItems) {
+      setSyncProblem(false);
+      api.saveSettings({ menuItems: patch.menuItems }).catch(() => setSyncProblem(true));
+    }
   }
+
+  // The menu holds three of the four items, so a person picks the one that goes under More instead. It is read from the saved choice each time,
+  // so a choice that arrives from the account while this page is open shows at once.
+  useSyncExternalStore(subscribePreferences, preferencesVersion);
+  const inMenu = inMenuOrder(loadPreferences().menuItems ?? DEFAULT_MENU_ITEMS);
+  const underMore = MENU_ITEMS.find((item) => !inMenu.includes(item))!;
+  const chooseUnderMore = (item: MenuItem) => update({ menuItems: MENU_ITEMS.filter((other) => other !== item) });
 
   return (
     <Page title="Settings">
@@ -191,6 +206,27 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
             </p>
             <p className="text-sm text-muted">The time zone is saved to your account, so it follows you to your other devices. The theme stays on this device.</p>
             {syncProblem && <p role="alert" className="rounded-xl border border-ink bg-sunk px-4 py-3 text-sm text-ink">This is saved on this device, but it could not be saved to your account. Change it again to try once more.</p>}
+          </div>
+        </section>
+
+        <section className={card} aria-labelledby="set-menu">
+          <h2 id="set-menu" className={heading}>Menu</h2>
+          <p id="menu-help" className="mb-3 text-sm text-muted">
+            The menu always has Home and More. Pick which one of these goes under More instead of in the menu. It is saved to your account, so you get the same menu on your other devices.
+          </p>
+          <div role="radiogroup" aria-label="Under More" aria-describedby="menu-help" className="grid grid-cols-2 gap-1 rounded-lg bg-sunk p-1 sm:grid-cols-4">
+            {MENU_ITEMS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                role="radio"
+                aria-checked={underMore === item}
+                onClick={() => chooseUnderMore(item)}
+                className={`min-h-11 rounded-md px-3 py-2 text-sm ${underMore === item ? "bg-card font-bold text-gtext shadow-sm" : "text-muted"}`}
+              >
+                {MENU_DESTINATIONS[item].label}
+              </button>
+            ))}
           </div>
         </section>
 

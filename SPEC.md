@@ -75,6 +75,7 @@ Out of scope as of 2026-12 (ADR-0032). Weight tracking, the Health page and its 
 |---|---|
 | Sign out | MVP |
 | Owner time zone | MVP |
+| Choose which of Giving, Groceries, Car and Homework sits under More instead of in the main menu (the other three stay in it, with Home and More). Saved to the account, so every device shows the same menu (SET-08, ADR-0033) | MVP |
 | Export all my data | Next |
 | Delete all my data (a person deletes their own data, SET-09) | MVP for the multi-person work |
 | Light and dark theme | MVP |
@@ -211,7 +212,7 @@ Decision: ship 1 and 2 first (an iPhone Reminder every Friday morning linking to
 
 ### 6.11 Viewports
 
-Three breakpoints: **mobile** (under 640 px, the default, bottom tabs), **tablet** (640 to 1023 px, left icon rail), **desktop** (1024 px and up, left sidebar). Destinations: Home, Giving, Groceries, Car, More, the same five at every width. Settings and Homework are inside More (ADR-0017 as amended by ADR-0021, ADR-0030 and ADR-0032). See wireframes-suite.html.
+Three breakpoints: **mobile** (under 640 px, the default, bottom tabs), **tablet** (640 to 1023 px, left icon rail), **desktop** (1024 px and up, left sidebar). Destinations: Home, then three of Giving, Groceries, Car and Homework (Giving, Groceries and Car until the person chooses), then More, the same five at every width. The item left out, and Settings, are inside More (ADR-0017 as amended by ADR-0021, ADR-0030, ADR-0032 and ADR-0033). See wireframes-suite.html.
 
 ## 7. Security, privacy, and delivery requirements
 

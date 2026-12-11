@@ -1,11 +1,16 @@
 import { HubLink } from "../ui/HubLink";
+import { SETTINGS, moreItems } from "../nav/destinations";
+import { loadPreferences } from "../settings/preferences";
 import { Page } from "./Page";
 
+/** The items the person left out of the menu (ADR-0033), then Settings. */
 export function MorePage() {
   return (
     <Page title="More">
-      <HubLink to="/homework" icon="homework" title="Homework" description="Plans with daily tasks, and what was done each day" />
-      <HubLink to="/settings" icon="settings" title="Settings" description="Appearance, time zone and sign out" />
+      {moreItems(loadPreferences().menuItems).map((dest) => (
+        <HubLink key={dest.path} to={dest.path} icon={dest.icon} title={dest.label} description={dest.description} />
+      ))}
+      <HubLink to={SETTINGS.path} icon={SETTINGS.icon} title={SETTINGS.label} description={SETTINGS.description} />
     </Page>
   );
 }

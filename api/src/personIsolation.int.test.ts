@@ -130,12 +130,15 @@ describe.skipIf(!server)("one person cannot reach another person's data (real Po
   });
 
   it("[AC-SET-08.9][AC-SET-04.8] a person's settings are private: each person has their own, and one person's change never shows to another", async () => {
-    expect((await a("GET", "/api/me/settings")).json).toEqual({ timeZone: null });
-    expect((await a("PUT", "/api/me/settings", { timeZone: "America/Chicago" })).json).toEqual({ timeZone: "America/Chicago" });
-    expect((await b("GET", "/api/me/settings")).json).toEqual({ timeZone: null });
-    expect((await b("PUT", "/api/me/settings", { timeZone: "Asia/Tokyo" })).json).toEqual({ timeZone: "Asia/Tokyo" });
-    expect((await a("GET", "/api/me/settings")).json).toEqual({ timeZone: "America/Chicago" });
-    expect((await b("GET", "/api/me/settings")).json).toEqual({ timeZone: "Asia/Tokyo" });
+    expect((await a("GET", "/api/me/settings")).json).toEqual({ timeZone: null, menuItems: null });
+    expect((await a("PUT", "/api/me/settings", { timeZone: "America/Chicago" })).json).toEqual({ timeZone: "America/Chicago", menuItems: null });
+    expect((await b("GET", "/api/me/settings")).json).toEqual({ timeZone: null, menuItems: null });
+    expect((await b("PUT", "/api/me/settings", { timeZone: "Asia/Tokyo" })).json).toEqual({ timeZone: "Asia/Tokyo", menuItems: null });
+    expect((await a("GET", "/api/me/settings")).json).toEqual({ timeZone: "America/Chicago", menuItems: null });
+    expect((await b("GET", "/api/me/settings")).json).toEqual({ timeZone: "Asia/Tokyo", menuItems: null });
+    // The menu choice is private too, and a save of one value keeps the other.
+    expect((await a("PUT", "/api/me/settings", { menuItems: ["giving", "car", "homework"] })).json).toEqual({ timeZone: "America/Chicago", menuItems: ["giving", "car", "homework"] });
+    expect((await b("GET", "/api/me/settings")).json).toEqual({ timeZone: "Asia/Tokyo", menuItems: null });
   });
 
   it("[AC-SET-04.2][AC-SET-04.8][AC-GRO-01.6] the grocery list is private, the same item id is a separate item for each person, and clearing one list leaves the other", async () => {

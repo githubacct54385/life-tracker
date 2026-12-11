@@ -1,12 +1,14 @@
+import { useSyncExternalStore } from "react";
 import { Link, Outlet, useLocation } from "react-router";
-import { APP_NAME } from "@life-tracker/shared";
-import { DEMO_NAV, GROCERIES_PATH, MAIN_NAV, isActive, type Destination, type NavKind } from "./destinations";
+import { APP_NAME, type MenuItem } from "@life-tracker/shared";
+import { DEMO_NAV, GROCERIES_PATH, isActive, mainNav, type Destination, type NavKind } from "./destinations";
 import { useWaking } from "../api/wakeStatus";
 import { useDemoMode } from "../ui/demoNote";
 import { OfflineNotice } from "../pwa/OfflineNotice";
 import { useOnline } from "../pwa/useOnline";
 import { useNavKind } from "./useNavKind";
 import { Icon } from "../ui/Icon";
+import { loadPreferences, preferencesVersion, subscribePreferences } from "../settings/preferences";
 import { EnvironmentStrip } from "./EnvironmentStrip";
 import { AvailabilityBanner } from "./AvailabilityBanner";
 
@@ -24,13 +26,13 @@ const containerClass: Record<NavKind, string> = {
   sidebar: "sticky top-0 flex h-dvh w-60 flex-none flex-col gap-1 border-r border-line bg-card p-4",
 };
 
-function Nav({ kind, items }: { kind: NavKind; items: Destination[] }) {
+function Nav({ kind, items, menuItems }: { kind: NavKind; items: Destination[]; menuItems: MenuItem[] | null }) {
   const { pathname } = useLocation();
   return (
     <nav aria-label="Main" data-nav={kind} className={containerClass[kind]}>
       {kind === "sidebar" && <p className="mb-3 px-3 text-base font-bold text-g900">{APP_NAME}</p>}
       {items.map((dest) => {
-        const active = isActive(dest, pathname);
+        const active = isActive(dest, pathname, menuItems);
         return (
           <Link
             key={dest.path}
@@ -53,11 +55,14 @@ export function AppShell() {
   const online = useOnline();
   const waking = useWaking();
   const demo = useDemoMode();
+  // The person's menu choice: it draws again when it changes in Settings or arrives from the account (ADR-0033).
+  useSyncExternalStore(subscribePreferences, preferencesVersion);
+  const menuItems = demo ? null : loadPreferences().menuItems;
   return (
     <>
       <EnvironmentStrip />
       <div className={`min-h-dvh bg-bg text-ink ${kind === "tabs" ? "" : "flex"}`}>
-        <Nav kind={kind} items={demo ? DEMO_NAV : MAIN_NAV} />
+        <Nav kind={kind} items={demo ? DEMO_NAV : mainNav(menuItems)} menuItems={menuItems} />
         <main className={`min-w-0 flex-1 p-5 ${kind === "tabs" ? "pb-24" : ""}`}>
           {waking && online && (
             <p role="status" className="mx-auto mb-4 max-w-3xl rounded-xl bg-g100 px-4 py-3 text-sm text-g900">
