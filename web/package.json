@@ -15,7 +15,6 @@
   "dependencies": {
     "@life-tracker/shared": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
-    "fflate": "^0.8.3",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

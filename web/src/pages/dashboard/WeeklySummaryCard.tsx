@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { weeklySummary, type Figure, type GiftRecord, type OdometerReadingRecord, type SpecialContributionRecord, type WeightEntryRecord, type WorkoutRecord } from "@life-tracker/shared";
+import { weeklySummary, type Figure, type GiftRecord, type OdometerReadingRecord, type SpecialContributionRecord, type WeightEntryRecord } from "@life-tracker/shared";
 import { loadPreferences } from "../../settings/preferences";
 import { formatMiles, shortDate } from "../car/readingFormat";
 import { formatCents } from "../giving/giftFormat";
@@ -13,7 +13,6 @@ interface Props {
   today: string;
   weights: Load<WeightEntryRecord[]>;
   readings: Load<OdometerReadingRecord[]>;
-  workouts: Load<WorkoutRecord[]>;
   giving: Load<{ gifts: GiftRecord[]; special: SpecialContributionRecord[] }>;
 }
 
@@ -70,15 +69,14 @@ function FigureItem({ id, label, to, load, value }: FigureProps) {
 }
 
 /**
- * "This week" (DSH-02): miles, workouts, weight change and giving, each compared with the week before, from the lists Home
+ * "This week" (DSH-02): miles, weight change and giving, each compared with the week before, from the lists Home
  * already loaded, so it makes no request of its own (AC-DSH-02.5). A figure with no data says so and never shows a zero.
  */
-export function WeeklySummaryCard({ today, weights, readings, workouts, giving }: Props) {
+export function WeeklySummaryCard({ today, weights, readings, giving }: Props) {
   const unit = loadPreferences().weightUnit;
   const summary = weeklySummary(
     {
       readings: readings.state === "ok" ? readings.value : [],
-      workouts: workouts.state === "ok" ? workouts.value : [],
       weights: weights.state === "ok" ? weights.value : [],
       gifts: giving.state === "ok" ? giving.value.gifts : [],
       special: giving.state === "ok" ? giving.value.special : [],
@@ -109,17 +107,6 @@ export function WeeklySummaryCard({ today, weights, readings, workouts, giving }
                   detail: `Week ending ${shortDate(summary.miles.periodEnd!)}${summary.miles.days === 7 ? "" : ` (${summary.miles.days} days)`}`,
                   comparison: compare(summary.miles, plural("mile"), formatMiles),
                 }
-          }
-        />
-        <FigureItem
-          id="week-workouts"
-          label="Workouts"
-          to="/health"
-          load={workouts}
-          value={() =>
-            summary.workouts.current === undefined
-              ? undefined
-              : { main: `${summary.workouts.current} ${summary.workouts.current === 1 ? "workout" : "workouts"}`, comparison: compare(summary.workouts, plural("workout"), String) }
           }
         />
         <FigureItem

@@ -9,7 +9,7 @@ if (!base || !id || !secret) {
   console.error("Usage: SMOKE_CLIENT_ID=... SMOKE_CLIENT_SECRET=... node scripts/smoke-prod.mjs <https://worker-url>");
   process.exit(2);
 }
-const paths = ["/api/health", "/api/odometer", "/api/gifts", "/api/gifts/special", "/api/weight", "/api/workouts"];
+const paths = ["/api/health", "/api/odometer", "/api/gifts", "/api/gifts/special", "/api/weight"];
 let failed = 0;
 for (const path of paths) {
   try {

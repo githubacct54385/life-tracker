@@ -50,10 +50,6 @@ import {
   weightEntrySchema,
   weightListResponseSchema,
   type WeightEntryRecord,
-  saveWorkoutGoalRequestSchema,
-  workoutGoalSchema,
-  workoutListResponseSchema,
-  workoutRecordSchema,
   maintenanceListResponseSchema,
   maintenanceRecordSchema,
   availabilityResponseSchema,
@@ -67,7 +63,6 @@ import {
   type MaintenanceRecord,
   type ServicePlace,
   type OdometerReadingRecord,
-  type WorkoutRecord,
 } from "@life-tracker/shared";
 import type { Api } from "../api/types";
 
@@ -206,15 +201,6 @@ function seedWeights(): WeightEntryRecord[] {
   return pounds.map((p, index) => ({ id: index + 1, date: `2026-11-${String(index + 4).padStart(2, "0")}`, pounds: p }));
 }
 
-/** Synthetic workouts, one from the watch and two by hand, so the demo screen shows both sources. */
-function seedWorkouts(): WorkoutRecord[] {
-  return [
-    { id: 3, date: "2026-11-06", type: "Yoga", minutes: 40, reps: null, note: "Evening class", source: "manual" },
-    { id: 2, date: "2026-11-05", type: "Run", minutes: 32, reps: null, note: null, source: "apple_watch" },
-    { id: 1, date: "2026-11-03", type: "Strength", minutes: 45, reps: null, note: null, source: "manual" },
-  ];
-}
-
 /**
  * Stand-in for `api/client.ts`: the same interface, answered from fake data held in the browser.
  * It must never call `fetch` or any other network function (hard rule 7, AC-DEM-01.2).
@@ -237,9 +223,6 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
   const newestWeights = () => [...weights].sort((a, b) => (a.date < b.date ? 1 : -1));
   let groceries = seed ? [] : seedGroceries(); // the public demo has no grocery list (SET-10)
   const homework = seedHomework(localDate(now())); // a made-up plan, also in the public demo (AC-HWK-01.8)
-  let workouts = seed?.workouts ?? seedWorkouts();
-  let nextWorkoutId = 4;
-  let workoutGoal: number | null = seed?.workoutGoal ?? null;
   let places: ServicePlace[] = seed?.places ?? [{ id: 1, name: "Joe's Garage" }];
   let nextPlaceId = 2;
   let services: MaintenanceRecord[] = seed?.services ?? [
@@ -297,7 +280,6 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
   const checkNotFuture = (date: string) => {
     if (date > localDate(now())) throw new Error("A service cannot be dated in the future");
   };
-  const newestWorkouts = () => [...workouts].sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1));
   const newestFirst = () => [...readings].sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1));
 
   const api: Api = {
@@ -445,36 +427,6 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
 
     async clearGroceries() {
       groceries = [];
-    },
-
-    async listWorkouts() {
-      return workoutListResponseSchema.parse({ workouts: newestWorkouts().slice(0, 100) });
-    },
-
-    async logWorkout({ type, minutes, reps, note }) {
-      const workout = workoutRecordSchema.parse({ id: nextWorkoutId++, date: localDate(now()), type, minutes: minutes ?? null, reps: reps ?? null, note: note?.trim() || null, source: "manual" });
-      workouts = [...workouts, workout];
-      return workout;
-    },
-
-    async editWorkout(id, { type, minutes, reps, note }) {
-      const current = workouts.find((w) => w.id === id);
-      if (!current) throw new Error("Workout not found");
-      const workout = workoutRecordSchema.parse({ ...current, type, minutes: minutes ?? null, reps: reps ?? null, note: note?.trim() || null });
-      workouts = workouts.map((w) => (w.id === id ? workout : w));
-      return workout;
-    },
-
-    async deleteWorkout(id) {
-      workouts = workouts.filter((w) => w.id !== id);
-    },
-
-    async getWorkoutGoal() {
-      return workoutGoalSchema.parse({ perWeek: workoutGoal });
-    },
-    async saveWorkoutGoal(perWeek) {
-      workoutGoal = saveWorkoutGoalRequestSchema.parse({ perWeek }).perWeek;
-      return workoutGoalSchema.parse({ perWeek: workoutGoal });
     },
 
     async listHomeworkPlans() {
@@ -657,20 +609,6 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
       // The demo has no session: nothing to end.
     },
 
-    async importWorkouts(rows) {
-      // Nothing is saved in the demo: the rows only show up in this page's memory.
-      const seen = new Set(workouts.map((w) => `${w.date}|${w.type}|${w.minutes}`));
-      let imported = 0;
-      for (const row of rows) {
-        const key = `${row.date}|${row.type}|${row.minutes}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        workouts = [{ id: nextWorkoutId++, date: row.date, type: row.type, minutes: row.minutes, reps: null, note: null, source: "apple_watch" }, ...workouts];
-        imported++;
-      }
-      return { imported, duplicates: rows.length - imported };
-    },
-
     async getSettings() {
       return { ...settings };
     },
@@ -813,9 +751,9 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
 export const DEMO_WRITES = [
   "logReading", "editReading", "deleteReading", "importReadings", "logGift", "editGift", "deleteGift", "logWeight", "editWeight", "deleteWeight",
   "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries",
-  "logWorkout", "editWorkout", "deleteWorkout", "saveWorkoutGoal", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace",
+  "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace",
   "deleteServicePlace", "saveServiceInterval", "createHomeworkPlan", "copyHomeworkPlan", "deleteHomeworkPlan", "renameHomeworkPlan", "addHomeworkTask", "renameHomeworkTask", "removeHomeworkTask", "reorderHomeworkTasks", "setHomeworkOffDay", "setHomeworkMark", "deleteServiceInterval", "uploadDocument", "deleteDocument", "invitePerson", "cancelInvite", "removeAccess",
-  "restoreAccess", "deletePersonData", "deleteMyData", "decideAccessRequest", "saveSettings", "importWorkouts",
+  "restoreAccess", "deletePersonData", "deleteMyData", "decideAccessRequest", "saveSettings",
 ] as const satisfies ReadonlyArray<keyof Api>;
 
 function readOnlyDemo(api: Api): Api {

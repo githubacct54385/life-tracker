@@ -47,7 +47,6 @@ describe("the grocery copy on the device", () => {
     await api.listWeights();
     await api.listReadings();
     await api.listGifts();
-    await api.listWorkouts();
     await api.listMaintenance();
     await api.logWeight(170);
     expect(await indexedDB.databases()).toEqual([]);

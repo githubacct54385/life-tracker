@@ -6,7 +6,6 @@ import {
   isReadingDue,
   weeklyMiles,
   weightSummary,
-  workoutsThisWeek,
   groceryCounts,
   type GiftRecord,
   type GroceryItem,
@@ -14,14 +13,12 @@ import {
   type OdometerReadingRecord,
   type SpecialContributionRecord,
   type WeightEntryRecord,
-  type WorkoutRecord,
 } from "@life-tracker/shared";
 import { useApi } from "../../api/ApiContext";
 import { loadPreferences } from "../../settings/preferences";
 import { formatMiles, shortDate } from "../car/readingFormat";
 import { formatCents, todayLocal } from "../giving/giftFormat";
 import { describeWeekdays, formatFullDate } from "../homework/homeworkFormat";
-import { formatMinutes } from "../health/workoutFormat";
 import { formatWeight } from "../health/weightFormat";
 import { Icon } from "../../ui/Icon.js";
 import { Skeleton } from "../../ui/Skeleton.js";
@@ -63,7 +60,6 @@ export function DashboardPage({ today = todayLocal() }: { today?: string }) {
 
   const weights = useLoad<WeightEntryRecord[]>(async () => (await api.listWeights()).entries);
   const readings = useLoad<OdometerReadingRecord[]>(async () => (await api.listAllReadings()).readings);
-  const workouts = useLoad<WorkoutRecord[]>(async () => (await api.listWorkouts()).workouts);
   const giving = useLoad<{ gifts: GiftRecord[]; special: SpecialContributionRecord[] }>(async () => {
     const [g, s] = await Promise.all([api.listGifts(), api.listSpecialContributions()]);
     return { gifts: g.gifts, special: s.contributions };
@@ -99,7 +95,7 @@ export function DashboardPage({ today = todayLocal() }: { today?: string }) {
           </div>
         )}
 
-        <WeeklySummaryCard today={today} weights={weights} readings={readings} workouts={workouts} giving={giving} />
+        <WeeklySummaryCard today={today} weights={weights} readings={readings} giving={giving} />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Tile
@@ -141,24 +137,6 @@ export function DashboardPage({ today = todayLocal() }: { today?: string }) {
                   <p className="text-sm text-muted">
                     Week ending {shortDate(last.to)}
                     {last.days === 7 ? "" : ` (${last.days} days)`}
-                  </p>
-                </>
-              );
-            }}
-          </Tile>
-
-          <Tile id="tile-workouts" title="Workouts this week" load={workouts} to="/health">
-            {(list) => {
-              const week = workoutsThisWeek(list.map((w) => ({ date: w.date, minutes: w.minutes, reps: w.reps })), today);
-              return week.count === 0 ? (
-                <p className="mt-2 text-muted">No workouts yet this week.</p>
-              ) : (
-                <>
-                  <p className="mt-1 text-2xl font-bold">
-                    {week.count} {week.count === 1 ? "workout" : "workouts"}
-                  </p>
-                  <p className="text-sm text-muted">
-                    {[week.minutes > 0 || week.reps === 0 ? `${formatMinutes(week.minutes)} in total` : null, week.reps > 0 ? `${week.reps.toLocaleString("en-US")} pushups` : null].filter(Boolean).join(", ")}
                   </p>
                 </>
               );
@@ -226,10 +204,6 @@ export function DashboardPage({ today = todayLocal() }: { today?: string }) {
             <Link to="/health/weight" className={action}>
               <Icon name="scale" className="size-5 text-gtext" />
               Add weight
-            </Link>
-            <Link to="/health/workouts" className={action}>
-              <Icon name="dumbbell" className="size-5 text-gtext" />
-              Add workout
             </Link>
             <Link to="/car/log" className={action}>
               <Icon name="gauge" className="size-5 text-gtext" />

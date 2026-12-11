@@ -5,7 +5,6 @@
 export interface StagingSeed {
   odometer: { date: string; miles: number }[];
   weights: { date: string; pounds: string }[];
-  workouts: { date: string; type: string; minutes: number | null; reps: number | null; note: string | null; source: "manual" | "apple_watch" }[];
   gifts: { givenOn: string; forMonth: string; amount: string; method: "check" | "card"; description: string }[];
   specials: { givenOn: string; occasion: string; amount: string; method: "check" | "card" }[];
   places: string[];
@@ -47,25 +46,6 @@ export function buildStagingSeed(today: string): StagingSeed {
     const drift = (40 - step) * 0.07;
     const pounds = 186 - drift + (next() - 0.5) * 2.4;
     weights.push({ date: addDays(today, -3 * step), pounds: pounds.toFixed(1) });
-  }
-
-  // Three sessions a week for 12 weeks. Pushups are counted, not timed (HLT-02).
-  const kinds = ["Walk", "Run", "Cycling", "Strength", "Pushups"] as const;
-  const workouts: StagingSeed["workouts"] = [];
-  for (let week = 11; week >= 0; week -= 1) {
-    for (const [slot, offset] of [2, 4, 6].entries()) {
-      const date = addDays(today, -7 * week - offset);
-      const type = kinds[(week + slot) % kinds.length]!;
-      const counted = type === "Pushups";
-      workouts.push({
-        date,
-        type,
-        minutes: counted ? null : 20 + Math.floor(next() * 41),
-        reps: counted ? 20 + Math.floor(next() * 31) : null,
-        note: slot === 1 && week % 4 === 0 ? "Sample note" : null,
-        source: type === "Walk" ? "apple_watch" : "manual",
-      });
-    }
   }
 
   // A regular gift for each of the last ten months, given early in that month (one a month late, to show the for-month rule).
@@ -115,5 +95,5 @@ export function buildStagingSeed(today: string): StagingSeed {
     service(2, ["Brakes"], "shop", places[0]!, 27_500, "Sample note"),
   ];
 
-  return { odometer, weights, workouts, gifts, specials, places, maintenance };
+  return { odometer, weights, gifts, specials, places, maintenance };
 }

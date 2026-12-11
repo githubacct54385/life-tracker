@@ -4,7 +4,7 @@ import { OWNER, signInAs } from "./signIn";
 
 // SET-02: automated accessibility checks on every main screen. The API edge is faked with synthetic data, so the lists, rows and
 // charts are on screen. Behaviour is proven in unit tests; these check what only a real browser can (contrast as rendered, focus, size).
-const SCREENS = ["/", "/giving", "/giving/log", "/giving/special", "/health", "/health/weight", "/health/workouts", "/car", "/car/log", "/car/maintenance", "/car/stats", "/car/import", "/groceries", "/settings"];
+const SCREENS = ["/", "/giving", "/giving/log", "/giving/special", "/health", "/health/weight", "/car", "/car/log", "/car/maintenance", "/car/stats", "/car/import", "/groceries", "/settings"];
 
 async function mockApi(page: Page) {
   const now = new Date();
@@ -43,10 +43,6 @@ async function mockApi(page: Page) {
       },
     }),
   );
-  await page.route("**/api/workouts", (r) =>
-    r.fulfill({ json: { workouts: [{ id: 2, date: day(0), type: "Run", minutes: 32, reps: null, note: "Easy pace", source: "manual" }, { id: 1, date: day(2), type: "Yoga", minutes: 40, reps: null, note: null, source: "apple_watch" }] } }),
-  );
-  await page.route("**/api/workouts/goal", (r) => r.fulfill({ json: { perWeek: 3 } })); // the weekly workout chart on Health (HLT-05)
 }
 
 test.beforeEach(async ({ page, context }) => {

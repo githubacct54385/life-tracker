@@ -12,12 +12,12 @@ Checked 2026-11-10 against <https://developers.cloudflare.com/workers/platform/l
 
 ## CPU time against the heaviest planned request
 
-The heaviest request planned is an import commit (MIL-04 mileage spreadsheet, HLT-03 Apple Health workouts): the browser parses the file and sends validated rows, and the API re-validates every row (AGENTS.md: server validates everything) and writes them in one transaction.
+The heaviest request planned is an import commit (MIL-04 mileage spreadsheet; the Apple Health import, HLT-03, was removed): the browser parses the file and sends validated rows, and the API re-validates every row (AGENTS.md: server validates everything) and writes them in one transaction.
 
 - A plain loop that regex-checks and integer-checks 20,000 rows and round-trips them through JSON took about 5 ms of CPU in Node (measured 2026-11-10; workerd is the same V8 engine but slower on cold code). zod costs several times more per row. So a very large import can pass the 10 ms Free limit on CPU alone.
 - Parsing the spreadsheet or XML on the server would be far worse, which is why parsing stays in the browser (ADR-0009).
 
-Decision for this story: stay on the Free plan, keep parsing in the browser, and when MIL-04 and HLT-03 are built, send rows in batches (for example 500 rows per request, each in its own transaction, safe to repeat because re-import creates no duplicates) and measure CPU on the deployed Worker (Workers Logs show CPU time per request). If a realistic batch still exceeds 10 ms, move to the Workers Paid plan ($5/month) rather than weakening validation. That is a cost change the owner decides.
+Decision for this story: stay on the Free plan, keep parsing in the browser, and when MIL-04 is built, send rows in batches (for example 500 rows per request, each in its own transaction, safe to repeat because re-import creates no duplicates) and measure CPU on the deployed Worker (Workers Logs show CPU time per request). If a realistic batch still exceeds 10 ms, move to the Workers Paid plan ($5/month) rather than weakening validation. That is a cost change the owner decides.
 
 Health requests do almost no work (a few hundred microseconds), far below the limit.
 

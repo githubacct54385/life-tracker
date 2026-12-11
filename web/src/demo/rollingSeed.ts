@@ -1,6 +1,6 @@
 // The demo's made-up data, dated from today so every chart and every "this week" figure is full whenever someone looks (SET-10).
-// Nothing here is real: invented odometer readings, weights, workouts, gifts and car services. Deterministic, so a test sees the same data.
-import type { GiftRecord, MaintenanceRecord, OdometerReadingRecord, ServicePlace, SpecialContributionRecord, WeightEntryRecord, WorkoutRecord } from "@life-tracker/shared";
+// Nothing here is real: invented odometer readings, weights, gifts and car services. Deterministic, so a test sees the same data.
+import type { GiftRecord, MaintenanceRecord, OdometerReadingRecord, ServicePlace, SpecialContributionRecord, WeightEntryRecord } from "@life-tracker/shared";
 
 const DAY = 86_400_000;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -11,8 +11,6 @@ export interface RollingSeed {
   gifts: GiftRecord[];
   special: SpecialContributionRecord[];
   weights: WeightEntryRecord[];
-  workouts: WorkoutRecord[];
-  workoutGoal: number;
   places: ServicePlace[];
   services: MaintenanceRecord[];
 }
@@ -44,19 +42,6 @@ export function rollingSeed(now: Date): RollingSeed {
     weights.push({ id: 120 - day, date: daysAgo(day), pounds: Math.round((trend + Math.sin(day * 1.7) * 0.6) * 10) / 10 });
   }
 
-  // Workouts: two to four a week for 16 weeks, a mix of types, some by hand and some from a watch.
-  const types = ["Run", "Walk", "Yoga", "Strength", "Cycling"] as const;
-  const workouts: WorkoutRecord[] = [];
-  let id = 1;
-  for (let week = 15; week >= 0; week--) {
-    const count = 2 + (week % 3);
-    for (let n = 0; n < count; n++) {
-      const back = week * 7 + n * 2 + 1;
-      workouts.push({ id: id++, date: daysAgo(back), type: types[(week + n) % types.length]!, minutes: 25 + ((week * 7 + n * 11) % 35), reps: null, note: n === 0 && week % 4 === 0 ? "A good one" : null, source: n % 2 === 0 ? "manual" : "apple_watch" });
-    }
-  }
-  workouts.reverse();
-
   // Giving: a regular gift each month for six months (one paid late), and two special contributions.
   const gifts: GiftRecord[] = [];
   for (let m = 5; m >= 0; m--) {
@@ -85,5 +70,5 @@ export function rollingSeed(now: Date): RollingSeed {
   services.reverse(); // newest first
   services.sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1));
 
-  return { readings, gifts, special, weights, workouts, workoutGoal: 3, places, services };
+  return { readings, gifts, special, weights, places, services };
 }

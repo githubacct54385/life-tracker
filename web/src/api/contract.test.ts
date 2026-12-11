@@ -15,7 +15,6 @@ const INTERVAL = { id: 1, service: "Oil change", miles: 5000, months: 6 };
 const DOCUMENT = { id: 9, recordId: 4, contentType: "image/png", bytes: 11, createdAt: "2026-11-13T12:00:00Z" };
 const PERSON = { id: 2, email: "sample.person@example.test", role: "user", status: "active", joinedAt: "2026-11-01T10:00:00.000Z", lastLoginAt: null };
 const INVITE = { id: 1, email: "waiting.person@example.test", createdAt: "2026-11-20T10:00:00.000Z", expiresAt: "2026-12-04T10:00:00.000Z", state: "open" };
-const WORKOUT = { id: 7, date: "2026-11-13", type: "Run", minutes: 30, reps: null, note: null, source: "manual" };
 
 function fakeNetwork(sent: { method?: string; body?: string; guard?: string | null; url: string }[] = []): typeof fetch {
   return (async (input: string, init?: RequestInit) => {
@@ -51,12 +50,6 @@ function fakeNetwork(sent: { method?: string; body?: string; guard?: string | nu
     if (input === "/api/gifts" && init?.method === "POST") return Response.json(GIFT, { status: 201 });
     if (input === "/api/gifts/7" && init?.method === "PUT") return Response.json(GIFT);
     if (input === "/api/gifts/7" && init?.method === "DELETE") return new Response(null, { status: 204 });
-    if (input === "/api/workouts" && init?.method === "GET") return Response.json({ workouts: [WORKOUT] });
-    if (input === "/api/workouts" && init?.method === "POST") return Response.json(WORKOUT, { status: 201 });
-    if (input === "/api/workouts/goal" && init?.method === "GET") return Response.json({ perWeek: null });
-    if (input === "/api/workouts/goal" && init?.method === "PUT") return Response.json(JSON.parse(init.body as string));
-    if (input === "/api/workouts/7" && init?.method === "PUT") return Response.json(WORKOUT);
-    if (input === "/api/workouts/7" && init?.method === "DELETE") return new Response(null, { status: 204 });
     if (input === "/api/odometer/9" && init?.method === "DELETE") return new Response(null, { status: 204 });
     if (input === "/api/maintenance/documents" && init?.method === "GET") return Response.json({ documents: [DOCUMENT] });
     if (input === "/api/maintenance/documents/9" && init?.method === "DELETE") return new Response(null, { status: 204 });
@@ -68,7 +61,6 @@ function fakeNetwork(sent: { method?: string; body?: string; guard?: string | nu
       return Response.json({ error }, { status });
     }
     if (input === "/api/auth/signout" && init?.method === "POST") return new Response(null, { status: 204 });
-    if (input === "/api/workouts/import" && init?.method === "POST") return Response.json({ imported: (JSON.parse(String(init.body)) as { rows: unknown[] }).rows.length, duplicates: 0 });
     if (input === "/api/me/settings" && init?.method === "GET") return Response.json({ timeZone: null, weightUnit: null });
     if (input === "/api/me/settings" && init?.method === "PUT") {
       const patch = JSON.parse(String(init.body)) as { timeZone?: string; weightUnit?: string };
@@ -132,7 +124,7 @@ const implementations: Array<[string, () => Api]> = [
 const SPECIAL = { id: 3, dateGiven: "2026-03-29", occasion: "Spring offering", cents: 10_000, method: "card" };
 const GROCERY = { id: "11111111-1111-4111-8111-111111111111", name: "Milk", quantity: "2", note: "", section: "Dairy and eggs", found: false };
 const WEIGHT = { id: 5, date: "2026-11-18", pounds: 172.4 };
-const METHODS = ["health", "getAvailability", "listReadings", "listAllReadings", "logReading", "editReading", "deleteReading", "listGifts", "logGift", "editGift", "deleteGift", "listWeights", "logWeight", "editWeight", "deleteWeight", "listSpecialContributions", "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "importReadings", "listGroceries", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries", "listWorkouts", "logWorkout", "editWorkout", "deleteWorkout", "getWorkoutGoal", "saveWorkoutGoal", "listMaintenance", "listServicePlaces", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace", "deleteServicePlace", "signOut", "checkSignedIn", "getSettings", "saveSettings", "importWorkouts", "getMe", "listPeople", "invitePerson", "cancelInvite", "removeAccess", "restoreAccess", "deletePersonData", "deleteMyData", "getAccessForm", "requestAccess", "listAccessRequests", "decideAccessRequest", "listServiceIntervals", "saveServiceInterval", "deleteServiceInterval", "listDocuments", "uploadDocument", "deleteDocument", "documentUrl", "documentDownloadUrl", "listHomeworkPlans", "createHomeworkPlan", "copyHomeworkPlan", "deleteHomeworkPlan", "getHomeworkPlan", "renameHomeworkPlan", "addHomeworkTask", "renameHomeworkTask", "removeHomeworkTask", "reorderHomeworkTasks", "setHomeworkOffDay", "setHomeworkMark"] as const satisfies ReadonlyArray<keyof Api>;
+const METHODS = ["health", "getAvailability", "listReadings", "listAllReadings", "logReading", "editReading", "deleteReading", "listGifts", "logGift", "editGift", "deleteGift", "listWeights", "logWeight", "editWeight", "deleteWeight", "listSpecialContributions", "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "importReadings", "listGroceries", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries", "listMaintenance", "listServicePlaces", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace", "deleteServicePlace", "signOut", "checkSignedIn", "getSettings", "saveSettings", "getMe", "listPeople", "invitePerson", "cancelInvite", "removeAccess", "restoreAccess", "deletePersonData", "deleteMyData", "getAccessForm", "requestAccess", "listAccessRequests", "decideAccessRequest", "listServiceIntervals", "saveServiceInterval", "deleteServiceInterval", "listDocuments", "uploadDocument", "deleteDocument", "documentUrl", "documentDownloadUrl", "listHomeworkPlans", "createHomeworkPlan", "copyHomeworkPlan", "deleteHomeworkPlan", "getHomeworkPlan", "renameHomeworkPlan", "addHomeworkTask", "renameHomeworkTask", "removeHomeworkTask", "reorderHomeworkTasks", "setHomeworkOffDay", "setHomeworkMark"] as const satisfies ReadonlyArray<keyof Api>;
 
 describe.each(implementations)("[AC-DEM-01.5] API contract: %s", (_name, make) => {
   it("[AC-DEM-01.5] has every method of the shared interface", () => {
@@ -275,58 +267,6 @@ describe("demo import", () => {
     const rows = [{ date: "2026-01-02", miles: 1000 }, { date: "2026-01-09", miles: 1120 }];
     expect(await api.importReadings(rows)).toEqual({ imported: 2, duplicates: 0 });
     expect(await api.importReadings(rows)).toEqual({ imported: 0, duplicates: 2 });
-  });
-});
-
-describe.each(implementations)("[AC-HLT-02.1][AC-HLT-02.2][AC-HLT-02.3] workout contract: %s", (_name, make) => {
-  it("lists, saves, edits and deletes with the shared record shape, source included", async () => {
-    const api = make();
-    const list = await api.listWorkouts();
-    expect(list.workouts.length).toBeGreaterThan(0);
-    expect(["manual", "apple_watch"]).toContain(list.workouts[0]!.source);
-    expect(await api.logWorkout({ type: "Run", minutes: 30 })).toMatchObject({ type: "Run", minutes: 30, source: "manual" });
-    const first = list.workouts[0]!;
-    expect(await api.editWorkout(first.id, { type: "Walk", minutes: 20 })).toMatchObject({ source: expect.stringMatching(/manual|apple_watch/) });
-    await expect(api.deleteWorkout(first.id)).resolves.toBeUndefined();
-  });
-});
-
-describe.each(implementations)("[AC-HLT-05.6] workout goal contract: %s", (_name, make) => {
-  it("[AC-HLT-05.6] has no goal at first, saves one and returns it in the shared shape", async () => {
-    const api = make();
-    expect(await api.getWorkoutGoal()).toEqual({ perWeek: null });
-    expect(await api.saveWorkoutGoal(4)).toEqual({ perWeek: 4 });
-  });
-});
-
-describe("demo workout goal behaviour", () => {
-  it("[AC-HLT-05.6] keeps the goal for the next read, replaces it, and refuses a number outside 1 to 14", async () => {
-    const api = createDemoApi();
-    await api.saveWorkoutGoal(4);
-    expect(await api.getWorkoutGoal()).toEqual({ perWeek: 4 });
-    await api.saveWorkoutGoal(2);
-    expect(await api.getWorkoutGoal()).toEqual({ perWeek: 2 });
-    await expect(api.saveWorkoutGoal(0)).rejects.toThrow();
-    await expect(api.saveWorkoutGoal(15)).rejects.toThrow();
-    expect(await api.getWorkoutGoal()).toEqual({ perWeek: 2 });
-  });
-});
-
-describe.each(implementations)("[AC-HLT-02.4] pushups contract: %s", (_name, make) => {
-  it("[AC-HLT-02.4] saves a pushups workout with a count and no minutes", async () => {
-    const api = make();
-    const saved = await api.logWorkout({ type: "Pushups", reps: 40 });
-    expect(saved).toMatchObject({ source: "manual" });
-  });
-});
-
-describe("demo pushups behaviour", () => {
-  it("[AC-HLT-02.4] a pushups workout keeps its count in the list and can be edited", async () => {
-    const api = createDemoApi({ now: () => new Date(2026, 10, 13, 9, 0, 0) });
-    const saved = await api.logWorkout({ type: "Pushups", reps: 40 });
-    expect(saved).toMatchObject({ minutes: null, reps: 40 });
-    expect((await api.listWorkouts()).workouts[0]).toMatchObject({ type: "Pushups", reps: 40, minutes: null });
-    expect(await api.editWorkout(saved.id, { type: "Pushups", reps: 55 })).toMatchObject({ reps: 55, minutes: null });
   });
 });
 
@@ -524,24 +464,6 @@ describe("client.ts maintenance requests", () => {
   });
 });
 
-describe("demo workout behaviour", () => {
-  const friday = () => new Date(2026, 10, 13, 9, 0, 0);
-
-  it("[AC-HLT-02.1][AC-HLT-02.3] dates a new workout today, marks it manual, and sends no date", async () => {
-    const api = createDemoApi({ now: friday });
-    expect(await api.logWorkout({ type: "Swim", minutes: 25, note: "pool" })).toMatchObject({ date: "2026-11-13", source: "manual", note: "pool" });
-    expect((await api.listWorkouts()).workouts[0]).toMatchObject({ date: "2026-11-13", type: "Swim" });
-  });
-
-  it("[AC-HLT-02.2] edit keeps the date and source, delete removes the workout", async () => {
-    const api = createDemoApi({ now: friday });
-    const watch = (await api.listWorkouts()).workouts.find((w) => w.source === "apple_watch")!;
-    expect(await api.editWorkout(watch.id, { type: "Hike", minutes: 60 })).toMatchObject({ date: watch.date, source: "apple_watch", type: "Hike" });
-    await api.deleteWorkout(watch.id);
-    expect((await api.listWorkouts()).workouts.map((w) => w.id)).not.toContain(watch.id);
-  });
-});
-
 describe("client.ts time zone header", () => {
   it("[AC-SET-01.5] sends the owner's time zone from Settings with every request, reads and writes alike", async () => {
     const seen: Array<string | null> = [];
@@ -567,38 +489,6 @@ describe("client.ts time zone header", () => {
     await api.listReadings();
     localStorage.clear();
     expect(seen).toBe("Europe/London");
-  });
-});
-
-describe("client.ts workout goal requests", () => {
-  it("[AC-HLT-05.6] reads the goal with GET and saves it with a PUT that sends only the number, with the custom header", async () => {
-    const sent: { method?: string; body?: string; guard?: string | null; url: string }[] = [];
-    const api = createClient(fakeNetwork(sent));
-    await api.getWorkoutGoal();
-    await api.saveWorkoutGoal(4);
-    expect(sent.map((r) => [r.method, r.url, r.body])).toEqual([
-      ["GET", "/api/workouts/goal", undefined],
-      ["PUT", "/api/workouts/goal", '{"perWeek":4}'],
-    ]);
-    expect(sent[1]!.guard).toBeTruthy();
-  });
-});
-
-describe("client.ts workout requests", () => {
-  it("[AC-HLT-02.1][AC-HLT-02.2] sends only type, minutes and note with the custom header", async () => {
-    const sent: { method?: string; body?: string; guard?: string | null; url: string }[] = [];
-    const api = createClient(fakeNetwork(sent));
-    await api.logWorkout({ type: "Run", minutes: 30 });
-    await api.editWorkout(7, { type: "Run", minutes: 35, note: "hills" });
-    await api.logWorkout({ type: "Pushups", reps: 40 });
-    await api.deleteWorkout(7);
-    expect(sent.map((r) => [r.method, r.url, r.body])).toEqual([
-      ["POST", "/api/workouts", '{"type":"Run","minutes":30}'],
-      ["PUT", "/api/workouts/7", '{"type":"Run","minutes":35,"note":"hills"}'],
-      ["POST", "/api/workouts", '{"type":"Pushups","reps":40}'],
-      ["DELETE", "/api/workouts/7", undefined],
-    ]);
-    expect(sent.every((r) => r.guard === "1")).toBe(true);
   });
 });
 
@@ -879,12 +769,3 @@ describe.each(implementations)("[AC-SET-08.9] Settings contract: %s", (_name, ma
   });
 });
 
-describe.each(implementations)("[AC-HLT-03.2][AC-HLT-03.6] Apple Health import contract: %s", (_name, make) => {
-  it("adds workout rows and answers with how many were added and how many were already there", async () => {
-    const api = make();
-    const rows = [{ startedAt: "2026-11-05T13:12:33.000Z", date: "2026-11-05", type: "Run", minutes: 32 }];
-    const answer = await api.importWorkouts(rows);
-    expect(answer).toEqual({ imported: expect.any(Number), duplicates: expect.any(Number) });
-    expect(answer.imported + answer.duplicates).toBe(1);
-  });
-});

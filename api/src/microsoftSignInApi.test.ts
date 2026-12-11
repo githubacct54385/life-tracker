@@ -9,7 +9,6 @@ import { createOdometerService } from "./services/odometerService.js";
 import { createPeopleService } from "./services/peopleService.js";
 import { createSignInService } from "./services/signInService.js";
 import { createWeightService } from "./services/weightService.js";
-import { createWorkoutService } from "./services/workoutService.js";
 import { createLogger } from "./telemetry/logger.js";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens.js";
 import { createFakeGoogle, TEST_GOOGLE_SETTINGS } from "./testing/fakeGoogle.js";
@@ -20,7 +19,6 @@ import { fakeGroceryRepo } from "./testing/fakeGroceryRepository.js";
 import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
 import { fakeRepo } from "./testing/fakeOdometerRepository.js";
 import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
-import { fakeWorkoutRepo } from "./testing/fakeWorkoutRepository.js";
 
 const ORIGIN = "https://staging.example.test";
 const INVITED = "invited.person@outlook.test";
@@ -42,7 +40,6 @@ async function setup(options: { microsoft?: boolean } = {}) {
     checkDatabase: async () => true,
     odometer: createOdometerService(fakeRepo()),
     gifts: createGiftService(fakeGiftRepo()),
-    workouts: createWorkoutService(fakeWorkoutRepo()),
     weight: createWeightService(fakeWeightRepo()),
     maintenance: createMaintenanceService(fakeMaintenanceRepo()),
     groceries: createGroceryService(fakeGroceryRepo()),

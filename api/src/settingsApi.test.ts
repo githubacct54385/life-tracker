@@ -8,7 +8,6 @@ import { createOdometerService } from "./services/odometerService.js";
 import { createPeopleService } from "./services/peopleService.js";
 import { createSettingsService } from "./services/settingsService.js";
 import { createWeightService } from "./services/weightService.js";
-import { createWorkoutService } from "./services/workoutService.js";
 import { createLogger } from "./telemetry/logger.js";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens.js";
 import { fakeGiftRepo } from "./testing/fakeGiftRepository.js";
@@ -16,7 +15,6 @@ import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
 import { fakeRepo } from "./testing/fakeOdometerRepository.js";
 import { fakeUsers } from "./testing/fakeUsers.js";
 import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
-import { fakeWorkoutRepo } from "./testing/fakeWorkoutRepository.js";
 import type { SettingsRepository, StoredSettings } from "./repositories/settingsRepository.js";
 
 let issuer: Awaited<ReturnType<typeof createTestIssuer>>;
@@ -38,7 +36,6 @@ function setup() {
     checkDatabase: async () => true,
     odometer: createOdometerService(fakeRepo()),
     gifts: createGiftService(fakeGiftRepo()),
-    workouts: createWorkoutService(fakeWorkoutRepo()),
     weight: createWeightService(fakeWeightRepo()),
     maintenance: createMaintenanceService(fakeMaintenanceRepo()),
     people: createPeopleService(fakeUsers()),

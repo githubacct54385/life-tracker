@@ -34,14 +34,14 @@ For the technical list, run `pnpm tests:list`. For what only a person can check,
 
 - The demo page shows its ribbon, talks to no server, and fits every screen size. <!-- AC-DEM-01.1 AC-DEM-01.2 AC-DEM-01.4 -->
 - The demo shows the real Home, Giving, Health and Car screens on made-up data, with a ribbon on every screen that says nothing can be changed and links to Request access. Its menu has exactly those four screens, other addresses (settings, admin, groceries, login) lead back to its Home screen, and none of it talks to a server or scrolls sideways. <!-- AC-SET-10.3 AC-SET-10.15 -->
-- Home shows the This week card, Health shows the weekly workout chart with its goal and the weight and workouts chart, and Car shows the service gaps chart and the cost charts, all on made-up data. <!-- AC-SET-10.8 AC-SET-10.10 AC-SET-10.11 AC-SET-10.12 AC-SET-10.13 -->
+- Home shows the This week card, and Car shows the service gaps chart and the cost charts, all on made-up data. <!-- AC-SET-10.8 AC-SET-10.12 AC-SET-10.13 -->
 - Pressing a save button in the demo shows the demo note (which can be dismissed with the keyboard), sends nothing, and the data is the same after reloading. <!-- AC-SET-10.14 -->
 - The four demo screens and the note pass the contrast and accessibility scan in light and dark. <!-- AC-SET-10.3 AC-SET-10.14 -->
 
 ## Home (DSH-01, DSH-02)
 
-- Home shows the latest weight, workouts, giving and odometer, with quick actions, in one column on a phone and a grid on wider screens. <!-- AC-DSH-01.1 AC-DSH-01.2 AC-DSH-01.3 AC-DSH-01.4 -->
-- A "This week" card on top shows miles, workouts, weight change and giving, with "No data" where there is nothing, in one column on a phone and two on wider screens. <!-- AC-DSH-02.6 -->
+- Home shows the latest weight, giving and odometer, with quick actions, in one column on a phone and a grid on wider screens. <!-- AC-DSH-01.1 AC-DSH-01.2 AC-DSH-01.3 AC-DSH-01.4 -->
+- A "This week" card on top shows miles, weight change and giving, with "No data" where there is nothing, in one column on a phone and two on wider screens. <!-- AC-DSH-02.6 -->
 
 ## Car: odometer and mileage (MIL-01, MIL-03, MIL-04)
 
@@ -71,17 +71,9 @@ For the technical list, run `pnpm tests:list`. For what only a person can check,
 - A photo opens full screen, and Download saves it under a made-up name. <!-- AC-MIL-07.12 AC-MIL-07.13 -->
 - Several files can be chosen at once, and the list fits a phone. <!-- AC-MIL-07.14 AC-MIL-07.17 AC-MIL-07.18 AC-MIL-07.19 AC-MIL-08.9 -->
 
-## Health (HLT-01, HLT-02, HLT-03, HLT-04, HLT-05, HLT-06)
+## Health (HLT-01)
 
 - Weight: a weight is saved, a second one on the same day asks before replacing, and it can be deleted. The chart has a text version. <!-- AC-HLT-01.1 AC-HLT-01.2 AC-HLT-01.3 -->
-- Workouts: a timed workout and a push-up count can be saved, listed, edited and counted. Push-ups ask how many, not how long. <!-- AC-HLT-02.1 AC-HLT-02.3 AC-HLT-02.4 -->
-- Health shows the history, weekly and monthly totals and the streak. <!-- AC-HLT-04.1 AC-HLT-04.2 AC-HLT-04.3 -->
-- A weekly goal of workouts can be set on Health. A bad number is refused, and the goal is still there after a reload. <!-- AC-HLT-05.6 -->
-- The weekly workout chart is drawn for the last 12 weeks, has a table of the same numbers, and fits every screen size. <!-- AC-HLT-05.7 -->
-- The weight and workouts chart is drawn with its line and bars, has a table of the same numbers, fits every screen size, and passes the contrast scan in light and dark. <!-- AC-HLT-06.5 -->
-- A person imports an Apple Health export. A made-up export (with thousands of records and files the importer must never open) is chosen on the Health import screen and read by the real background worker: it shows what was found by type and date, and how many could not be used. Importing saves only the workouts, as watch workouts on the day the watch wrote, and no request carries the file, its XML or anything from it. The same export again adds nothing. A file that is not a ZIP is refused, a bad row or too many rows is refused by the server, and a request without the custom header is refused. <!-- AC-HLT-03.1 AC-HLT-03.2 AC-HLT-03.4 AC-HLT-03.6 -->
-- A large export is read in the background with a progress bar, Cancel works while it reads and saves nothing, and a file that is not an export is refused in plain words. <!-- AC-HLT-03.3 AC-HLT-03.7 -->
-- The import screen fits phone, tablet and desktop at every step with no sideways scrolling, has buttons big enough to tap, can be used with the keyboard alone, and passes the contrast scan in light and dark. <!-- AC-HLT-03.5 -->
 
 ## Giving (GIV-01, GIV-02, GIV-03, GIV-04)
 

@@ -3,7 +3,6 @@
 // to report is `undefined`, never a zero that could be mistaken for a real value (AC-DSH-02.3).
 import { weeklyMiles, type OdometerReading } from "./mileage.js";
 import { weightSummary, type WeightEntry } from "./weight.js";
-import { workoutsThisWeek, type Workout } from "./workouts.js";
 import type { RegularGift, SpecialContribution } from "./giving.js";
 
 const MS_PER_DAY = 86_400_000;
@@ -40,8 +39,6 @@ export interface WeeklySummary {
   weekEnd: string;
   /** Miles of the latest period between check-ins (the miles driven in the week that ended with this week's or last week's reading), and the period before it. No data when that period ended earlier than last week. */
   miles: Figure<number> & { periodEnd: string | undefined; days: number | undefined };
-  /** Number of workouts logged. */
-  workouts: Figure<number>;
   /** How the weight trend moved over the last week (pounds, negative is down), this week and the week before. A week counts only if a weight was logged in it. */
   weightChange: Figure<number>;
   /** Regular and special giving, by the date given, in integer cents. */
@@ -62,7 +59,7 @@ function sumGiving(gifts: readonly RegularGift[], special: readonly SpecialContr
 }
 
 export function weeklySummary(
-  input: { readings: readonly OdometerReading[]; workouts: readonly Workout[]; weights: readonly WeightEntry[]; gifts: readonly RegularGift[]; special: readonly SpecialContribution[] },
+  input: { readings: readonly OdometerReading[]; weights: readonly WeightEntry[]; gifts: readonly RegularGift[]; special: readonly SpecialContribution[] },
   today: string,
 ): WeeklySummary {
   const start = fridayOf(toDayNumber(today));
@@ -71,11 +68,6 @@ export function weeklySummary(
   const periods = weeklyMiles(input.readings);
   const last = periods[periods.length - 1];
   const before = periods[periods.length - 2];
-
-  const workoutCount = (from: number): number | undefined => {
-    const count = workoutsThisWeek(input.workouts, toDate(from), { weekStartsOn: FRIDAY }).count;
-    return count === 0 ? undefined : count;
-  };
 
   // The weight change counts for a week only when something was weighed in that week, so an old entry never passes for this week.
   const changeIn = (from: number): number | undefined => {
@@ -89,7 +81,6 @@ export function weeklySummary(
     weekStart: toDate(start),
     weekEnd: toDate(start + 6),
     miles: { current: recent ? last.miles : undefined, previous: recent ? before?.miles : undefined, periodEnd: recent ? last.to : undefined, days: recent ? last.days : undefined },
-    workouts: { current: workoutCount(start), previous: workoutCount(previousStart) },
     weightChange: { current: changeIn(start), previous: changeIn(previousStart) },
     givingCents: { current: sumGiving(input.gifts, input.special, start), previous: sumGiving(input.gifts, input.special, previousStart) },
   };

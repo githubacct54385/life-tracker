@@ -10,7 +10,7 @@ beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
 // Synthetic data only. The demo has weights from Nov 4 to Nov 17 (the newest 173.6 lb), odometer readings every Friday up to
-// Nov 6 (48,402, after 48,190), three workouts on Nov 3, 5 and 6 (117 min), and regular gifts and two special contributions.
+// Nov 6 (48,402, after 48,190), and regular gifts and two special contributions.
 function open(api: Api = createDemoApi(), today = "2026-11-18") {
   render(
     <MemoryRouter>
@@ -44,16 +44,6 @@ describe("Dashboard", () => {
     expect(within(miles).getByText("Week ending Nov 6")).toBeTruthy();
   });
 
-  it("[AC-DSH-01.1] shows the workouts in the current week, weeks starting Monday", async () => {
-    open(createDemoApi(), "2026-11-06");
-    const workouts = await tile("Workouts this week");
-    expect(await within(workouts).findByText("3 workouts")).toBeTruthy();
-    expect(within(workouts).getByText("1 h 57 min in total")).toBeTruthy();
-    cleanup();
-    open(createDemoApi(), "2026-11-09"); // the next Monday starts a new week
-    expect(await within(await tile("Workouts this week")).findByText("No workouts yet this week.")).toBeTruthy();
-  });
-
   it("[AC-DSH-01.1] shows year-to-date giving: combined, with regular and special", async () => {
     open();
     const giving = await tile("Giving this year");
@@ -65,11 +55,9 @@ describe("Dashboard", () => {
     const api = createDemoApi();
     for (const e of (await api.listWeights()).entries) await api.deleteWeight(e.id);
     for (const r of (await api.listAllReadings()).readings.slice(1)) await api.deleteReading(r.id);
-    for (const w of (await api.listWorkouts()).workouts) await api.deleteWorkout(w.id);
     open(api);
     expect(await within(await tile("Weight")).findByText(/No weights yet\. Add today/)).toBeTruthy();
     expect(await within(await tile("Last week's miles")).findByText(/Needs two weekly readings/)).toBeTruthy();
-    expect(await within(await tile("Workouts this week")).findByText("No workouts yet this week.")).toBeTruthy();
   });
 
   it("[AC-DSH-01.1] one tile failing does not stop the others", async () => {
@@ -115,13 +103,12 @@ describe("Dashboard", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("[AC-DSH-01.3] offers quick actions to add weight, add a workout, log the odometer, add giving and open the grocery list", async () => {
+  it("[AC-DSH-01.3] offers quick actions to add weight, log the odometer, add giving and open the grocery list", async () => {
     open();
     const actions = await screen.findByRole("region", { name: "Quick actions" });
     const links = within(actions).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")]);
     expect(links).toEqual([
       ["Add weight", "/health/weight"],
-      ["Add workout", "/health/workouts"],
       ["Log odometer", "/car/log"],
       ["Add giving", "/giving/log"],
       ["Grocery list", "/groceries"],
@@ -137,16 +124,6 @@ describe("Dashboard", () => {
     const actions = (await screen.findByRole("region", { name: "Quick actions" })).querySelector("div")!;
     expect(actions.className).toContain("grid-cols-1");
     expect(actions.className).toContain("sm:grid-cols-2");
-  });
-
-  it("[AC-HLT-02.4] the workouts tile adds this week's pushups to its totals", async () => {
-    const api = createDemoApi({ now: () => new Date(2026, 10, 17, 9, 0) });
-    await api.logWorkout({ type: "Pushups", reps: 40 });
-    await api.logWorkout({ type: "Pushups", reps: 25 });
-    open(api);
-    const workouts = await tile("Workouts this week");
-    expect(await within(workouts).findByText("2 workouts")).toBeTruthy();
-    expect(within(workouts).getByText("65 pushups")).toBeTruthy();
   });
 
   it("[AC-GRO-01.9] shows a Groceries card with how many items are left, and it opens the list", async () => {

@@ -7,13 +7,11 @@ import { createApp } from "./app";
 import { createGiftService } from "./services/giftService";
 import { createOdometerService } from "./services/odometerService";
 import { createWeightService } from "./services/weightService";
-import { createWorkoutService } from "./services/workoutService";
 import { createLogger } from "./telemetry/logger";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens";
 import { fakeGiftRepo } from "./testing/fakeGiftRepository";
 import { fakeRepo } from "./testing/fakeOdometerRepository";
 import { fakeWeightRepo } from "./testing/fakeWeightRepository";
-import { fakeWorkoutRepo } from "./testing/fakeWorkoutRepository";
 import { fakePeople } from "./testing/fakePeople.js";
 
 describe("/api/weight", () => {
@@ -29,7 +27,6 @@ describe("/api/weight", () => {
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(fakeGiftRepo()),
-      workouts: createWorkoutService(fakeWorkoutRepo()),
       weight: createWeightService(fakeWeightRepo(), { now: () => new Date("2026-11-18T20:00:00Z") }), maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       people: fakePeople(), keys: issuer.keys,
     });

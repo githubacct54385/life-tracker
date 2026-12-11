@@ -1,5 +1,5 @@
 // The owner's time zone decides which calendar day "now" is (ADR-0007). The browser sends its Settings value with every
-// request in this header, and the API uses it, when it is a real zone, to date a new reading, weight or workout.
+// request in this header, and the API uses it, when it is a real zone, to date a new reading or weight.
 export const TIME_ZONE_HEADER = "x-owner-time-zone";
 
 /** True for a real IANA zone such as "America/Chicago". Anything else (empty, too long, odd characters, unknown) is false. */

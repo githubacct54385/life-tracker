@@ -14,7 +14,7 @@ One entry per decision that is costly to reverse. Each says what we chose, why, 
 | 0006 | Auth testing and request protection | Accepted (identity mechanics superseded by 0021, sign-in model amended by 0026) |
 | 0007 | Dates, time zones, money | Accepted |
 | 0008 | Weekly mileage algorithm | Accepted |
-| 0009 | Apple Health is parsed in the browser | Accepted, spike first |
+| 0009 | Apple Health is parsed in the browser | Superseded by 0031 |
 | 0010 | Import fingerprints and commit validation | Withdrawn (finance moved out, 0021) |
 | 0011 | Income and transfers are category types | Withdrawn (finance moved out, 0021) |
 | 0012 | Frontend and tooling stack | Accepted (Functions model superseded by 0021) |
@@ -148,6 +148,8 @@ The free SWA plan has no fixed outbound IPs and no managed identity, so the data
 
 ## ADR-0009: Apple Health is parsed in the browser
 
+> **Superseded by [ADR-0031](#adr-0031-workouts-and-the-apple-health-import-are-removed) (2026-12).** The Apple Health import no longer exists. Kept for history.
+
 **Decision.** The Apple Health export ZIP is opened in the browser, in a Web Worker, with a streaming unzip and a streaming XML reader. Only workouts are read. Only the workout rows are sent to the API, which validates them and saves them. Duplicates are detected with a key of start time, type, and duration.
 
 **Why.** Exports can be hundreds of megabytes or more. Uploading them to a managed Function would hit size and time limits. Parsing in the browser also guarantees the file is never stored (hard rule 5).
@@ -244,7 +246,7 @@ The commit call receives rows from the browser, so it does not trust them: it va
 - **Desktop (1024 px and up):** a left sidebar with all six destinations. The active group expands to show its pages.
 - **Editing a transaction:** a bottom sheet below 1024 px, including on tablet, and a side panel at 1024 px and up (AC-FIN-05.4).
 - **CSV bank import** is desktop only. No "remind me" shortcut on smaller screens.
-- **Quick actions** on the dashboard: add weight, add workout, log odometer everywhere. Upload CSV on desktop only.
+- **Quick actions** on the dashboard: add weight, log odometer everywhere (add workout was removed by ADR-0031). Upload CSV on desktop only.
 - **Accent:** forest green. **Theme:** light, dark, or system (AC-SET-01.3).
 
 **Why.** It keeps the phone bar at the usual maximum of five tabs while giving Giving its own place where there is room. If Giving turns out to be used often on the phone, promoting it to a sixth tab or swapping it with Car is a small change.
@@ -571,3 +573,14 @@ Nothing else is kept. No health, mileage, giving, document or account data is sa
 
 **Why.** The desktop list was written when Settings was the only thing in More. Groceries (GRO-01) and Homework (HWK-01) were then added to More only, so on a wide screen they had no menu entry and could be reached only from the Home cards. A feature must be reachable on every screen size, so there is now one list (`MAIN_NAV` in `web/src/nav/destinations.ts`) and a new feature is added to the More page once. The cost is that desktop loses the one-click Settings link. The wireframes (wireframes-suite.html) still show the older desktop sidebar.
 
+## ADR-0031: Workouts and the Apple Health import are removed
+
+**Decision.** Life Tracker no longer tracks workouts. The owner uses a separate application for them. The following are removed: logging workouts (including push-up counts, running, weightlifting and cardio), the weekly workout goal and chart, the weight-and-workouts chart, the workout tiles and counts on Home, the Apple Health import, and the `/api/workouts` routes. Migration `0026_drop_workouts.sql` deletes every workout row and the weekly-goal rows for every person and drops the `workouts` and `workout_goals` tables. Health now holds weight only. The `fflate` zip library was removed with the importer.
+
+**Why.** The feature is not used here any more, and keeping unused screens, importer code and a table of personal health data costs maintenance and widens what is stored about a person (docs/privacy.md).
+
+**Consequences.**
+- The data deletion is permanent. It was approved by the owner, a database backup or branch was taken first, and the migration is marked `-- allow-destructive` (AGENTS.md).
+- The release applies the migration before the new code is live, so for a short moment the previous version's workout screens would fail. Nothing else reads these tables (the Home "This week" card and tiles no longer count workouts).
+- `PERSON_TABLES` (the list used when deleting a person's data) no longer lists the two tables, because they do not exist after the migration.
+- Acceptance criteria HLT-02, HLT-03, HLT-04, HLT-05, HLT-06 are retired in `docs/ac-ids.txt`. The older ADR-0009 (Apple Health is parsed in the browser) is superseded.

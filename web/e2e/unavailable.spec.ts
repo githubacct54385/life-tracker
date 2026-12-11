@@ -14,7 +14,7 @@ const BANNER = "The database is not available right now. Please try again in a f
 async function databaseDown(page: Page, state: { up: boolean }) {
   await page.route("**/api/health/parts", (route) => route.fulfill({ json: { database: state.up ? "ok" : "unavailable", documents: "ok", signIn: "ok" } }));
   await page.route(/\/api\/(?!health)/, (route) =>
-    state.up ? route.fulfill({ json: { readings: [], entries: [], workouts: [], gifts: [], contributions: [], records: [], items: [], documents: [], places: [], intervals: [], perWeek: null } }) : route.fulfill({ status: 503, json: { error: "unavailable", part: "database" } }),
+    state.up ? route.fulfill({ json: { readings: [], entries: [], gifts: [], contributions: [], records: [], items: [], documents: [], places: [], intervals: [], } }) : route.fulfill({ status: 503, json: { error: "unavailable", part: "database" } }),
   );
 }
 

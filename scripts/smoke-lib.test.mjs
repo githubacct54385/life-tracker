@@ -83,8 +83,8 @@ describe("smoke test", () => {
     const fetchImpl = vi.fn(async () => ({ status: 502 }));
     const result = await runSmoke({ base: BASE, id: ID, secret: SECRET, fetchImpl, sleep: noWait, attempts: 3 });
     expect(result.ok).toBe(false);
-    // 1 unsigned + 7 signed requests, each tried 3 times.
-    expect(fetchImpl).toHaveBeenCalledTimes(8 * 3);
+    // 1 unsigned + 6 signed requests, each tried 3 times.
+    expect(fetchImpl).toHaveBeenCalledTimes(7 * 3);
   });
 });
 

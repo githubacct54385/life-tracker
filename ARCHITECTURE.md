@@ -62,7 +62,7 @@ flowchart TD
         main["main.tsx: app start, router, service worker"]
         pages["pages/: one screen per area (Home, Giving, Health, Car, Settings)"]
         comps["components/: shared UI (tables, charts, forms)"]
-        importers["importers/: browser-side readers (appleHealth worker, mileage spreadsheet)"]
+        importers["importers/: browser-side readers (mileage spreadsheet)"]
         client["api/client.ts: typed fetch calls, the only place that talks to the API"]
         demo["demo/demoApi.ts: same interface as client.ts, but seeded fake data in the browser"]
         sw["sw.js: caches the app shell only, never API data"]
@@ -72,7 +72,7 @@ flowchart TD
         handlers["handlers/: HTTP entry points (odometer, mileage, giving, health)"]
         guard["auth/ownerGuard.ts: validates the Access token, checks the owner identity, fails closed, no bypass"]
         reqguard["auth/requestGuard.ts: requires the custom header on non-GET calls"]
-        services["services/: business rules (mileageService, givingService, workoutService)"]
+        services["services/: business rules (mileageService, givingService)"]
         repos["repositories/: all SQL queries, one file per table group"]
         db["db/connection.ts: Postgres connection, app role"]
         log["telemetry/logger.ts: structured logging with a redaction filter"]
@@ -117,14 +117,14 @@ flowchart TD
 | Layer | Job | Must not |
 |---|---|---|
 | `pages/`, `components/` | Draw screens, hold UI state | Call `fetch` directly |
-| `importers/` | Read big or untrusted files in the browser (Apple Health, mileage spreadsheet) and output validated rows | Send the file anywhere |
+| `importers/` | Read big or untrusted files in the browser (mileage spreadsheet) and output validated rows | Send the file anywhere |
 | `api/client.ts` | Single doorway from the UI to the API | Contain business rules |
 | `demo/demoApi.ts` | Stand-in for `client.ts` with fake data | Ever call the real API |
 | `shared/schemas` | One definition of every request and response | Import from `web` or `api` |
 | `handlers/` | Parse and validate the request, check the owner, call a service, shape the response | Contain SQL or business rules |
 | `auth/ownerGuard.ts` | Reject anyone who is not the owner | Trust the edge check alone, or read an environment flag |
 | `auth/requestGuard.ts` | Reject non-GET requests without the custom header | Contain any identity logic |
-| `services/` | The rules: mileage weeks, giving totals, workout streaks, validation | Know about HTTP or SQL |
+| `services/` | The rules: mileage weeks, giving totals, validation | Know about HTTP or SQL |
 | `repositories/` | The only code that talks to SQL | Contain business rules |
 | `telemetry/logger.ts` | One logging door, strips personal data | Log health values, odometer values, or gift amounts |
 | `pnpm migrate` (`api/src/db/migrate-cli.ts`, runner in `api/src/db/`) | Apply SQL migrations with the admin role (`DATABASE_ADMIN_URL`). `db/` is the only place besides `repositories/` that imports the Postgres driver | Run inside the app |
@@ -234,42 +234,11 @@ sequenceDiagram
     Admin-->>Visitor: tells them by hand (copy-ready message)
 ```
 
-## 4. Sequence: importing from Apple Health (in the browser)
+## 4. Sequence: importing a file (in the browser)
 
-The big file never leaves the phone or computer. A background worker reads workouts from the ZIP, and only those rows are sent.
+The Apple Health import was removed (ADR-0031), so the mileage spreadsheet import is the only one.
 
-```mermaid
-sequenceDiagram
-    actor Owner
-    participant Page as Health import page
-    participant W as importers/appleHealth worker
-    participant Client as api/client.ts
-    participant H as handlers/workouts
-    participant S as workoutService
-    participant R as repositories
-
-    Owner->>Page: Choose export.zip
-    Page->>W: start(file)
-    loop streaming
-        W->>W: unzip a chunk, read XML, keep Workout elements only
-        W-->>Page: progress
-    end
-    alt too big for this device
-        W-->>Page: error, suggest importing from a computer
-    else done
-        W-->>Page: workout rows (validated by shared schema)
-        Page->>Client: commitWorkouts(rows)
-        Client->>H: POST /api/workouts/import
-        H->>H: owner, header, schema, row cap
-        H->>S: import(rows)
-        S->>R: insert rows not already present (start time, type, duration)
-        R-->>S: counts
-        H-->>Page: imported N, skipped M
-    end
-    Note over Page,W: The ZIP and XML are never uploaded or stored.
-```
-
-The mileage spreadsheet import (MIL-04) follows the same shape: the browser reads the file, shows a preview, and sends only validated readings to the API.
+The mileage spreadsheet import (MIL-04) works like this: the browser reads the file, shows a preview, and sends only validated readings to the API.
 
 ## 5. Flow: from change to production
 
@@ -318,15 +287,6 @@ erDiagram
         bigint user_id FK
         date entry_date "one per person per day"
         numeric pounds
-    }
-    workouts {
-        bigint id PK
-        bigint user_id FK
-        date workout_date
-        text workout_type
-        int minutes "or reps"
-        int reps
-        text source "manual or apple_watch"
     }
     regular_gifts {
         bigint id PK
@@ -377,7 +337,6 @@ erDiagram
     }
     users ||--o{ odometer_readings : has
     users ||--o{ weight_entries : has
-    users ||--o{ workouts : has
     users ||--o{ regular_gifts : has
     users ||--o{ special_contributions : has
     users ||--o{ service_places : has
@@ -388,7 +347,7 @@ erDiagram
     maintenance_records ||--o{ maintenance_documents : "has files"
 ```
 
-Weight is unique per person per day and a place name is unique per person ignoring letter case (the old single-person versions of these rules go in SET-04 part 3). A timed workout has `minutes` and no `reps`; a counted one (pushups) has `reps` and no `minutes`, and the database requires one or the other. Money is `numeric(12,2)` in the database and integer cents in code (ADR-0007).
+Weight is unique per person per day and a place name is unique per person ignoring letter case (the old single-person versions of these rules go in SET-04 part 3). Money is `numeric(12,2)` in the database and integer cents in code (ADR-0007).
 
 ## 7. Tool comparison: which diagramming tool?
 

@@ -326,32 +326,32 @@ AC-HLT-01.1
 AC-HLT-01.2
 AC-HLT-01.3
 AC-HLT-01.4
-AC-HLT-02.1
-AC-HLT-02.2
-AC-HLT-02.3
-AC-HLT-02.4
-AC-HLT-03.1
-AC-HLT-03.2
-AC-HLT-03.3
-AC-HLT-03.4
-AC-HLT-03.5
-AC-HLT-03.6
-AC-HLT-03.7
-AC-HLT-04.1
-AC-HLT-04.2
-AC-HLT-04.3
-AC-HLT-05.1
-AC-HLT-05.2
-AC-HLT-05.3
-AC-HLT-05.4
-AC-HLT-05.5
-AC-HLT-05.6
-AC-HLT-05.7
-AC-HLT-06.1
-AC-HLT-06.2
-AC-HLT-06.3
-AC-HLT-06.4
-AC-HLT-06.5
+AC-HLT-02.1 retired
+AC-HLT-02.2 retired
+AC-HLT-02.3 retired
+AC-HLT-02.4 retired
+AC-HLT-03.1 retired
+AC-HLT-03.2 retired
+AC-HLT-03.3 retired
+AC-HLT-03.4 retired
+AC-HLT-03.5 retired
+AC-HLT-03.6 retired
+AC-HLT-03.7 retired
+AC-HLT-04.1 retired
+AC-HLT-04.2 retired
+AC-HLT-04.3 retired
+AC-HLT-05.1 retired
+AC-HLT-05.2 retired
+AC-HLT-05.3 retired
+AC-HLT-05.4 retired
+AC-HLT-05.5 retired
+AC-HLT-05.6 retired
+AC-HLT-05.7 retired
+AC-HLT-06.1 retired
+AC-HLT-06.2 retired
+AC-HLT-06.3 retired
+AC-HLT-06.4 retired
+AC-HLT-06.5 retired
 AC-DSH-01.1
 AC-DSH-01.2
 AC-DSH-01.3
@@ -441,7 +441,7 @@ AC-SET-10.6
 AC-SET-10.7
 AC-SET-10.8
 AC-SET-10.9
-AC-SET-10.10
+AC-SET-10.10 retired
 AC-SET-10.11
 AC-SET-10.12
 AC-SET-10.13
