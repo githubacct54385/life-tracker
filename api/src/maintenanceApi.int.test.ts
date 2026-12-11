@@ -9,12 +9,10 @@ import { connectFreshAppDatabase, disconnectAppDatabase } from "./repositories/o
 import { createGiftService } from "./services/giftService.js";
 import { createMaintenanceService } from "./services/maintenanceService.js";
 import { createOdometerService } from "./services/odometerService.js";
-import { createWeightService } from "./services/weightService.js";
 import { createLogger } from "./telemetry/logger.js";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens.js";
 import { fakeGiftRepo } from "./testing/fakeGiftRepository.js";
 import { fakeRepo } from "./testing/fakeOdometerRepository.js";
-import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
 import { peopleService } from "./services/peopleService.js";
 
 const server = inject("postgres");
@@ -36,7 +34,6 @@ describe.skipIf(!server)("/api/maintenance (real Postgres)", () => {
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(fakeGiftRepo()),
-      weight: createWeightService(fakeWeightRepo()),
       maintenance: createMaintenanceService(maintenanceRepository, { now: () => new Date("2026-11-13T12:00:00Z") }),
       people: peopleService, keys: issuer.keys,
     });

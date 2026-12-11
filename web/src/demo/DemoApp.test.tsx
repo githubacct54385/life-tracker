@@ -19,17 +19,16 @@ describe("demo mode", () => {
     render(<DemoApp />);
     expect(screen.getAllByRole("status")[0]!.textContent).toContain("Demo, fake data. Nothing here can be changed.");
     expect(screen.getByRole("link", { name: "Request access" }).getAttribute("href")).toBe("/request-access");
-    await userEvent.click(await screen.findByRole("link", { name: "Health" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Car" }));
     expect(screen.getByText(/Demo, fake data/)).toBeTruthy();
   });
 
-  it("[AC-SET-10.15] offers exactly Home, Giving, Health and Car, with the app's own screens under /demo", async () => {
+  it("[AC-SET-10.15] offers exactly Home, Giving and Car, with the app's own screens under /demo", async () => {
     render(<DemoApp />);
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(Array.from(nav.querySelectorAll("a")).map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
       ["Home", "/demo"],
       ["Giving", "/demo/giving"],
-      ["Health", "/demo/health"],
       ["Car", "/demo/car"],
     ]);
   });
@@ -62,14 +61,13 @@ describe("demo mode", () => {
     render(<DemoApp />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("link", { name: "Giving" }));
-    await user.click(await screen.findByRole("link", { name: "Health" }));
     await user.click(await screen.findByRole("link", { name: "Car" }));
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("[AC-DEM-01.1] only /demo and paths under it are demo paths", () => {
     expect(isDemoPath("/demo")).toBe(true);
-    expect(isDemoPath("/demo/health")).toBe(true);
+    expect(isDemoPath("/demo/car")).toBe(true);
     expect(isDemoPath("/")).toBe(false);
     expect(isDemoPath("/demonstration")).toBe(false);
     expect(isDemoPath("/api/demo")).toBe(false);

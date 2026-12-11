@@ -1,8 +1,6 @@
 import { createMaintenanceService } from "./services/maintenanceService.js";
 import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
 // The gift endpoints with an in-memory repository, so they run without Docker (the same cases run against Postgres in giftsApi.int.test.ts).
-import { createWeightService } from "./services/weightService";
-import { fakeWeightRepo } from "./testing/fakeWeightRepository";
 import { REQUEST_GUARD_HEADER, REQUEST_GUARD_VALUE } from "@life-tracker/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "./app";
@@ -27,7 +25,7 @@ describe("/api/gifts", () => {
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(fakeGiftRepo()),
-      weight: createWeightService(fakeWeightRepo()), maintenance: createMaintenanceService(fakeMaintenanceRepo()),
+      maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       people: fakePeople(), keys: issuer.keys,
     });
     call = async (method, url, body, token = ownerToken, guard = true) => {
@@ -87,7 +85,7 @@ describe("/api/gifts/special", () => {
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(fakeGiftRepo([gift])),
-      weight: createWeightService(fakeWeightRepo()), maintenance: createMaintenanceService(fakeMaintenanceRepo()),
+      maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       people: fakePeople(), keys: issuer.keys,
     });
     call = async (method, url, body, token = ownerToken, guard = true) => {

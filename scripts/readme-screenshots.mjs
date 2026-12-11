@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Takes the README's screenshots (OPS-06): Home, Car and Health at phone and desktop width, from sample data only.
+// Takes the README's screenshots (OPS-06): Home, Car and Giving at phone and desktop width, from sample data only.
 //
 //   pnpm readme-screenshots              (needs E2E_ADMIN_DATABASE_URL, a local Postgres named lt_e2e, the same as the browser tests)
 //   pnpm readme-screenshots --dry-run    (writes the images to web/test-results/readme-screenshots and uploads nothing)

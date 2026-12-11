@@ -10,8 +10,8 @@
       "path": "/demo/car"
     },
     {
-      "name": "Demo Health",
-      "path": "/demo/health"
+      "name": "Demo Giving",
+      "path": "/demo/giving"
     }
   ],
   "runs": 3,

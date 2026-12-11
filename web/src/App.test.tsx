@@ -45,7 +45,7 @@ describe("app shell navigation", () => {
   it("[AC-FND-04.1] below 640 px navigation is a bottom tab bar with Settings inside More", async () => {
     const nav = await open(360);
     expect(nav.dataset.nav).toBe("tabs");
-    expect(labels(nav)).toEqual(["Home", "Giving", "Health", "Car", "More"]);
+    expect(labels(nav)).toEqual(["Home", "Giving", "Groceries", "Car", "More"]);
     await userEvent.click(within(nav).getByRole("link", { name: "More" }));
     expect(screen.getByRole("heading", { name: "More" })).toBeTruthy();
     await userEvent.click(screen.getByRole("link", { name: "Settings" }));
@@ -65,7 +65,7 @@ describe("app shell navigation", () => {
     for (const width of [640, 768, 1023]) {
       const nav = await open(width);
       expect(nav.dataset.nav).toBe("rail");
-      expect(labels(nav)).toEqual(["Home", "Giving", "Health", "Car", "More"]);
+      expect(labels(nav)).toEqual(["Home", "Giving", "Groceries", "Car", "More"]);
       cleanup();
     }
   });
@@ -74,13 +74,13 @@ describe("app shell navigation", () => {
     for (const width of [1024, 1280]) {
       const nav = await open(width);
       expect(nav.dataset.nav).toBe("sidebar");
-      expect(labels(nav)).toEqual(["Home", "Giving", "Health", "Car", "More"]);
+      expect(labels(nav)).toEqual(["Home", "Giving", "Groceries", "Car", "More"]);
       cleanup();
     }
     const nav = await open(1280);
-    await userEvent.click(within(nav).getByRole("link", { name: "Health" }));
-    expect(screen.getByRole("heading", { name: "Health" })).toBeTruthy();
-    expect(within(nav).getByRole("link", { name: "Health" }).getAttribute("aria-current")).toBe("page");
+    await userEvent.click(within(nav).getByRole("link", { name: "Groceries" }));
+    expect(screen.getByRole("heading", { name: "Groceries" })).toBeTruthy();
+    expect(within(nav).getByRole("link", { name: "Groceries" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("[AC-FND-04.3] there is no Money destination at any width", async () => {
@@ -91,22 +91,22 @@ describe("app shell navigation", () => {
     }
   });
 
-  it("[AC-GRO-01.9] More has a Groceries entry that opens the list, and the tab bar still has five tabs", async () => {
+  it("[AC-GRO-01.9] Groceries has its own tab that opens the list, and More stays unhighlighted there", async () => {
     const nav = await open(360);
-    await userEvent.click(within(nav).getByRole("link", { name: "More" }));
-    await userEvent.click(screen.getByRole("link", { name: "Groceries" }));
+    await userEvent.click(within(nav).getByRole("link", { name: "Groceries" }));
     expect(screen.getByRole("heading", { name: "Groceries" })).toBeTruthy();
-    expect(labels(nav)).toEqual(["Home", "Giving", "Health", "Car", "More"]);
-    expect(within(nav).getByRole("link", { name: "More" }).getAttribute("aria-current")).toBe("page");
+    expect(labels(nav)).toEqual(["Home", "Giving", "Groceries", "Car", "More"]);
+    expect(within(nav).getByRole("link", { name: "Groceries" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav).getByRole("link", { name: "More" }).getAttribute("aria-current")).toBeNull();
   });
 
-  it("[AC-FND-04.1][AC-FND-04.3] the menu has the same five entries at every width, and More opens its page with Settings, Groceries and Homework", async () => {
+  it("[AC-FND-04.1][AC-FND-04.3] the menu has the same five entries at every width, and More opens its page with Homework and Settings", async () => {
     for (const width of [360, 768, 1280]) {
       const nav = await open(width);
-      expect(labels(nav), `${width}px`).toEqual(["Home", "Giving", "Health", "Car", "More"]);
+      expect(labels(nav), `${width}px`).toEqual(["Home", "Giving", "Groceries", "Car", "More"]);
       await userEvent.click(within(nav).getByRole("link", { name: "More" }));
       expect(screen.getByRole("heading", { name: "More" })).toBeTruthy();
-      for (const entry of ["Groceries", "Homework", "Settings"]) expect(screen.getByRole("link", { name: new RegExp(`^${entry}`) }), `${width}px ${entry}`).toBeTruthy();
+      for (const entry of ["Homework", "Settings"]) expect(screen.getByRole("link", { name: new RegExp(`^${entry}`) }), `${width}px ${entry}`).toBeTruthy();
       cleanup();
     }
   });
@@ -124,7 +124,7 @@ describe("app shell navigation", () => {
 
   it("[AC-OPS-13.2] the pages that draw a chart load their code when opened and then show the page", async () => {
     setWidth(1280);
-    for (const [path, heading] of [["/health/weight", "Weight"], ["/car/stats", "Mileage stats"]] as const) {
+    for (const [path, heading] of [["/car/stats", "Mileage stats"]] as const) {
       const { unmount } = render(
         <ApiProvider api={createDemoApi()}>
           <MemoryRouter initialEntries={[path]}>

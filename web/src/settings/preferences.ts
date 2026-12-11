@@ -1,10 +1,8 @@
 // Owner preferences (SET-01). Stored in this browser only, so Settings needs no API call and works in demo mode.
 export type Theme = "light" | "dark" | "system";
-export type WeightUnit = "lb" | "kg";
 export interface Preferences {
   theme: Theme;
   timeZone: string;
-  weightUnit: WeightUnit;
 }
 
 /** Cloudflare Access's own sign-out, which is still the outer door on production and on local builds until the cutover (docs/multi-person-plan.md step 6). */
@@ -36,7 +34,7 @@ export function timeZones(current: string): string[] {
 }
 
 export function defaults(): Preferences {
-  return { theme: "system", timeZone: detectTimeZone(), weightUnit: "lb" };
+  return { theme: "system", timeZone: detectTimeZone() };
 }
 
 export function loadPreferences(): Preferences {
@@ -47,7 +45,6 @@ export function loadPreferences(): Preferences {
     return {
       theme: raw.theme === "light" || raw.theme === "dark" || raw.theme === "system" ? raw.theme : base.theme,
       timeZone: typeof raw.timeZone === "string" && raw.timeZone ? raw.timeZone : base.timeZone,
-      weightUnit: raw.weightUnit === "kg" || raw.weightUnit === "lb" ? raw.weightUnit : base.weightUnit,
     };
   } catch {
     return base;

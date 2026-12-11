@@ -8,7 +8,6 @@ import { createGiftService } from "./services/giftService.js";
 import { createGroceryService } from "./services/groceryService.js";
 import { createMaintenanceService } from "./services/maintenanceService.js";
 import { createOdometerService } from "./services/odometerService.js";
-import { createWeightService } from "./services/weightService.js";
 import { r2DocumentStore, withRequestDocuments } from "./repositories/documentStore.js";
 import { DependencyUnavailable, unavailablePartOf } from "./http/unavailable.js";
 import { createLogger } from "./telemetry/logger.js";
@@ -17,7 +16,6 @@ import { fakeBucket, fakeDocumentRepo } from "./testing/fakeDocuments.js";
 import { fakeGiftRepo } from "./testing/fakeGiftRepository.js";
 import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
 import { fakeRepo } from "./testing/fakeOdometerRepository.js";
-import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
 import { fakePeople } from "./testing/fakePeople.js";
 
 let issuer: Awaited<ReturnType<typeof createTestIssuer>>;
@@ -56,7 +54,6 @@ function setup(options: { database?: "up" | "down" | "bug"; bucket?: "up" | "dow
     },
     odometer: createOdometerService(odometerRepo),
     gifts: createGiftService(fakeGiftRepo()),
-    weight: createWeightService(fakeWeightRepo()),
     maintenance: createMaintenanceService(maintenanceRepo, { documents }),
     documents,
     groceries: createGroceryService(groceryRepoFailing),
@@ -126,7 +123,6 @@ describe("a part the Worker depends on is not available (OPS-14)", () => {
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(fakeGiftRepo()),
-      weight: createWeightService(fakeWeightRepo()),
       maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       documents: stub,
       people: fakePeople(),

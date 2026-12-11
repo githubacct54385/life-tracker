@@ -15,7 +15,7 @@ test("[AC-SET-07.1][AC-SET-07.3][AC-SET-07.5][AC-SET-10.2] a signed-out visitor 
   const context = await browser.newContext({ baseURL: APP_URL }); // no Cloudflare Access token: a visitor
   const visitor = await context.newPage();
   // Opening a page of the app while signed out ends up at the login page.
-  await visitor.goto("/health");
+  await visitor.goto("/car");
   await expect(visitor).toHaveURL("/login");
   await expect(visitor.getByRole("heading", { name: "Sign in to your account" })).toBeVisible();
   await expect(visitor.getByRole("navigation")).toHaveCount(0);
@@ -24,19 +24,19 @@ test("[AC-SET-07.1][AC-SET-07.3][AC-SET-07.5][AC-SET-10.2] a signed-out visitor 
   await chooseGoogleAccount(FRIEND);
   await visitor.getByRole("link", { name: "Sign in with Google" }).click();
   await expect(visitor).toHaveURL("/");
-  await visitor.goto("/health/weight");
-  await visitor.getByLabel(/^Weight \(/).fill("172.4");
-  await visitor.getByRole("button", { name: "Save weight" }).click();
-  await expect(visitor.getByRole("status").filter({ hasText: "Saved 172.4 lb" })).toBeVisible();
+  await visitor.goto("/car/log");
+  await visitor.getByLabel("Odometer reading").fill("50000");
+  await visitor.getByRole("button", { name: "Save reading" }).click();
+  await expect(visitor.getByRole("status").filter({ hasText: "Saved 50,000 mi" })).toBeVisible();
   expect((await context.cookies()).map((c) => [c.name, c.httpOnly, c.secure, c.sameSite])).toEqual([["lt_session", true, true, "Lax"]]);
 
   // Sign out ends the session: the app no longer opens, and the login page is where it leads.
   await visitor.goto("/settings");
   await visitor.getByRole("link", { name: "Sign out" }).click();
   await visitor.waitForURL("**/cdn-cgi/access/logout"); // the session is ended first, then the Cloudflare Access sign-out (which is only a page here)
-  await visitor.goto("/health");
+  await visitor.goto("/car");
   await expect(visitor).toHaveURL("/login");
-  expect((await visitor.request.get("/api/weight")).status()).toBe(401);
+  expect((await visitor.request.get("/api/odometer")).status()).toBe(401);
   await context.close();
 });
 
@@ -50,7 +50,7 @@ test("[AC-SET-07.2][AC-SET-07.5] a Google account that was not invited reaches t
   await expect(stranger.getByRole("heading", { name: "No access" })).toBeVisible();
   await expect(stranger.getByText("This Google account does not have access to Life Tracker.")).toBeVisible();
   expect(await context.cookies()).toEqual([]); // no session, and nothing else kept
-  expect((await stranger.request.get("/api/weight")).status()).toBe(401);
+  expect((await stranger.request.get("/api/odometer")).status()).toBe(401);
   expect((await stranger.request.get("/api/admin/people")).status()).toBe(401);
   // The way back works: the same button, and Google (the pretend one) is asked again.
   await expect(stranger.getByRole("link", { name: "Try another account" })).toHaveAttribute("href", "/api/auth/google/start");

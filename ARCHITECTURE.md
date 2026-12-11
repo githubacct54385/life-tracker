@@ -60,7 +60,7 @@ flowchart TD
 
     subgraph web["Frontend: web/src"]
         main["main.tsx: app start, router, service worker"]
-        pages["pages/: one screen per area (Home, Giving, Health, Car, Settings)"]
+        pages["pages/: one screen per area (Home, Giving, Groceries, Homework, Car, Settings)"]
         comps["components/: shared UI (tables, charts, forms)"]
         importers["importers/: browser-side readers (mileage spreadsheet)"]
         client["api/client.ts: typed fetch calls, the only place that talks to the API"]
@@ -69,7 +69,7 @@ flowchart TD
     end
 
     subgraph fn["API: api/src (Worker)"]
-        handlers["handlers/: HTTP entry points (odometer, mileage, giving, health)"]
+        handlers["handlers/: HTTP entry points (odometer, mileage, giving, groceries, homework)"]
         guard["auth/ownerGuard.ts: validates the Access token, checks the owner identity, fails closed, no bypass"]
         reqguard["auth/requestGuard.ts: requires the custom header on non-GET calls"]
         services["services/: business rules (mileageService, givingService)"]
@@ -126,7 +126,7 @@ flowchart TD
 | `auth/requestGuard.ts` | Reject non-GET requests without the custom header | Contain any identity logic |
 | `services/` | The rules: mileage weeks, giving totals, validation | Know about HTTP or SQL |
 | `repositories/` | The only code that talks to SQL | Contain business rules |
-| `telemetry/logger.ts` | One logging door, strips personal data | Log health values, odometer values, or gift amounts |
+| `telemetry/logger.ts` | One logging door, strips personal data | Log odometer values, or gift amounts |
 | `pnpm migrate` (`api/src/db/migrate-cli.ts`, runner in `api/src/db/`) | Apply SQL migrations with the admin role (`DATABASE_ADMIN_URL`). `db/` is the only place besides `repositories/` that imports the Postgres driver | Run inside the app |
 
 A dependency check (dependency-cruiser) enforces these arrows in CI (AC-FND-03.6): handlers may not skip to repositories or `db`, services may not import `db`, only `repositories/` may use `db/`, and `db/` imports nothing above it. An ESLint rule rejects SQL text outside `repositories/`, `db/`, and tests (AC-FND-03.3; write SQL keywords in UPPER CASE so the rule can see them).
@@ -282,12 +282,6 @@ erDiagram
         date reading_date
         int miles
     }
-    weight_entries {
-        bigint id PK
-        bigint user_id FK
-        date entry_date "one per person per day"
-        numeric pounds
-    }
     regular_gifts {
         bigint id PK
         bigint user_id FK
@@ -336,7 +330,6 @@ erDiagram
         boolean found
     }
     users ||--o{ odometer_readings : has
-    users ||--o{ weight_entries : has
     users ||--o{ regular_gifts : has
     users ||--o{ special_contributions : has
     users ||--o{ service_places : has
@@ -347,7 +340,7 @@ erDiagram
     maintenance_records ||--o{ maintenance_documents : "has files"
 ```
 
-Weight is unique per person per day and a place name is unique per person ignoring letter case (the old single-person versions of these rules go in SET-04 part 3). Money is `numeric(12,2)` in the database and integer cents in code (ADR-0007).
+A place name is unique per person ignoring letter case (the old single-person versions of these rules go in SET-04 part 3). Money is `numeric(12,2)` in the database and integer cents in code (ADR-0007).
 
 ## 7. Tool comparison: which diagramming tool?
 

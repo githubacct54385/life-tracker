@@ -322,10 +322,10 @@ AC-GIV-04.3
 AC-GIV-04.4
 AC-GIV-04.5
 AC-GIV-04.6
-AC-HLT-01.1
-AC-HLT-01.2
-AC-HLT-01.3
-AC-HLT-01.4
+AC-HLT-01.1 retired
+AC-HLT-01.2 retired
+AC-HLT-01.3 retired
+AC-HLT-01.4 retired
 AC-HLT-02.1 retired
 AC-HLT-02.2 retired
 AC-HLT-02.3 retired

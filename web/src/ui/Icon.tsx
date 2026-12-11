@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 const PATHS = {
   home: <path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6" />,
   giving: <path d="M12 21s-7-4.6-9.3-9.1C1 8.5 3 5 6.5 5c2.1 0 3.9 1.2 5.5 3 1.6-1.8 3.4-3 5.5-3C21 5 23 8.5 21.3 11.9 19 16.4 12 21 12 21z" />,
-  health: <path d="M3 12h4l3-8 4 16 3-8h4" />,
   car: (
     <>
       <path d="M4 17v-4l2-5h12l2 5v4M4 17h16M3 13h18" />
@@ -17,12 +16,6 @@ const PATHS = {
       <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
       <circle cx="15" cy="7" r="2" />
       <circle cx="9" cy="17" r="2" />
-    </>
-  ),
-  scale: (
-    <>
-      <rect x="3" y="3" width="18" height="18" rx="3" />
-      <path d="M8 10a4 4 0 0 1 8 0M12 10l1.8-2" />
     </>
   ),
   gauge: <path d="M4 18a8 8 0 1 1 16 0M12 18l4-5" />,

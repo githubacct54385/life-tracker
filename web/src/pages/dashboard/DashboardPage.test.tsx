@@ -9,7 +9,7 @@ import { DashboardPage } from "./DashboardPage";
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
-// Synthetic data only. The demo has weights from Nov 4 to Nov 17 (the newest 173.6 lb), odometer readings every Friday up to
+// Synthetic data only. The demo has odometer readings every Friday up to
 // Nov 6 (48,402, after 48,190), and regular gifts and two special contributions.
 function open(api: Api = createDemoApi(), today = "2026-11-18") {
   render(
@@ -24,19 +24,6 @@ function open(api: Api = createDemoApi(), today = "2026-11-18") {
 const tile = (name: string) => screen.findByRole("region", { name });
 
 describe("Dashboard", () => {
-  it("[AC-DSH-01.1] shows the latest weight with its trend and how it moved over the last week", async () => {
-    open();
-    const weight = await tile("Weight");
-    expect(await within(weight).findByText("173.6 lb")).toBeTruthy();
-    expect(within(weight).getByText(/7-day trend 174\.2 lb\. Down 1\.3 lb over the last week\./)).toBeTruthy();
-  });
-
-  it("[AC-DSH-01.1] shows the weight in kilograms when the setting says so", async () => {
-    localStorage.setItem("life-tracker.preferences", JSON.stringify({ theme: "system", timeZone: "UTC", weightUnit: "kg" }));
-    open();
-    expect(await within(await tile("Weight")).findByText("78.7 kg")).toBeTruthy();
-  });
-
   it("[AC-DSH-01.1] shows last week's miles, with the week it ended", async () => {
     open();
     const miles = await tile("Last week's miles");
@@ -53,20 +40,18 @@ describe("Dashboard", () => {
 
   it("[AC-DSH-01.1] each tile says what to do when there is nothing yet", async () => {
     const api = createDemoApi();
-    for (const e of (await api.listWeights()).entries) await api.deleteWeight(e.id);
     for (const r of (await api.listAllReadings()).readings.slice(1)) await api.deleteReading(r.id);
     open(api);
-    expect(await within(await tile("Weight")).findByText(/No weights yet\. Add today/)).toBeTruthy();
     expect(await within(await tile("Last week's miles")).findByText(/Needs two weekly readings/)).toBeTruthy();
   });
 
   it("[AC-DSH-01.1] one tile failing does not stop the others", async () => {
     const api = createDemoApi();
-    api.listWeights = async () => {
+    api.listAllReadings = async () => {
       throw new Error("down");
     };
     open(api);
-    expect(await within(await tile("Weight")).findByText(/Could not load this/)).toBeTruthy();
+    expect(await within(await tile("Last week's miles")).findByText(/Could not load this/)).toBeTruthy();
     expect(await within(await tile("Giving this year")).findByText("$850.00")).toBeTruthy();
   });
 
@@ -103,12 +88,11 @@ describe("Dashboard", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("[AC-DSH-01.3] offers quick actions to add weight, log the odometer, add giving and open the grocery list", async () => {
+  it("[AC-DSH-01.3] offers quick actions to log the odometer, add giving and open the grocery list", async () => {
     open();
     const actions = await screen.findByRole("region", { name: "Quick actions" });
     const links = within(actions).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")]);
     expect(links).toEqual([
-      ["Add weight", "/health/weight"],
       ["Log odometer", "/car/log"],
       ["Add giving", "/giving/log"],
       ["Grocery list", "/groceries"],
@@ -117,8 +101,8 @@ describe("Dashboard", () => {
 
   it("[AC-DSH-01.4] lays the tiles and the actions out in one column by default and two columns from tablet width", async () => {
     open();
-    const weight = await tile("Weight");
-    const grid = weight.parentElement!;
+    const miles = await tile("Last week's miles");
+    const grid = miles.parentElement!;
     expect(grid.className).toContain("grid-cols-1");
     expect(grid.className).toContain("sm:grid-cols-2");
     const actions = (await screen.findByRole("region", { name: "Quick actions" })).querySelector("div")!;
@@ -141,8 +125,7 @@ describe("Dashboard", () => {
     const api = createDemoApi();
     await api.clearGroceries();
     open(api);
-    await tile("Weight");
-    expect(await within(await tile("Weight")).findByText("173.6 lb")).toBeTruthy();
+    expect(await within(await tile("Giving this year")).findByText("$850.00")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Groceries" })).toBeNull();
   });
 
@@ -163,18 +146,18 @@ describe("Dashboard", () => {
 
   it("[AC-HWK-01.1] hides the Homework card when there are no plans or the plans cannot be loaded", async () => {
     open({ ...createDemoApi(), listHomeworkPlans: async () => ({ plans: [] }) } as Api);
-    expect(await within(await tile("Weight")).findByText("173.6 lb")).toBeTruthy();
+    expect(await within(await tile("Giving this year")).findByText("$850.00")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Homework" })).toBeNull();
     cleanup();
     open({ ...createDemoApi(), listHomeworkPlans: () => Promise.reject(new Error("down")) } as Api);
-    expect(await within(await tile("Weight")).findByText("173.6 lb")).toBeTruthy();
+    expect(await within(await tile("Giving this year")).findByText("$850.00")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Homework" })).toBeNull();
   });
 
   it("[AC-GRO-01.9] hides the Groceries card when the list cannot be loaded, and the other tiles still show", async () => {
     const api = { ...createDemoApi(), listGroceries: () => Promise.reject(new Error("down")) } as Api;
     open(api);
-    expect(await within(await tile("Weight")).findByText("173.6 lb")).toBeTruthy();
+    expect(await within(await tile("Giving this year")).findByText("$850.00")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Groceries" })).toBeNull();
   });
 });

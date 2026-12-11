@@ -1,4 +1,4 @@
-import type { AddTaskRequest, CopyPlanRequest, CreatePlanRequest, HomeworkMark, HomeworkPlan, HomeworkTask, MarkRequest, PlanDetail, PlanListResponse, CancelInviteResult, SaveSettingsRequest, Settings, AccessChangeResult, AccessForm, AccessRequestDecision, AdminAccessRequestsResponse, RequestAccessResult, DeleteDataResult, DeleteMyDataResult, AddGroceryRequest, AdminPeopleResponse, InvitePersonResult, MeResponse, AvailabilityResponse, DocumentListResponse, EditGroceryRequest, GroceryItem, GroceryListResponse, MaintenanceDocument, MaintenanceListResponse, MaintenanceRecord, PlaceListResponse, SaveMaintenanceRequest, SaveServiceIntervalRequest, ServiceInterval, ServiceIntervalListResponse, ServicePlace, GiftListResponse, GiftRecord, HealthResponse, ImportMileageResult, ImportRow, ReadingListResponse, SaveGiftRequest, SaveReadingResult, SaveSpecialContributionRequest, SpecialContributionListResponse, SpecialContributionRecord, SaveWeightResult, WeightEntryRecord, WeightListResponse } from "@life-tracker/shared";
+import type { AddTaskRequest, CopyPlanRequest, CreatePlanRequest, HomeworkMark, HomeworkPlan, HomeworkTask, MarkRequest, PlanDetail, PlanListResponse, CancelInviteResult, SaveSettingsRequest, Settings, AccessChangeResult, AccessForm, AccessRequestDecision, AdminAccessRequestsResponse, RequestAccessResult, DeleteDataResult, DeleteMyDataResult, AddGroceryRequest, AdminPeopleResponse, InvitePersonResult, MeResponse, AvailabilityResponse, DocumentListResponse, EditGroceryRequest, GroceryItem, GroceryListResponse, MaintenanceDocument, MaintenanceListResponse, MaintenanceRecord, PlaceListResponse, SaveMaintenanceRequest, SaveServiceIntervalRequest, ServiceInterval, ServiceIntervalListResponse, ServicePlace, GiftListResponse, GiftRecord, HealthResponse, ImportMileageResult, ImportRow, ReadingListResponse, SaveGiftRequest, SaveReadingResult, SaveSpecialContributionRequest, SpecialContributionListResponse, SpecialContributionRecord } from "@life-tracker/shared";
 
 /** What happens to an uploaded document (MIL-07). The server decides; nothing is stored unless the status is "saved". */
 export type UploadDocumentResult = { status: "saved"; document: MaintenanceDocument } | { status: "too_large" | "unsupported_type" | "limit_reached" | "too_much" | "not_found" };
@@ -52,14 +52,6 @@ export interface Api {
   deleteSpecialContribution(id: number): Promise<void>;
   /** Adds readings parsed from the owner's spreadsheet (MIL-04). Rows already stored are skipped, so importing twice adds nothing. */
   importReadings(rows: ImportRow[]): Promise<ImportMileageResult>;
-  /** Weight entries, newest first (HLT-01). Stored in pounds. */
-  listWeights(): Promise<WeightListResponse>;
-  /** Saves today's weight in pounds. When today already has one, it is not saved unless `replace` is true (AC-HLT-01.3). */
-  logWeight(pounds: number, replace?: boolean): Promise<SaveWeightResult>;
-  /** Changes an entry's value and keeps its date. */
-  editWeight(id: number, pounds: number): Promise<WeightEntryRecord>;
-  /** Removes an entry for good. */
-  deleteWeight(id: number): Promise<void>;
   /** The person's grocery list, in the order it was written (GRO-01). */
   listGroceries(): Promise<GroceryListResponse>;
   /** Adds an item. The caller chooses its id (a UUID), so sending the same request twice makes one item. Without a section the server guesses one from the name. */
@@ -108,9 +100,9 @@ export interface Api {
   /** How often each type of service is due (MIL-09). A type with no interval is never shown as due. */
   /** Ends this person's sign-in session (SET-07). Harmless when there is none, for example while Cloudflare Access is the only way in. */
   signOut(): Promise<void>;
-  /** The person's settings that follow them between devices: time zone and weight unit (SET-08). A value never saved is null. */
+  /** The person's settings that follow them between devices: time zone (SET-08). A value never saved is null. */
   getSettings(): Promise<Settings>;
-  /** Saves the time zone and/or weight unit, keeping a value that is left out, and returns both. */
+  /** Saves the time zone and returns the saved settings. */
   saveSettings(patch: SaveSettingsRequest): Promise<Settings>;
   /** Whether anyone is signed in. A signed-out answer is a plain "no", never a redirect to the login page, so the homepage can use it (SET-10). */
   checkSignedIn(): Promise<boolean>;

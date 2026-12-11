@@ -4,17 +4,17 @@ Status: planning, with foundation code in place. Technical choices are recorded 
 
 ## 1. Purpose
 
-A web app (installable on a phone) for tracking health, mileage, and charitable giving. The owner uses it, and can invite a few other people, each with their own private data. It is also a public portfolio project. The code is public. Each person's data is private to them, and sign-in is by invitation only (ADR-0026).
+A web app (installable on a phone) for tracking mileage, charitable giving, groceries and homework. The owner uses it, and can invite a few other people, each with their own private data. It is also a public portfolio project. The code is public. Each person's data is private to them, and sign-in is by invitation only (ADR-0026).
 
 ## 2. Goals
 
 - Track weekly mileage, with graphs, from a quick odometer entry and an imported spreadsheet history.
 - Track charitable giving by month, including special contributions.
-- Track weight. Workouts are not tracked here: they live in a separate app (removed from Life Tracker in 2026-12).
+- Health is not tracked here. Weight and workouts were removed from Life Tracker in 2026-12 (ADR-0031, ADR-0032).
 - Be fast and pleasant on a phone, installed as a PWA.
 - Cost roughly $0 to $2 per month to run.
 - Look professional enough to show in a portfolio.
-- Be secure enough for real health and giving data.
+- Be secure enough for real mileage and giving data.
 - Show good engineering practice: protected `main`, pull requests, automated tests on a test pyramid, and a manual, approved release.
 
 ## 3. Non-goals
@@ -46,7 +46,7 @@ A web app (installable on a phone) for tracking health, mileage, and charitable 
 - **The app owns the list of people** (a `users` table, roles admin and user, status active or removed). Access is by invitation: an admin types a Google email on the Admin page, or approves a request made from the public homepage. The owner never needs the Cloudflare dashboard.
 - **Sessions.** A signed, `HttpOnly` cookie. The person's row is checked on every request, so removing access blocks the very next request.
 - **Roles.** An admin cannot delete their own data or another admin's data from the Admin page. A person can delete their own data (not an admin, in version 1).
-- **Privacy rule.** The Admin page shows email, role, status, joined date and last sign-in. It never shows another person's health, mileage, giving or documents. See [docs/privacy.md](docs/privacy.md).
+- **Privacy rule.** The Admin page shows email, role, status, joined date and last sign-in. It never shows another person's mileage, giving or documents. See [docs/privacy.md](docs/privacy.md).
 - **Until SET-07 ships, and always on staging,** Cloudflare Access sits in front and the API still checks the signed token against the owner setting (ADR-0006, ADR-0021).
 - Owner identity and secrets live in app settings and Worker secrets, not in the repo.
 - There is no test-only bypass in the auth code (ADR-0006).
@@ -59,31 +59,22 @@ Priority: **MVP** = first release, **Next** = soon after, **Later** = nice to ha
 
 Out of scope as of 2026-11-10 (ADR-0021). Transaction tracking, accounts, categories and rules, bank file import, spending summaries, and the related "Next" and "Later" ideas live in a separate private repository. Nothing financial is stored in this app. This section number is kept so other references stay stable. The retired stories are FIN-01 to FIN-09 in Linear (canceled); their criterion IDs are marked retired in [docs/ac-ids.txt](docs/ac-ids.txt).
 
-### 6.2 Health
+### 6.2 Health (removed)
 
-| Feature | Priority |
-|---|---|
-| Log weight (a value; it is dated when saved, with no date to enter), with a trend line and moving average. Pounds or kilograms. | MVP |
-| Goal: target weight | Next |
-| Optional daily check-in: mood (1 to 5) and hours slept | Next |
-| Correlation view (for example, mood vs. sleep vs. miles driven). mood, sleep and miles are not built; workouts are no longer tracked in this app | Later |
-
-Notes:
-- Workouts and the Apple Health import were removed on 2026-12 because the owner tracks workouts in a separate app. All workout data was deleted by migration 0026. See ADR-0031.
-- Sleep without a watch: log bedtime and wake time by hand, which takes about 10 seconds. Mood and sleep only pay off if logged consistently, so they stay optional and are not in the first release.
+Out of scope as of 2026-12 (ADR-0032). Weight tracking, the Health page and its weight unit setting were removed, after workouts and the Apple Health import (ADR-0031). All weight data was deleted by migration 0027. The ideas that depended on health data (target weight, mood and sleep check-ins, the health correlation view, a growth log, health extras) are dropped. This section number is kept so other references stay valid.
 
 ### 6.3 Dashboard (home)
 
-- One phone-sized screen with the latest weight and trend, last week's miles, and year-to-date giving.
-- A **This week** card on top (DSH-02): miles, weight change and giving, each compared with the week before in words, each linking to its page. Weeks run Friday to Thursday on this card (ADR-0008), and a figure with no data in the week says "No data" instead of showing a zero.
-- Quick actions: add weight, log odometer, add giving.
+- One phone-sized screen with last week's miles and year-to-date giving, plus the Groceries and Homework cards.
+- A **This week** card on top (DSH-02): miles and giving, each compared with the week before in words, each linking to its page. Weeks run Friday to Thursday on this card (ADR-0008), and a figure with no data in the week says "No data" instead of showing a zero.
+- Quick actions: log odometer, add giving.
 
 ### 6.4 Settings and data control
 
 | Feature | Priority |
 |---|---|
 | Sign out | MVP |
-| Owner time zone and weight unit | MVP |
+| Owner time zone | MVP |
 | Export all my data | Next |
 | Delete all my data (a person deletes their own data, SET-09) | MVP for the multi-person work |
 | Light and dark theme | MVP |
@@ -141,7 +132,6 @@ This is the most sensitive module, because it is a child's information. Decided 
 
 | Feature | Priority |
 |---|---|
-| Growth log: height and weight over time, with a chart | Next |
 | Milestones and memories journal (first lost tooth, first bike ride), plus things said | Next |
 | Books read together, and activities or sports being tried | Next |
 | Parent-and-child time log: what we did, how often | Later |
@@ -157,10 +147,9 @@ This is the most sensitive module, because it is a child's information. Decided 
 - **Important dates and documents:** passport, registration, insurance, and warranty expirations, with reminders. Store the date and a note, not the document.
 - **Personal journal and gratitude:** a few lines a day.
 - **Goals and habits:** a general-purpose weekly check-in.
-- **Health extras:** doctor visits, prescriptions, body measurements.
 - **Home maintenance:** furnace filter, smoke detector batteries, and similar recurring chores.
 - **Gift ideas and birthdays.**
-- **Unified timeline and insights:** one searchable feed of everything, plus cross-module views (for example, workouts vs. weight trend).
+- **Unified timeline and insights:** one searchable feed of everything, plus cross-module views.
 
 ### 6.8a Groceries
 
@@ -171,7 +160,7 @@ A shopping list for the store (GRO-01). One list per person, no separate runs, n
 | Add items by name, with an optional quantity and note. Tick an item to mark it found: it moves to a "Found" group, and the screen shows "found X of Y" | MVP |
 | Items are grouped by store section (Produce, Bakery, Meat and fish, Dairy and eggs, Frozen, Pantry, Drinks, Household, Other) from a built-in word list, in the order a person walks the store. Moving an item to another section is tap-and-choose | MVP |
 | Edit or remove an item. "Finish trip" (and "Clear list") deletes the whole list after a confirmation | MVP |
-| A Groceries entry in More, and a Home card with how many items are left, hidden when the list is empty | MVP |
+| A Groceries tab in the main menu, and a Home card with how many items are left, hidden when the list is empty | MVP |
 | Use the list in a shop with no signal, and sync when back online (GRO-02, ADR-0027) | MVP |
 | Duplicate check, units for quantities, share the list as text, your own walking order, recipes to list, drag and drop between sections | Later |
 | Share one live list with another person. Needs an ADR first, because people never share data (section 5) | Later |
@@ -185,7 +174,7 @@ A plan with daily tasks for a child's homework packet, marked by the parent on t
 | Make a plan: a name, a start date, a due date (up to 366 days) and a weekday pattern. Single dates can be switched off for breaks. Nothing is built in | MVP |
 | Daily tasks per plan (up to 8): a title typed each day, or a choice board of 2 to 12 options where one is picked. Add, rename, reorder and remove (a task with marks is kept) | MVP |
 | The plan page lists every covered day with its tasks, marks today, and lets the parent mark, change or clear each task for each day that has come | MVP |
-| A Homework entry in More and a Home card, the same as Groceries. Not a tab | MVP |
+| A Homework entry in More and a Home card, Not a tab | MVP |
 | Missed days (a past covered day with a task not done), an owed count at the top of the plan, a "made up on" date when a missed day is marked later (on any day, a weekend included), and a warning when the owed days are more than the covered days left before the due date. Past the due date, what is owed shows as overdue. Nothing is moved automatically (HWK-02) | MVP |
 | Copy a plan: a form that starts from today with the old plan's name ("(copy)"), length and weekdays, brings across the tasks and choice options and nothing marked, no breaks, and saves nothing until the parent confirms (HWK-03) | MVP |
 | History: the list shows current plans first and finished plans (due date passed) below, each with days done, made up and owed. Plans are never removed automatically, and a finished plan can be opened and still changed (HWK-03) | MVP |
@@ -197,7 +186,7 @@ A plan with daily tasks for a child's homework packet, marked by the parent on t
 
 - Reachable without login (for example `/demo`), clearly marked "Demo, fake data".
 - Runs entirely in the browser with seeded, synthetic data. It never calls the real API.
-- Shows the full MVP UI: dashboard, mileage, giving, and health.
+- Shows the full MVP UI: dashboard, mileage and giving.
 - The mileage import screen works on a sample file generated in code, so visitors can see the import flow.
 - The grocery list works on made-up items, in the browser only.
 - The demo and the real client share one interface and one contract test suite (ADR-0014).
@@ -205,7 +194,7 @@ A plan with daily tasks for a child's homework packet, marked by the parent on t
 ### 6.10 PWA and mobile
 
 - Installable to the home screen, with a standalone full-screen display.
-- Caches the app shell only, never health, mileage, or giving API responses. The one exception is the grocery list, kept in the browser's IndexedDB so it works with no signal (ADR-0027).
+- Caches the app shell only, never mileage or giving API responses. The one exception is the grocery list, kept in the browser's IndexedDB so it works with no signal (ADR-0027).
 - Bottom tab navigation on mobile.
 - Offline: shows a clear "you're offline" state, no stored private data, except that the grocery list opens from its saved copy and can be changed, with the changes sent when the signal returns (ADR-0027).
 - While the database wakes from idle, the app shows a loading state and retries once (ADR-0021).
@@ -222,7 +211,7 @@ Decision: ship 1 and 2 first (an iPhone Reminder every Friday morning linking to
 
 ### 6.11 Viewports
 
-Three breakpoints: **mobile** (under 640 px, the default, bottom tabs), **tablet** (640 to 1023 px, left icon rail), **desktop** (1024 px and up, left sidebar). Destinations: Home, Giving, Health, Car, More, the same five at every width. Settings, Groceries and Homework are inside More (ADR-0017 as amended by ADR-0021 and ADR-0030). See wireframes-suite.html.
+Three breakpoints: **mobile** (under 640 px, the default, bottom tabs), **tablet** (640 to 1023 px, left icon rail), **desktop** (1024 px and up, left sidebar). Destinations: Home, Giving, Groceries, Car, More, the same five at every width. Settings and Homework are inside More (ADR-0017 as amended by ADR-0021, ADR-0030 and ADR-0032). See wireframes-suite.html.
 
 ## 7. Security, privacy, and delivery requirements
 
@@ -239,7 +228,7 @@ Three breakpoints: **mobile** (under 640 px, the default, bottom tabs), **tablet
 - The server validates everything it receives, including rows sent back by the browser at import commit (mileage).
 - HTTPS only, security headers, and a Content Security Policy.
 - Two database roles: a least-privilege one for the app, and an admin one used only for migrations (ADR-0003 idea, ADR-0021 platform). Encryption at rest and in transit. Neon's free plan has no IP allow-list, so credentials are long and random and live only in secrets.
-- No raw file storage. No health, odometer, or giving values in logs or telemetry.
+- No raw file storage. No odometer or giving values in logs or telemetry.
 - Upload limits on file size and type, enforced in the Worker by `api/src/http/uploadLimits.ts` (SET-03). Plain http is redirected to https by `api/src/http/httpsOnly.ts`.
 - Backups through Neon point-in-time restore (window depends on the plan), plus a documented `pg_dump` export.
 - Usage alerts on Cloudflare and Neon, and free plans only so a limit stops service instead of billing.
@@ -265,7 +254,7 @@ Direction (ADR-0015): calm, modern, and professional, like a fintech or health d
 2. Dashboard
 3. Mileage: odometer entry, weekly list, graphs, spreadsheet import
 4. Giving: gift log, special contributions, history and totals
-5. Health: weight log with trend
+5. Groceries and homework
 6. Settings
 7. Demo-mode banner and entry point
 8. Tablet layout (done, in wireframes-suite.html)
@@ -288,8 +277,8 @@ Answered (see DECISIONS.md): navigation, wireframes, and accent color (forest gr
 2. **Mileage MVP:** odometer entry, Excel import, weekly stats and graphs, cost and backup safeguards. This is a small module and a good first end-to-end test of the whole stack, including the first real release.
 3. **(Removed) Finance MVP:** out of scope, moved to a separate private repository (ADR-0021).
 4. **Giving MVP:** gift log and yearly totals.
-5. **Health MVP:** weight.
-6. **Dashboard and polish:** home screen, theme, accessibility, a read-only demo of Home, Giving, Health and Car (SET-10).
+5. **(Removed) Health MVP:** weight, removed in 2026-12 (ADR-0032).
+6. **Dashboard and polish:** home screen, theme, accessibility, a read-only demo of Home, Giving and Car (SET-10).
 7. **Next features:** fuel and maintenance, Family module, goals, data export and delete.
 
 Scope note: for a portfolio, a few polished modules beat many half-built ones. Everything in 6.8 is optional.

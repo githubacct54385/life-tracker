@@ -7,19 +7,19 @@ What Life Tracker stores about a person, who can see it, and how it is deleted. 
 | About | What | Why |
 |---|---|---|
 | Your account | Your email address (the one on your Google or Microsoft account), your role (admin or user), when you were invited, when you joined, your last sign-in time | To let you in, and so an admin can see who uses the app |
-| Your data | The weights, odometer readings, maintenance records and documents, giving entries, grocery list items, homework plans (a plan name, its dates, its tasks and what you tick off each day, with the date you ticked it, kept as a history until you delete the plan) and settings you enter. Your time zone and weight unit are saved to your account, so they follow you to other devices; the theme stays on each device. Workouts imported from Apple Health keep only their start time, type and length: the export file itself is read on your device and never uploaded | The app's purpose |
+| Your data | The odometer readings, maintenance records and documents, giving entries, grocery list items, homework plans (a plan name, its dates, its tasks and what you tick off each day, with the date you ticked it, kept as a history until you delete the plan) and settings you enter. Your time zone is saved to your account, so it follows you to other devices; the theme stays on each device | The app's purpose |
 | On this device | The grocery list, as this phone last saw it, and any grocery changes not yet sent, so the list works with no signal. Nothing else is kept on the device. Deleted when you sign out, finish the trip or clear the list, or delete your data | ADR-0027 |
 | Documents | Files you attach to a car service, kept in private storage | ADR-0024 |
 | A request for access | The email and optional message (up to 200 characters) you send, until the owner answers or 30 days pass | So the owner can decide |
 | A request for access | If you ask for access from the site: your email and an optional message of up to 200 characters, and when you asked. Only the owner and other admins can see it | So the owner can approve or decline. It is deleted when answered, or after 30 days at most |
 | An admin audit log | Which admin did what and when, by user id. It holds no health data and no email | To see who changed access |
 
-The app stores no password (Google or Microsoft handles sign-in) and no raw uploaded spreadsheets or health exports (AGENTS.md, hard rule 5). Your data never appears in logs or telemetry (hard rule 6).
+The app stores no password (Google or Microsoft handles sign-in) and no raw uploaded spreadsheets (AGENTS.md, hard rule 5). Your data never appears in logs or telemetry (hard rule 6).
 
 ## Who can see it
 
 - **You** see your own data and nobody else's.
-- **An admin** sees the list of people: email, role, status, joined date and last sign-in. An admin cannot open anyone's health, mileage, giving or documents through the app.
+- **An admin** sees the list of people: email, role, status, joined date and last sign-in. An admin cannot open anyone's mileage, giving or documents through the app.
 - **The person who runs the database** can in principle read any table with the database admin login. That login is used only to apply migrations and is held in GitHub and Cloudflare secrets, never in the repository.
 - Nothing is shared with other services except what sign-in and hosting need (Google or Microsoft for sign-in; Cloudflare and Neon for hosting and the database; Resend for a notice emailed to the owner, which holds no message text).
 

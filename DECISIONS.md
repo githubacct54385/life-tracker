@@ -130,7 +130,7 @@ The free SWA plan has no fixed outbound IPs and no managed identity, so the data
 - Dates are plain local calendar dates (SQL `date`). One owner time zone is an app setting, used for "this week", "today", and the due-banner. *(Implemented 2026-11-19: the browser sends the Settings value in the `x-owner-time-zone` header on every request. The API uses it, when it is a real zone, to date a new reading, weight or workout, and falls back to America/Los_Angeles otherwise. It is stored in the browser only, so no table or endpoint was needed.)*
 - Apple Health workouts are stored as a UTC start time plus a local date derived at import with the owner's time zone.
 - Money is `decimal(12,2)` in the database and integer cents in code, converted once at the parser boundary. US dollars only.
-- Weight is stored in one unit (pounds). A setting chooses pounds or kilograms for display and entry.
+- Weight was stored in one unit (pounds), with a setting for pounds or kilograms. *(Weight tracking was removed by ADR-0032.)*
 
 **Why.** It avoids off-by-one-day bugs and floating-point money errors, which are the usual sources of wrong totals.
 
@@ -246,7 +246,7 @@ The commit call receives rows from the browser, so it does not trust them: it va
 - **Desktop (1024 px and up):** a left sidebar with all six destinations. The active group expands to show its pages.
 - **Editing a transaction:** a bottom sheet below 1024 px, including on tablet, and a side panel at 1024 px and up (AC-FIN-05.4).
 - **CSV bank import** is desktop only. No "remind me" shortcut on smaller screens.
-- **Quick actions** on the dashboard: add weight, log odometer everywhere (add workout was removed by ADR-0031). Upload CSV on desktop only.
+- **Quick actions** on the dashboard: log odometer everywhere (add workout was removed by ADR-0031, add weight by ADR-0032). Upload CSV on desktop only.
 - **Accent:** forest green. **Theme:** light, dark, or system (AC-SET-01.3).
 
 **Why.** It keeps the phone bar at the usual maximum of five tabs while giving Giving its own place where there is room. If Giving turns out to be used often on the phone, promoting it to a sixth tab or swapping it with Car is a small change.
@@ -474,14 +474,14 @@ It is built in steps (OPS-08):
 - The button is on each row of "Invitations" next to "Renew invite", with the name "Cancel invite for <address>" so it matches what is on screen. It also works on the sample people in the demo's own memory, and is blocked in the read-only public demo.
 
 **Amendment while building SET-08 per-person settings (2026-12-02).**
-- **Which settings.** The time zone and weight unit follow a person between devices (table `user_settings`, one row per person, null for a value never saved; migration 0020; listed in `PERSON_TABLES`, so deleting a person deletes it). The theme stays on each device, because a phone and a laptop can differ. The weekly workout goal already had its own per-person route.
+- **Which settings.** The time zone follows a person between devices (it was joined by a weight unit until ADR-0032 removed it) (table `user_settings`, one row per person, null for a value never saved; migration 0020; listed in `PERSON_TABLES`, so deleting a person deletes it). The theme stays on each device, because a phone and a laptop can differ. The weekly workout goal already had its own per-person route.
 - **Routes.** `GET` and `PUT /api/me/settings` always act on the signed-in person and name no one else. A save keeps a value that is left out, refuses a time zone that is not a real one and a unit that is not lb or kg, and logs `account.save_settings` with no fields.
 - **Sync.** When the app frame opens for a signed-in person (not in the demo), it fetches the saved settings once. With nothing saved yet, this device's values are saved to the account, so nobody sets anything again. With values saved, they replace this device's, and the screens draw again (the frame remounts) so the unit and zone are right. A value the account lacks is filled from the device. Changing either in Settings also saves it to the account; if that fails, the page says it is saved on this device only. The browser still sends its time zone with every request, now taken from the synced value.
 
 **Amendment while building SET-10 pull request 2, the read-only demo (2026-12-02).**
 - **The demo is the real app.** `DemoApp` renders the app's own routes under `/demo` (router basename) with `createDemoApi({ readOnly: true, rolling: true })`, so the screens cannot drift from the real ones. The menu has only Home, Giving, Health and Car; the other addresses lead back to the demo's Home screen. The mileage import walkthrough and the demo grocery list are dropped, so AC-DEM-02.1 to 02.3 are retired. The demo ribbon stays.
 - **Read-only by the data layer.** Every method of `Api` that writes is in `DEMO_WRITES`; in the read-only demo each announces the demo note and rejects with `DemoReadOnlyError`. A test fails if a method of the interface is in neither the reads nor the writes list. `FailureText` shows the demo note instead of the page's own "could not be saved" text. The note shows at the top of the screen with a link to Request access, and can be dismissed.
-- **Dated from today.** `rolling` seeds the odometer, weights, workouts, gifts and services relative to today's date, so every chart and the "This week" card are full whenever someone looks. The fixed seed stays for tests.
+- **Dated from today.** `rolling` seeds the odometer, gifts and services relative to today's date, so every chart and the "This week" card are full whenever someone looks. The fixed seed stays for tests.
 - **Lighthouse** measures `/demo`, `/demo/car` and `/demo/health`. The first-screen JavaScript is 177.4 KB against the 180 KB budget, so little room is left: load heavy code later rather than raise the budget.
 
 **Amendment while building SET-10 pull request 1, the homepage (2026-12-02).**
@@ -584,3 +584,18 @@ Nothing else is kept. No health, mileage, giving, document or account data is sa
 - The release applies the migration before the new code is live, so for a short moment the previous version's workout screens would fail. Nothing else reads these tables (the Home "This week" card and tiles no longer count workouts).
 - `PERSON_TABLES` (the list used when deleting a person's data) no longer lists the two tables, because they do not exist after the migration.
 - Acceptance criteria HLT-02, HLT-03, HLT-04, HLT-05, HLT-06 are retired in `docs/ac-ids.txt`. The older ADR-0009 (Apple Health is parsed in the browser) is superseded.
+
+> **Amended by ADR-0032 (2026-12).** Health was removed, so the five entries are now Home, Giving, Groceries, Car and More. Groceries moved from More to its own tab. Settings and Homework are reached from More on every width.
+
+## ADR-0032: Health and weight tracking are removed, and Groceries takes the tab
+
+**Decision.** Life Tracker no longer tracks health. The Health page, the Log weight page, the weight tile and "Add weight" action on Home, the weight change figure on the "This week" card, the weight unit setting, the `/api/weight` routes and the weight data are removed. Migration `0027_drop_weight.sql` deletes every row of `weight_entries` for every person and drops the table, and drops the `weight_unit` column of `user_settings` (the time zone stays). The migration is marked `-- allow-destructive` (AGENTS.md). The freed main-menu entry goes to Groceries, which was in More: the menu is Home, Giving, Groceries, Car and More (this amends ADR-0030). The public demo offers Home, Giving and Car.
+
+**Why.** The owner does not want Life Tracker to hold health data (docs/privacy.md). After workouts were removed (ADR-0031), weight was all the Health page held. Groceries is opened often, in a shop, on a phone, so it gains most from a one-tap tab. Homework stays reachable from its Home card and from More.
+
+**Consequences.**
+- The data deletion is permanent. A Neon backup or branch is taken first. The release applies the migration before the new code is live, so for a short moment the previous version's weight screens would fail.
+- Nothing else read weight data: only the Home tile, the "This week" figure and the weight unit setting, all removed here.
+- `PERSON_TABLES` no longer lists `weight_entries`. The smoke test reads `/api/maintenance` instead of `/api/weight`.
+- Acceptance criteria HLT-01.1 to HLT-01.4 are retired in `docs/ac-ids.txt`. ADR-0007's weight rule is superseded.
+- The README screenshots and the Lighthouse demo pages use Giving in place of Health.

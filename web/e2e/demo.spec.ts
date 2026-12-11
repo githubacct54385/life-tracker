@@ -25,7 +25,7 @@ for (const { name, width, height } of widths) {
   });
 }
 
-const SCREENS = ["/demo", "/demo/giving", "/demo/health", "/demo/car"] as const;
+const SCREENS = ["/demo", "/demo/giving", "/demo/car"] as const;
 
 for (const { name, width, height } of widths) {
   test(`[AC-SET-10.3][AC-SET-10.15] the four demo screens at ${name} width show the ribbon, make no API request and do not scroll sideways`, { tag: ["@AC-SET-10.3", "@AC-SET-10.15"] }, async ({ page }) => {
@@ -46,10 +46,10 @@ for (const { name, width, height } of widths) {
   });
 }
 
-test("[AC-SET-10.15] the demo menu has exactly Home, Giving, Health and Car, and other addresses lead back to its Home screen", { tag: "@AC-SET-10.15" }, async ({ page }) => {
+test("[AC-SET-10.15] the demo menu has exactly Home, Giving and Car, and other addresses lead back to its Home screen", { tag: "@AC-SET-10.15" }, async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/demo");
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Home", "Giving", "Health", "Car"]);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Home", "Giving", "Car"]);
   for (const path of ["/demo/settings", "/demo/groceries", "/demo/login", "/demo/settings/admin"]) {
     await page.goto(path);
     await expect(page).toHaveURL("/demo");

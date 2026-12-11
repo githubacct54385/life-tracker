@@ -16,8 +16,8 @@ const good = { html: '<link rel="manifest" href="/m.json">', files: new Set(["/a
 const scores = (accessibility) => ({ performance: 90, accessibility, "best-practices": 100, seo: 80 });
 
 describe("Lighthouse check (OPS-10)", () => {
-  it("[AC-SET-10.9] measures the demo's Home, Car and Health pages, each with its own line in the summary", () => {
-    expect(config.pages.map((p) => [p.name, p.path])).toEqual([["Demo Home", "/demo"], ["Demo Car", "/demo/car"], ["Demo Health", "/demo/health"]]);
+  it("[AC-SET-10.9] measures the demo's Home, Car and Giving pages, each with its own line in the summary", () => {
+    expect(config.pages.map((p) => [p.name, p.path])).toEqual([["Demo Home", "/demo"], ["Demo Car", "/demo/car"], ["Demo Giving", "/demo/giving"]]);
   });
 
   it("[AC-OPS-10.1] runs on the demo page on the phone profile, and CI saves the reports as an artifact", () => {

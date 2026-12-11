@@ -31,10 +31,10 @@ test("[AC-SET-11.1][AC-SET-11.3][AC-SET-11.5][AC-SET-11.9] a person with a Micro
     await person.getByRole("link", { name: "Sign in with Microsoft" }).click();
     await expect(person).toHaveURL("/");
     await expect(person.getByRole("navigation", { name: "Main" })).toBeVisible();
-    await person.goto("/health/weight");
-    await person.getByLabel(/^Weight \(/).fill(`17${round}.4`);
-    await person.getByRole("button", { name: "Save weight" }).click();
-    await expect(person.getByRole("status").filter({ hasText: `Saved 17${round}.4` })).toBeVisible();
+    await person.goto("/car/log");
+    await person.getByLabel("Odometer reading").fill(`5${round}000`);
+    await person.getByRole("button", { name: "Save reading" }).click();
+    await expect(person.getByRole("status").filter({ hasText: `Saved 5${round},000 mi` })).toBeVisible();
     // Settings says who they are signed in as: their own address in lower case (Microsoft wrote capitals), and no "(owner)".
     await person.goto("/settings");
     await expect(person.getByRole("region", { name: "Account" })).toContainText(`Signed in as ${ADDRESS}`);
@@ -45,7 +45,7 @@ test("[AC-SET-11.1][AC-SET-11.3][AC-SET-11.5][AC-SET-11.9] a person with a Micro
     const row = (await people(page)).filter((p) => p.email === ADDRESS);
     expect(row).toHaveLength(1);
     expect((await page.request.post(`/api/admin/people/${row[0]!.id}/delete`, { data: { email: ADDRESS }, headers: GUARD })).status()).toBe(200);
-    expect((await person.request.get("/api/weight")).status()).toBe(401);
+    expect((await person.request.get("/api/odometer")).status()).toBe(401);
     expect((await people(page)).some((p) => p.email === ADDRESS)).toBe(false);
     await context.close();
   }
@@ -64,7 +64,7 @@ test("[AC-SET-11.2][AC-SET-11.3] a work or school account, a token with no email
     await expect(attempt).toHaveURL("/no-access");
     seen.push(await attempt.getByRole("main").innerText());
     expect((await context.cookies()).some((c) => c.name === "lt_session")).toBe(false);
-    expect((await attempt.request.get("/api/weight")).status()).toBe(401);
+    expect((await attempt.request.get("/api/odometer")).status()).toBe(401);
     await context.close();
   }
   expect(new Set(seen).size).toBe(1); // the same words for every reason
@@ -78,12 +78,12 @@ test("[AC-SET-11.4] the same address through Google and through Microsoft is one
   await invite(page, ADDRESS);
   const byGoogle = await signedInContext(browser, ADDRESS);
   await expect(byGoogle.page).toHaveURL("/");
-  expect((await byGoogle.page.request.post("/api/weight", { data: { pounds: 168.3 }, headers: GUARD })).status()).toBe(201);
+  expect((await byGoogle.page.request.post("/api/odometer", { data: { miles: 50_300 }, headers: GUARD })).status()).toBe(201);
   const byMicrosoft = await microsoftContext(browser, { email: ADDRESS });
   await expect(byMicrosoft.page).toHaveURL("/");
   // The Microsoft session sees what the Google session saved: it is the same person.
-  const weights = (await (await byMicrosoft.page.request.get("/api/weight")).json()) as { entries: { pounds: number }[] };
-  expect(weights.entries.map((e) => e.pounds)).toContain(168.3);
+  const readings = (await (await byMicrosoft.page.request.get("/api/odometer?all=1")).json()) as { readings: { miles: number }[] };
+  expect(readings.readings.map((r) => r.miles)).toContain(50_300);
   expect((await people(page)).filter((p) => p.email === ADDRESS)).toHaveLength(1);
   await byGoogle.context.close();
   await byMicrosoft.context.close();

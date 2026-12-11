@@ -41,15 +41,11 @@ import {
   importMileageResultSchema,
   readingListResponseSchema,
   saveReadingResultSchema,
-  saveWeightResultSchema,
   sortSpecialContributions,
   specialContributionListResponseSchema,
   specialContributionSchema,
   type SpecialContributionRecord,
   type GiftRecord,
-  weightEntrySchema,
-  weightListResponseSchema,
-  type WeightEntryRecord,
   maintenanceListResponseSchema,
   maintenanceRecordSchema,
   availabilityResponseSchema,
@@ -195,12 +191,6 @@ function seedGroceries(): GroceryItem[] {
   return [item(1, "Bananas", "6"), item(2, "Spinach", "1 bag"), item(3, "Milk", "2"), item(4, "Eggs", "1 dozen", true), item(5, "Chicken thighs", ""), item(6, "Pasta", "2"), item(7, "Sparkling water", ""), item(8, "Paper towels", "")];
 }
 
-/** Synthetic weights, one a day for two weeks ending 2026-11-17, so the demo chart has a trend to show. Pounds. */
-function seedWeights(): WeightEntryRecord[] {
-  const pounds = [176.2, 175.8, 176.0, 175.1, 175.4, 174.9, 175.2, 174.6, 174.8, 174.1, 174.5, 173.9, 174.2, 173.6];
-  return pounds.map((p, index) => ({ id: index + 1, date: `2026-11-${String(index + 4).padStart(2, "0")}`, pounds: p }));
-}
-
 /**
  * Stand-in for `api/client.ts`: the same interface, answered from fake data held in the browser.
  * It must never call `fetch` or any other network function (hard rule 7, AC-DEM-01.2).
@@ -218,9 +208,6 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
   let nextGiftId = 5;
   let special = seed?.special ?? seedSpecial();
   let nextSpecialId = 3;
-  let weights = seed?.weights ?? seedWeights();
-  let nextWeightId = 15;
-  const newestWeights = () => [...weights].sort((a, b) => (a.date < b.date ? 1 : -1));
   let groceries = seed ? [] : seedGroceries(); // the public demo has no grocery list (SET-10)
   const homework = seedHomework(localDate(now())); // a made-up plan, also in the public demo (AC-HWK-01.8)
   let places: ServicePlace[] = seed?.places ?? [{ id: 1, name: "Joe's Garage" }];
@@ -254,7 +241,7 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
   let accessRequests: AdminAccessRequest[] = [{ id: 1, email: "curious.visitor@example.test", message: "A friend told me about this.", createdAt: now().toISOString() }];
   let nextRequestId = 2;
   // Settings kept for this page only (SET-08): the demo never reads or writes the real ones.
-  let settings: { timeZone: string | null; weightUnit: "lb" | "kg" | null } = { timeZone: null, weightUnit: null };
+  let settings: { timeZone: string | null } = { timeZone: null };
   const setStatus = (id: number, status: AdminPerson["status"]) => {
     const found = people.find((p) => p.id === id);
     if (!found) return { status: "not_found" } as const;
@@ -373,31 +360,6 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
       const fresh = unique.filter((row) => !readings.some((r) => r.date === row.date && r.miles === row.miles));
       for (const row of fresh) readings = [...readings, { id: nextId++, ...row }];
       return importMileageResultSchema.parse({ imported: fresh.length, duplicates: rows.length - fresh.length });
-    },
-
-    async listWeights() {
-      return weightListResponseSchema.parse({ entries: newestWeights() });
-    },
-
-    async logWeight(pounds, replace = false) {
-      const date = localDate(now());
-      const existing = weights.find((w) => w.date === date);
-      if (existing && !replace) return saveWeightResultSchema.parse({ status: "needs_replace", existing });
-      const entry = weightEntrySchema.parse({ id: existing?.id ?? nextWeightId++, date, pounds });
-      weights = existing ? weights.map((w) => (w.id === existing.id ? entry : w)) : [...weights, entry];
-      return saveWeightResultSchema.parse({ status: "saved", entry });
-    },
-
-    async editWeight(id, pounds) {
-      const current = weights.find((w) => w.id === id);
-      if (!current) throw new Error("Weight entry not found");
-      const entry = weightEntrySchema.parse({ ...current, pounds });
-      weights = weights.map((w) => (w.id === id ? entry : w));
-      return entry;
-    },
-
-    async deleteWeight(id) {
-      weights = weights.filter((w) => w.id !== id);
     },
 
     async listGroceries() {
@@ -614,7 +576,7 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
     },
 
     async saveSettings(patch) {
-      settings = { timeZone: patch.timeZone ?? settings.timeZone, weightUnit: patch.weightUnit ?? settings.weightUnit };
+      settings = { timeZone: patch.timeZone ?? settings.timeZone };
       return { ...settings };
     },
 
@@ -749,7 +711,7 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
  * demo note and rejects. A test checks that every method that is not listed here is a read, so a new write cannot be added without a decision.
  */
 export const DEMO_WRITES = [
-  "logReading", "editReading", "deleteReading", "importReadings", "logGift", "editGift", "deleteGift", "logWeight", "editWeight", "deleteWeight",
+  "logReading", "editReading", "deleteReading", "importReadings", "logGift", "editGift", "deleteGift",
   "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries",
   "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace",
   "deleteServicePlace", "saveServiceInterval", "createHomeworkPlan", "copyHomeworkPlan", "deleteHomeworkPlan", "renameHomeworkPlan", "addHomeworkTask", "renameHomeworkTask", "removeHomeworkTask", "reorderHomeworkTasks", "setHomeworkOffDay", "setHomeworkMark", "deleteServiceInterval", "uploadDocument", "deleteDocument", "invitePerson", "cancelInvite", "removeAccess",

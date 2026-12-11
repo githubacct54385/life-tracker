@@ -191,7 +191,7 @@ describe("the message where the failed part would be", () => {
 
 describe("a page whose data could not be loaded", () => {
   it("[AC-OPS-14.4] says the database is not available, in place of the usual failure text, and the rest of the app still opens", async () => {
-    const api = { ...createDemoApi(), listWeights: async () => Promise.reject(new Error("503")) } as Api;
+    const api = { ...createDemoApi(), listAllReadings: async () => Promise.reject(new Error("503")) } as Api;
     setUnavailable(["database"]);
     render(
       <MemoryRouter>

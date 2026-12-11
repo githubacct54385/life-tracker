@@ -176,15 +176,13 @@ describe("settings", () => {
     expect(screen.getByRole("radio", { name: "Dark" }).getAttribute("aria-checked")).toBe("true");
   });
 
-  it("[AC-SET-01.4] the time zone and weight unit can be set and are remembered", async () => {
+  it("[AC-SET-01.4] the time zone can be set and is remembered, and there is no weight unit any more", async () => {
     render(<SettingsPage />);
-    expect((screen.getByLabelText("Weight unit") as HTMLSelectElement).value).toBe("lb");
-    await userEvent.selectOptions(screen.getByLabelText("Weight unit"), "kg");
+    expect(screen.queryByLabelText("Weight unit")).toBeNull();
     await userEvent.selectOptions(screen.getByLabelText("Time zone"), "Europe/London");
-    expect(loadPreferences()).toMatchObject({ weightUnit: "kg", timeZone: "Europe/London" });
+    expect(loadPreferences()).toMatchObject({ timeZone: "Europe/London" });
     cleanup();
     render(<SettingsPage />);
-    expect((screen.getByLabelText("Weight unit") as HTMLSelectElement).value).toBe("kg");
     expect((screen.getByLabelText("Time zone") as HTMLSelectElement).value).toBe("Europe/London");
   });
 
@@ -315,36 +313,34 @@ describe("settings kept on the account (SET-08)", () => {
       </MemoryRouter>,
     );
 
-  it("[AC-SET-08.9] changing the time zone or weight unit saves it to the account too, and changing the theme does not", async () => {
-    const saveSettings = vi.fn(async () => ({ timeZone: null, weightUnit: null }));
+  it("[AC-SET-08.9] changing the time zone saves it to the account too, and changing the theme does not", async () => {
+    const saveSettings = vi.fn(async () => ({ timeZone: null }));
     open(saveSettings);
-    await userEvent.selectOptions(screen.getByLabelText("Weight unit"), "kg");
-    expect(saveSettings).toHaveBeenLastCalledWith({ weightUnit: "kg" });
     await userEvent.selectOptions(screen.getByLabelText("Time zone"), "Europe/London");
     expect(saveSettings).toHaveBeenLastCalledWith({ timeZone: "Europe/London" });
     saveSettings.mockClear();
     await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
     expect(saveSettings).not.toHaveBeenCalled();
-    expect(loadPreferences()).toMatchObject({ theme: "dark", timeZone: "Europe/London", weightUnit: "kg" });
+    expect(loadPreferences()).toMatchObject({ theme: "dark", timeZone: "Europe/London" });
   });
 
   it("[AC-SET-08.9] says it is saved on this device only when the account could not be reached, and does not undo the choice", async () => {
     open(async () => Promise.reject(new Error("down")));
-    await userEvent.selectOptions(screen.getByLabelText("Weight unit"), "kg");
+    await userEvent.selectOptions(screen.getByLabelText("Time zone"), "Europe/London");
     expect((await screen.findByRole("alert")).textContent).toContain("saved on this device, but it could not be saved to your account");
-    expect(loadPreferences().weightUnit).toBe("kg");
+    expect(loadPreferences().timeZone).toBe("Europe/London");
   });
 
   it("[AC-SET-08.9] the 'saved on this device only' note goes away when the next change reaches the account", async () => {
     let calls = 0;
     const saveSettings = vi.fn(async () => {
       if (++calls === 1) throw new Error("down");
-      return { timeZone: null, weightUnit: "lb" as const };
+      return { timeZone: null };
     });
     open(saveSettings);
-    await userEvent.selectOptions(screen.getByLabelText("Weight unit"), "kg");
+    await userEvent.selectOptions(screen.getByLabelText("Time zone"), "Europe/London");
     expect(await screen.findByRole("alert")).toBeTruthy();
-    await userEvent.selectOptions(screen.getByLabelText("Weight unit"), "lb");
+    await userEvent.selectOptions(screen.getByLabelText("Time zone"), "Asia/Tokyo");
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
     expect(saveSettings).toHaveBeenCalledTimes(2);
   });

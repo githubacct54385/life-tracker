@@ -1,6 +1,6 @@
 // The demo's made-up data, dated from today so every chart and every "this week" figure is full whenever someone looks (SET-10).
-// Nothing here is real: invented odometer readings, weights, gifts and car services. Deterministic, so a test sees the same data.
-import type { GiftRecord, MaintenanceRecord, OdometerReadingRecord, ServicePlace, SpecialContributionRecord, WeightEntryRecord } from "@life-tracker/shared";
+// Nothing here is real: invented odometer readings, gifts and car services. Deterministic, so a test sees the same data.
+import type { GiftRecord, MaintenanceRecord, OdometerReadingRecord, ServicePlace, SpecialContributionRecord } from "@life-tracker/shared";
 
 const DAY = 86_400_000;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -10,7 +10,6 @@ export interface RollingSeed {
   readings: OdometerReadingRecord[];
   gifts: GiftRecord[];
   special: SpecialContributionRecord[];
-  weights: WeightEntryRecord[];
   places: ServicePlace[];
   services: MaintenanceRecord[];
 }
@@ -34,13 +33,6 @@ export function rollingSeed(now: Date): RollingSeed {
     const found = readings.find((r) => r.date <= daysAgo(days));
     return found ? found.miles : null;
   };
-
-  // Weight: a reading every day for 120 days, drifting down with a small daily wobble. Pounds.
-  const weights: WeightEntryRecord[] = [];
-  for (let day = 119; day >= 0; day--) {
-    const trend = 179 - (119 - day) * 0.055;
-    weights.push({ id: 120 - day, date: daysAgo(day), pounds: Math.round((trend + Math.sin(day * 1.7) * 0.6) * 10) / 10 });
-  }
 
   // Giving: a regular gift each month for six months (one paid late), and two special contributions.
   const gifts: GiftRecord[] = [];
@@ -70,5 +62,5 @@ export function rollingSeed(now: Date): RollingSeed {
   services.reverse(); // newest first
   services.sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1));
 
-  return { readings, gifts, special, weights, places, services };
+  return { readings, gifts, special, places, services };
 }

@@ -44,11 +44,10 @@ describe("the grocery copy on the device", () => {
     expect(await indexedDB.databases()).toEqual([]);
     // Everything else the app can read goes through the same API object. Reading and changing it writes nothing to the device.
     const api = createDemoApi();
-    await api.listWeights();
     await api.listReadings();
     await api.listGifts();
     await api.listMaintenance();
-    await api.logWeight(170);
+    await api.logReading(48_500);
     expect(await indexedDB.databases()).toEqual([]);
 
     await indexedDbStore().write(SAVED);

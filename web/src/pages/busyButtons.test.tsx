@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiProvider } from "../api/ApiContext";
 import { createDemoApi } from "../demo/demoApi";
 import { LogOdometerPage } from "./car/LogOdometerPage";
-import { LogWeightPage } from "./health/LogWeightPage";
 
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
@@ -67,25 +66,5 @@ describe("buttons that start a save", () => {
     await userEvent.click(save);
     await screen.findByText(/Saved 48,500 mi/);
     expect(logReading).toHaveBeenCalledTimes(2);
-  });
-
-  it("[AC-SET-02.7] deleting a weight disables both the Yes and the Keep buttons while it works", async () => {
-    const real = createDemoApi({ now });
-    const g = gate();
-    const deleteWeight = vi.fn(async (id: number) => {
-      await g.open;
-      return real.deleteWeight(id);
-    });
-    render_(<LogWeightPage />, { ...real, deleteWeight });
-    await screen.findByText("Weight trend");
-    await userEvent.click((await screen.findAllByRole("button", { name: /^Delete / }))[0]!);
-    const yes = screen.getByRole("button", { name: "Yes, delete" });
-    await userEvent.click(yes);
-    expect((yes as HTMLButtonElement).disabled).toBe(true);
-    expect(yes.getAttribute("aria-busy")).toBe("true");
-    expect((screen.getByRole("button", { name: "Keep it" }) as HTMLButtonElement).disabled).toBe(true);
-    g.release();
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Yes, delete" })).toBeNull());
-    expect(deleteWeight).toHaveBeenCalledTimes(1);
   });
 });

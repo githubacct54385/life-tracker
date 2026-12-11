@@ -8,8 +8,8 @@ import { createFreshDatabase, run } from "./testDatabase.js";
 // Skipped only when Docker is missing on a laptop (see globalSetup.int.ts). CI always runs them.
 const server = inject("postgres");
 const migrationsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../db/migrations");
-// The tables SET-04 covers. Later stories add tables (grocery_items, GRO-01; workouts and workout_goals, which were removed in a later migration; service_intervals, MIL-09; user_settings, SET-08; the homework tables, HWK-01) that these migration tests stop before.
-const SET_04_TABLES = [...PERSON_TABLES, "workouts"].filter((table) => table !== "grocery_items" && table !== "service_intervals" && table !== "user_settings" && !table.startsWith("homework_"));
+// The tables SET-04 covers. Later stories add tables (grocery_items, GRO-01; workouts, workout_goals and weight_entries, which were removed in later migrations; service_intervals, MIL-09; user_settings, SET-08; the homework tables, HWK-01) that these migration tests stop before.
+const SET_04_TABLES = [...PERSON_TABLES, "workouts", "weight_entries"].filter((table) => table !== "grocery_items" && table !== "service_intervals" && table !== "user_settings" && !table.startsWith("homework_"));
 
 const USERS_MIGRATION = "0011_create_users_and_add_user_id.sql";
 
@@ -86,15 +86,13 @@ describe.skipIf(!server)("people and per-person columns (SET-04)", () => {
     expect(columns.every((c) => c.is_nullable === "NO")).toBe(true);
   });
 
-  it("[AC-SET-04.10] two people can each have a weight on the same day and a place with the same name, but one person cannot repeat either", async () => {
+  it("[AC-SET-04.10] two people can each have a place with the same name, but one person cannot repeat either", async () => {
     const { admin } = await migrate("all");
     await run(admin, "INSERT INTO users (email) VALUES ('a@example.test'), ('b@example.test')");
     const ids = (await run<{ id: string }>(admin, "SELECT id::text FROM users ORDER BY email")).map((u) => u.id);
     const [a, b] = ids as [string, string];
 
     // The later migration has removed the old single-person rules, so only the per-person ones apply.
-    await run(admin, `INSERT INTO weight_entries (entry_date, pounds, user_id) VALUES ('2026-01-01', 180, ${a}), ('2026-01-01', 150, ${b})`);
-    await expect(run(admin, `INSERT INTO weight_entries (entry_date, pounds, user_id) VALUES ('2026-01-01', 181, ${a})`)).rejects.toThrow(/weight_entries_user_date_idx/);
 
     await run(admin, `INSERT INTO service_places (name, user_id) VALUES ('Sample Garage', ${a}), ('Sample Garage', ${b})`);
     await expect(run(admin, `INSERT INTO service_places (name, user_id) VALUES ('SAMPLE garage', ${a})`)).rejects.toThrow(/service_places_user_name_idx/);

@@ -12,7 +12,7 @@ export function HomePage() {
   return (
     <AuthLayout title="Life Tracker">
       <h1 className="text-2xl font-bold">Life Tracker</h1>
-      <p className="mt-3">A private place to keep track of your health, your car and your giving.</p>
+      <p className="mt-3">A private place to keep track of your car, your giving, your groceries and your homework.</p>
       <p className="mt-3 text-sm text-muted">Each person has their own data. Access is by invitation.</p>
       <div className="mt-6 grid gap-3">
         <a href="/demo" className={buttonLink}>

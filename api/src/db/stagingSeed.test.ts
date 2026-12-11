@@ -15,7 +15,6 @@ describe("staging sample data (OPS-08)", () => {
   it("[AC-OPS-08.2] has something for every page of the app", () => {
     const seed = buildStagingSeed(TODAY);
     expect(seed.odometer).toHaveLength(40);
-    expect(seed.weights.length).toBeGreaterThan(30);
     expect(seed.gifts.length).toBeGreaterThanOrEqual(9);
     expect(seed.specials).toHaveLength(2);
     expect(seed.places).toHaveLength(2);
@@ -66,22 +65,19 @@ describe("staging sample data (OPS-08)", () => {
 
         const everyDate = [
           ...seed.odometer.map((r) => r.date),
-          ...seed.weights.map((r) => r.date),
           ...seed.gifts.flatMap((r) => [r.givenOn, r.forMonth]),
           ...seed.specials.map((r) => r.givenOn),
           ...seed.maintenance.map((r) => r.date),
         ];
         expect(everyDate.every(isDate)).toBe(true);
         // Nothing is dated in the future.
-        expect([...seed.odometer, ...seed.weights, ...seed.maintenance].every((r) => r.date <= today)).toBe(true);
+        expect([...seed.odometer, ...seed.maintenance].every((r) => r.date <= today)).toBe(true);
         expect([...seed.gifts.map((g) => g.givenOn), ...seed.specials.map((s) => s.givenOn)].every((date) => date <= today)).toBe(true);
 
-        // The table is unique on the weight date, and a gift's month is always a first of the month, one gift a month.
-        expect(new Set(seed.weights.map((w) => w.date)).size).toBe(seed.weights.length);
+        // A gift's month is always a first of the month, one gift a month.
         expect(seed.gifts.every((g) => g.forMonth.endsWith("-01"))).toBe(true);
         expect(new Set(seed.gifts.map((g) => g.forMonth)).size).toBe(seed.gifts.length);
 
-        for (const w of seed.weights) expect(Number(w.pounds) >= 20 && Number(w.pounds) <= 1500).toBe(true);
         for (const g of seed.gifts) expect(Number(g.amount) > 0).toBe(true);
       }),
       { numRuns: 200 },

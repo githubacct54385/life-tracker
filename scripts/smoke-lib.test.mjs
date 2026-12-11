@@ -64,9 +64,9 @@ describe("smoke test", () => {
     expect(calls.filter((c) => c.key === "signed GET /api/health/db")).toHaveLength(3);
 
     const refusedCalls = [];
-    const refused = await run({ "signed GET /api/weight": 401 }, { calls: refusedCalls });
+    const refused = await run({ "signed GET /api/maintenance": 401 }, { calls: refusedCalls });
     expect(refused.ok).toBe(false);
-    expect(refusedCalls.filter((c) => c.key === "signed GET /api/weight")).toHaveLength(1);
+    expect(refusedCalls.filter((c) => c.key === "signed GET /api/maintenance")).toHaveLength(1);
   });
 
   it("[AC-OPS-08.5] gives up after the attempts and says why, with a safe reason and no header value", async () => {
