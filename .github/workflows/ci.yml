@@ -38,8 +38,10 @@ jobs:
       - name: Acceptance criteria traceability
         run: node scripts/ac-coverage.mjs
 
-  test:
-    name: test
+  # The lint, type, unit, integration, build and Lighthouse checks. The end-to-end tests run beside it in the two `e2e` jobs, and the
+  # job named `test` at the bottom reports the result of all three, so the required check `test` still means everything passed.
+  checks:
+    name: checks
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # A throwaway Postgres for the browser tests (OPS-04). They run the real Worker and API against it, applying the real
@@ -206,11 +208,113 @@ jobs:
           path: lighthouse-reports
           if-no-files-found: ignore
           retention-days: 30
-      - name: End-to-end tests (real Worker, API and Postgres; some screen checks fake the API, see TESTING.md)
-        if: steps.app.outputs.present == 'true' && steps.gate.outputs.run == 'true'
+
+  # Decides, once, whether the end-to-end jobs need to run (OPS-15, same rules as the gate inside `checks`).
+  gate:
+    name: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ ! -f package.json ]; then echo "run=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          list="$RUNNER_TEMP/changed-files.txt"
+          : > "$list"
+          if [ -n "$PR_NUMBER" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)' > "$list" || : > "$list"
+            node scripts/ci-needs-tests.mjs "$list" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # The end-to-end tests, in two jobs that run at the same time (web/playwright.config.ts picks the files from E2E_GROUP).
+  #   stack:   the full-stack specs. They share one database and reset it before each test, so they run one at a time.
+  #   screens: the layout, accessibility and demo checks. They fake the API, never touch the database, so they run several at once.
+  # Each job has its own throwaway Postgres, because the Worker the browser talks to is started the same way in both.
+  e2e:
+    name: e2e (${{ matrix.group }})
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [stack, screens]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: lt_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lt_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Install browser
+        timeout-minutes: 5
+        run: pnpm --filter web exec playwright install chromium
+      - name: Check the browser can start
+        id: launch
+        timeout-minutes: 2
+        continue-on-error: true
+        run: pnpm --filter web exec node -e "import('@playwright/test').then(async ({ chromium }) => { const browser = await chromium.launch(); await browser.close(); })"
+      - name: Install browser system libraries (only if the browser cannot start)
+        if: steps.launch.outcome == 'failure'
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          for attempt in 1 2; do
+            if timeout -k 10 60 pnpm --filter web exec playwright install-deps chromium; then exit 0; fi
+            echo "::warning::System library install failed (attempt $attempt of 2)."
+            sleep 5
+          done
+          echo "::warning::System libraries were not installed. If the end-to-end tests cannot start the browser, this is why."
+          exit 0
+      # The Playwright web server builds the site itself, so there is no separate build step here.
+      - name: End-to-end tests (${{ matrix.group }})
         env:
           E2E_ADMIN_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/lt_e2e
+          E2E_GROUP: ${{ matrix.group }}
         run: pnpm test:e2e
+
+  # The required check. It passes only if the checks job and both end-to-end jobs passed. The end-to-end jobs are skipped on a
+  # documentation-only change (OPS-15), and that counts as a pass, as it did when they were a step of one job.
+  test:
+    name: test
+    needs: [checks, gate, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All parts passed
+        env:
+          RESULTS: ${{ needs.checks.result }} ${{ needs.gate.result }} ${{ needs.e2e.result }}
+          RAN: ${{ needs.gate.outputs.run }}
+        run: |
+          echo "checks / gate / e2e: $RESULTS"
+          set -- $RESULTS
+          [ "$1" = success ] && [ "$2" = success ] || exit 1
+          if [ "$RAN" = true ]; then [ "$3" = success ] || exit 1; fi
 
   # Publishes the numbers behind the coverage and Lighthouse badges (OPS-09, OPS-10) after a green run on main.
   # Two small SVG images go to the "badges" release, and the README links to them. This is the only job that can write.

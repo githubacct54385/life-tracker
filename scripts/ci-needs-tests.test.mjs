@@ -58,7 +58,7 @@ describe("the documentation list stays true (OPS-15)", () => {
 
 describe("the CI job uses it (OPS-15)", () => {
   const ci = parse(readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8"));
-  const steps = ci.jobs.test.steps;
+  const steps = ci.jobs.checks.steps;
   const gate = steps.find((s) => s.id === "gate");
   const heavy = (re) => steps.filter((s) => re.test(s.run ?? s.name ?? ""));
 

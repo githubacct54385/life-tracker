@@ -12,7 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => readFileSync(path.join(root, file), "utf8");
 const settings = JSON.parse(read("coverage.config.json"));
 const ci = parse(read(".github/workflows/ci.yml"));
-const steps = ci.jobs.test.steps;
+const steps = ci.jobs.checks.steps;
 const step = (pattern) => steps.find((s) => pattern.test(s.name ?? ""));
 
 function sampleReports() {

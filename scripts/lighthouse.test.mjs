@@ -9,7 +9,7 @@ import { checkPage, installabilityProblems, median, renderSummary, summarize } f
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => readFileSync(path.join(root, file), "utf8");
 const config = JSON.parse(read("lighthouse.config.json"));
-const steps = parse(read(".github/workflows/ci.yml")).jobs.test.steps;
+const steps = parse(read(".github/workflows/ci.yml")).jobs.checks.steps;
 const step = (pattern) => steps.find((s) => pattern.test(s.name ?? ""));
 
 const good = { html: '<link rel="manifest" href="/m.json">', files: new Set(["/a.png", "/b.png", "/c.png"]), serviceWorker: 'self.addEventListener("fetch", () => {});', manifest: { name: "X", start_url: "/", display: "standalone", icons: [{ src: "/a.png", sizes: "192x192" }, { src: "/b.png", sizes: "512x512" }, { src: "/c.png", sizes: "512x512", purpose: "maskable" }] } };

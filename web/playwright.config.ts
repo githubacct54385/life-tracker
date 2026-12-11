@@ -7,10 +7,20 @@ import { AUDIENCE, OWNER, TEAM_DOMAIN } from "./e2e/signIn";
 // the owner check runs through its real code. There is no bypass setting (hard rule 9).
 // With E2E_ADMIN_DATABASE_URL set, a real Postgres sits behind it (see prepareDatabase.mjs), so the full-stack specs in
 // e2e/stack/ run the whole app. Specs elsewhere in e2e/ replace the API with fixed answers, for layout and accessibility.
+// E2E_GROUP splits the run into two parts that CI runs as separate jobs at the same time. Unset (the default, and what runs locally), both run.
+//   stack:   the specs in e2e/stack/. They share one database and reset it before each test, so they run one at a time.
+//   screens: every other spec. They fake the API and never touch the database, so several run at once.
+const group = process.env.E2E_GROUP;
+if (group !== undefined && group !== "" && group !== "stack" && group !== "screens") {
+  throw new Error(`E2E_GROUP must be "stack" or "screens", not "${group}".`);
+}
+
 export default defineConfig({
   testDir: "e2e",
-  // One at a time: the full-stack specs share one database and reset it before each test.
-  workers: 1,
+  ...(group === "stack" ? { testMatch: "stack/**/*.spec.ts" } : {}),
+  ...(group === "screens" ? { testIgnore: "stack/**" } : {}),
+  // One at a time, except for the screen checks in CI: the full-stack specs share one database and reset it before each test.
+  workers: group === "screens" ? 4 : 1,
   // "list" prints a line as each test finishes, numbered, after a "Running N tests" header, so a long run in CI shows how far
   // it is. Playwright's default in CI is "dot", which prints one character per test and nothing you can count. "github" adds
   // failure annotations on the pull request.
