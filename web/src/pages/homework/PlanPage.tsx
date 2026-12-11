@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { HOMEWORK_LIMITS, homeworkProgress, planCalendar, type DayState, type HomeworkTask, type PlanDetail } from "@life-tracker/shared";
+import { HOMEWORK_LIMITS, homeworkProgress, planCalendar, type HomeworkTask, type PlanDetail } from "@life-tracker/shared";
 import { useApi } from "../../api/ApiContext";
 import { Button } from "../../ui/Button";
-import { Icon } from "../../ui/Icon";
 import { FailureText } from "../../ui/FailureText";
 import { Skeleton } from "../../ui/Skeleton";
 import { todayLocal } from "../giving/giftFormat";
 import { Page } from "../Page";
 import { describeWeekdays, formatDay, formatFullDate } from "./homeworkFormat";
-import { MarkControl } from "./MarkControl";
 import { PlanCalendar } from "./PlanCalendar";
 
 const inputClass = "w-full rounded-xl border border-line bg-card px-3 py-3 text-lg text-ink";
@@ -95,10 +93,8 @@ export function PlanPage({ today = todayLocal() }: { today?: string } = {}) {
   const { plan, tasks, offDays, marks } = detail;
   const values = new Map(marks.map((m: Mark) => [markKey(m.taskId, m.day), m.value]));
   const hasMarks = (taskId: number) => marks.some((m) => m.taskId === taskId);
-  const days = planCalendar(plan, offDays).filter((d) => d.inPattern);
   // Worked out from what is stored each time, so a mark, a break or a new day changes it at once (HWK-02).
   const progress = homeworkProgress(plan, offDays, tasks.map((t) => t.id), marks, today, tasks.filter((t) => t.pickOne).map((t) => t.id));
-  const stateOf = new Map<string, { state: DayState; madeUpOn?: string }>(progress.days.map((d) => [d.date, d]));
 
   const move = (index: number, by: -1 | 1) =>
     act(async () => {
@@ -194,40 +190,10 @@ export function PlanPage({ today = todayLocal() }: { today?: string } = {}) {
         {message === "__failed__" ? <FailureText fallback="That did not save. Try again." /> : message}
       </p>
 
-      <PlanCalendar calendar={planCalendar(plan, offDays)} progress={progress.days} tasks={tasks} values={values} today={today} startDate={plan.startDate} dueDate={plan.dueDate} onSave={saveMark} />
+      <PlanCalendar calendar={planCalendar(plan, offDays)} progress={progress} tasks={tasks} values={values} today={today} startDate={plan.startDate} dueDate={plan.dueDate} onSave={saveMark} onSetOff={setOff} />
 
-      <section aria-labelledby="progress-heading" className="mt-4 rounded-xl border border-line bg-card p-3 text-ink">
-        <h2 id="progress-heading" className="text-xl font-bold">Progress</h2>
-        <p className="mt-1 text-lg">
-          <strong>Owed:</strong> {progress.owed.length === 1 ? "1 day" : `${progress.owed.length} days`}
-          {progress.owed.length === 0 && " (nothing to catch up)"}
-        </p>
-        {today <= plan.dueDate && (
-          <p>
-            {progress.daysLeft === 1 ? "1 covered day left" : `${progress.daysLeft} covered days left`}, counting today if it is covered, until {formatFullDate(plan.dueDate)}.
-          </p>
-        )}
-        {progress.wontFit && (
-          <p className="mt-2 flex items-start gap-2 rounded-lg border-2 border-ink p-2 font-bold">
-            <Icon name="warning" className="mt-0.5 size-5 flex-none" />
-            <span>
-              Not enough time: {progress.owed.length === 1 ? "1 day owed" : `${progress.owed.length} days owed`}, {progress.daysLeft === 1 ? "1 covered day left" : `${progress.daysLeft} covered days left`}.
-            </span>
-          </p>
-        )}
-        {progress.overdue && (
-          <p className="mt-2 flex items-start gap-2 rounded-lg border-2 border-ink p-2 font-bold">
-            <Icon name="warning" className="mt-0.5 size-5 flex-none" />
-            <span>
-              Overdue: {progress.owed.length === 1 ? "1 day was" : `${progress.owed.length} days were`} not made up by the due date, {formatFullDate(plan.dueDate)}.
-            </span>
-          </p>
-        )}
-        {progress.owed.length > 0 && <p className="mt-1 text-sm">A missed day stays where it is. Mark its tasks on any day to make it up.</p>}
-      </section>
-
-      <section aria-labelledby="tasks-heading" className="mt-4 text-ink">
-        <h2 id="tasks-heading" className="text-xl font-bold">Daily tasks</h2>
+      <details className="mt-4 text-ink">
+        <summary className="flex min-h-11 cursor-pointer items-center text-xl font-bold">Edit tasks</summary>
         <ul className="mt-2 divide-y divide-line">
           {tasks.map((task, index) => (
             <li key={task.id} className="py-2">
@@ -292,50 +258,8 @@ export function PlanPage({ today = todayLocal() }: { today?: string } = {}) {
             </div>
           </form>
         )}
-      </section>
+      </details>
 
-      <section aria-labelledby="days-heading" className="mt-6 text-ink">
-        <h2 id="days-heading" className="text-xl font-bold">Days</h2>
-        <ul className="mt-2 space-y-3">
-          {days.map((day) => {
-            const isToday = day.date === today;
-            const future = day.date > today;
-            if (day.off)
-              return (
-                <li key={day.date} aria-label={`${formatDay(day.date)}, break`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-line p-3 text-muted">
-                  <span>{formatDay(day.date)} · Break</span>
-                  <button type="button" className={textButton} aria-label={`Switch back on ${formatDay(day.date)}`} onClick={() => void setOff(day.date, false)}>Switch back on</button>
-                </li>
-              );
-            return (
-              <li key={day.date} aria-label={formatDay(day.date)} aria-current={isToday ? "date" : undefined} className={`rounded-xl border p-3 ${isToday ? "border-g700 bg-g100" : "border-line bg-card"}`}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-bold">
-                    {formatDay(day.date)}
-                    {isToday && <span className="ml-2 rounded-md bg-g700 px-2 py-0.5 text-sm text-white">Today</span>}
-                    {stateOf.get(day.date)?.state === "missed" && (
-                      <span className="ml-2 inline-flex items-center gap-1 rounded-md border-2 border-ink px-2 py-0.5 text-sm">
-                        <Icon name="warning" className="size-4" />
-                        Missed, owed
-                      </span>
-                    )}
-                    {stateOf.get(day.date)?.state === "madeUp" && (
-                      <span className="ml-2 rounded-md border border-line px-2 py-0.5 text-sm font-normal">Made up on {formatDay(stateOf.get(day.date)!.madeUpOn!)}</span>
-                    )}
-                  </h3>
-                  <button type="button" className={textButton} aria-label={`Switch off (break) ${formatDay(day.date)}`} onClick={() => void setOff(day.date, true)}>Switch off (break)</button>
-                </div>
-                <div className="mt-2 space-y-3">
-                  {tasks.map((task) => (
-                    <MarkControl key={task.id} task={task} day={day.date} value={values.get(markKey(task.id, day.date)) ?? ""} disabled={future} onSave={saveMark} />
-                  ))}
-                  {future && <p className="text-sm text-muted">This day has not come yet.</p>}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
     </Page>
   );
 }

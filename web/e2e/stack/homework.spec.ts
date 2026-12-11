@@ -21,8 +21,10 @@ test(
     await page.getByRole("button", { name: "Make plan" }).click();
 
     await expect(page.getByRole("heading", { level: 1, name: "Winter packet" })).toBeVisible();
-    const today = page.getByRole("listitem").filter({ has: page.getByText("Today", { exact: true }) });
-    await expect(today).toHaveCount(1);
+    // The calendar is the way into a day: open today.
+    const today = page.getByRole("region", { name: "Calendar" });
+    await today.getByRole("button", { name: /, today,/ }).click();
+    await expect(today.getByText("Today", { exact: true })).toBeVisible();
 
     // Mark today: type a title, pick a choice.
     await today.getByLabel("Book log", { exact: true }).fill("A made-up book");
@@ -34,15 +36,20 @@ test(
     // A day with marks cannot be switched off. Another day can, and comes back.
     await today.getByRole("button", { name: /^Switch off \(break\)/ }).click();
     await expect(page.getByRole("status")).toContainText("has marked work");
-    const other = page.getByRole("listitem").filter({ hasNotText: "Today" }).filter({ has: page.getByRole("button", { name: /^Switch off \(break\)/ }) }).first();
-    const otherLabel = (await other.getAttribute("aria-label"))!;
-    await other.getByRole("button", { name: /^Switch off \(break\)/ }).click();
-    await expect(page.getByRole("listitem", { name: `${otherLabel}, break` })).toBeVisible();
-    await page.getByRole("listitem", { name: `${otherLabel}, break` }).getByRole("button", { name: /^Switch back on/ }).click();
-    await expect(page.getByRole("listitem", { name: otherLabel, exact: true })).toBeVisible();
+    const others = today.getByRole("group").getByRole("button", { name: /, (not yet|missed|partly done, still owed)/ });
+    if ((await others.count()) === 0) await today.getByRole("button", { name: "Next month" }).click();
+    const otherLabel = /, (\w{3}, \w{3} \d+),/.exec((await others.first().textContent())!)![1]!;
+    await others.first().click();
+    await today.getByRole("button", { name: /^Switch off \(break\)/ }).click();
+    const breakDay = today.getByRole("button", { name: new RegExp(`, ${otherLabel}, break`) });
+    await expect(breakDay).toBeVisible();
+    await breakDay.click();
+    await today.getByRole("button", { name: /^Switch back on/ }).click();
+    await expect(today.getByRole("button", { name: new RegExp(`, ${otherLabel}, (not yet|missed|partly done, still owed)`) })).toBeVisible();
 
     // Kept after a reload.
     await page.reload();
+    await today.getByRole("button", { name: /, (today|done),/ }).click(); // today is "done" now that both tasks are marked
     await expect(today.getByLabel("Book log", { exact: true })).toHaveValue("A made-up book");
     await expect(today.getByLabel("Choice board", { exact: true })).toHaveValue("Writing");
 
