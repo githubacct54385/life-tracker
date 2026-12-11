@@ -48,10 +48,10 @@ describe("browser test database setup", () => {
 
 describe("CI runs the browser tests against Postgres", () => {
   const ci = parse(readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8"));
-  const job = ci.jobs.test;
+  const job = ci.jobs.e2e;
   const e2e = job.steps.find((step) => /test:e2e/.test(step.run ?? ""));
 
-  it("[AC-OPS-04.2] the test job has a Postgres service, healthy before the steps start, on the port the tests use", () => {
+  it("[AC-OPS-04.2] each end-to-end job has a Postgres service, healthy before the steps start, on the port the tests use", () => {
     const postgres = job.services?.postgres;
     expect(postgres?.image).toMatch(/^postgres:/);
     expect(postgres.env.POSTGRES_DB).toMatch(/e2e/);
@@ -70,7 +70,7 @@ describe("CI runs the browser tests against Postgres", () => {
     expect(prepare).toBeGreaterThan(-1);
     expect(prepare).toBeLessThan(config.indexOf("pnpm build"));
     expect(prepare).toBeLessThan(config.indexOf("wrangler dev --port"));
-    expect(config).toContain("workers: 1");
+    expect(config).toContain("workers: group === \"screens\" ? 4 : 1"); // the full-stack specs share one database, so only the screen checks run several at once
   });
 });
 

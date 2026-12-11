@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 // behave: the retry and fallback behavior itself is only proven by a real CI run (see the OPS-03 pull request).
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ci = parse(readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8"));
-const job = ci.jobs.test;
+const job = ci.jobs.e2e;
 const steps = job.steps;
 const find = (pattern) => steps.find((step) => pattern.test(step.run ?? ""));
 const download = find(/playwright install chromium/);
@@ -18,7 +18,7 @@ const e2e = find(/test:e2e/);
 const index = (step) => steps.indexOf(step);
 
 describe("CI browser install", () => {
-  it("[AC-OPS-03.1][AC-OPS-03.5] each browser install step stops after 5 minutes at most, and the test job after 30", () => {
+  it("[AC-OPS-03.1][AC-OPS-03.5] each browser install step stops after 5 minutes at most, and the end-to-end job after 30", () => {
     expect(job["timeout-minutes"]).toBeLessThanOrEqual(30);
     for (const step of [download, launch, libraries]) {
       expect(step, "install step exists").toBeDefined();
@@ -53,5 +53,24 @@ describe("CI browser install", () => {
     expect(e2e).toBeDefined();
     expect(index(e2e)).toBeGreaterThan(index(libraries));
     expect(e2e["continue-on-error"]).toBeUndefined();
+  });
+});
+
+describe("CI end-to-end split", () => {
+  it("[AC-OPS-04.2] the full-stack specs and the screen checks run as two parallel jobs, and the required check `test` waits for both", () => {
+    expect(ci.jobs.e2e.strategy.matrix.group).toEqual(["stack", "screens"]);
+    expect(ci.jobs.e2e.strategy["fail-fast"]).toBe(false);
+    expect(e2e.env.E2E_GROUP).toBe("${{ matrix.group }}");
+    expect(ci.jobs.test.name).toBe("test");
+    expect(ci.jobs.test.needs).toEqual(["checks", "gate", "e2e"]);
+    expect(ci.jobs.test.if).toBe("always()");
+    expect(ci.jobs.hygiene.name).toBe("hygiene");
+  });
+
+  it("[AC-OPS-04.2] the two groups together cover every spec, and only the screens group runs in parallel", () => {
+    const config = readFileSync(path.join(root, "web/playwright.config.ts"), "utf8");
+    expect(config).toContain('testMatch: "stack/**/*.spec.ts"');
+    expect(config).toContain('testIgnore: "stack/**"');
+    expect(config).toMatch(/workers: group === "screens" \? 4 : 1/);
   });
 });
