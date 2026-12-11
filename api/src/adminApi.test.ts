@@ -15,7 +15,6 @@ import { createOdometerService } from "./services/odometerService.js";
 import { createPeopleService } from "./services/peopleService.js";
 import { createSignInService } from "./services/signInService.js";
 import { createWeightService } from "./services/weightService.js";
-import { createWorkoutService } from "./services/workoutService.js";
 import { createLogger } from "./telemetry/logger.js";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens.js";
 import { TEST_GOOGLE_SETTINGS } from "./testing/fakeGoogle.js";
@@ -24,7 +23,6 @@ import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
 import { fakeRepo } from "./testing/fakeOdometerRepository.js";
 import { fakeUsers } from "./testing/fakeUsers.js";
 import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
-import { fakeWorkoutRepo } from "./testing/fakeWorkoutRepository.js";
 
 const SETTINGS = { ...TEST_SETTINGS, ...TEST_GOOGLE_SETTINGS };
 const OWNER = TEST_SETTINGS.OWNER_EMAIL;
@@ -46,7 +44,6 @@ function setup(clock: { now: Date } = { now: new Date() }) {
     checkDatabase: async () => true,
     odometer: createOdometerService(fakeRepo()),
     gifts: createGiftService(fakeGiftRepo()),
-    workouts: createWorkoutService(fakeWorkoutRepo()),
     weight: createWeightService(fakeWeightRepo()),
     maintenance: createMaintenanceService(fakeMaintenanceRepo()),
     people: createPeopleService(users),

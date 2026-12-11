@@ -7,7 +7,7 @@ import { getUnavailable, reportUnavailable, setUnavailable } from "../api/availa
 import { createClient } from "../api/client";
 import type { Api } from "../api/types";
 import { createDemoApi } from "../demo/demoApi";
-import { HealthPage } from "../pages/health/HealthPage";
+import { DashboardPage } from "../pages/dashboard/DashboardPage";
 import { FailureText } from "../ui/FailureText";
 import { AppShell } from "./AppShell";
 import { AvailabilityBanner, RECHECK_MS } from "./AvailabilityBanner";
@@ -191,18 +191,18 @@ describe("the message where the failed part would be", () => {
 
 describe("a page whose data could not be loaded", () => {
   it("[AC-OPS-14.4] says the database is not available, in place of the usual failure text, and the rest of the app still opens", async () => {
-    const api = { ...createDemoApi(), listWorkouts: async () => Promise.reject(new Error("503")) } as Api;
+    const api = { ...createDemoApi(), listWeights: async () => Promise.reject(new Error("503")) } as Api;
     setUnavailable(["database"]);
     render(
       <MemoryRouter>
         <ApiProvider api={api}>
-          <HealthPage today="2026-11-26" />
+          <DashboardPage today="2026-11-26" />
         </ApiProvider>
       </MemoryRouter>,
     );
-    expect(await screen.findByText("The database is not available right now. Try again in a few minutes.")).toBeTruthy();
-    expect(screen.queryByText("That did not work. Try again.")).toBeNull();
+    expect((await screen.findAllByText("The database is not available right now. Try again in a few minutes.")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Could not load this. Try again later.")).toBeNull();
     // The links to the other screens are still there: nothing is blank and nothing is stuck.
-    expect(screen.getByRole("link", { name: /Weight/ })).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: /Giving/ }).length).toBeGreaterThan(0);
   });
 });

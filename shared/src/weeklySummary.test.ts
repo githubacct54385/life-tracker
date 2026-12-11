@@ -4,7 +4,7 @@ import { weeklySummary } from "./weeklySummary";
 
 // Synthetic data. Today is Tuesday 2026-11-24, so this week runs Friday 2026-11-20 to Thursday 2026-11-26, and the week before runs 2026-11-13 to 2026-11-19.
 const today = "2026-11-24";
-const none = { readings: [], workouts: [], weights: [], gifts: [], special: [] };
+const none = { readings: [], weights: [], gifts: [], special: [] };
 const gift = (dateGiven: string, cents: number) => ({ dateGiven, forMonth: dateGiven.slice(0, 7), cents });
 const special = (dateGiven: string, cents: number) => ({ dateGiven, occasion: "Example", cents });
 
@@ -30,21 +30,6 @@ describe("weeklySummary", () => {
     const two = weeklySummary({ ...none, readings: [{ date: "2026-11-13", miles: 1150 }, { date: "2026-11-20", miles: 1220 }] }, today).miles;
     expect(two.current).toBe(70);
     expect(two.previous).toBeUndefined();
-  });
-
-  it("[AC-DSH-02.1][AC-DSH-02.2] counts workouts Friday to Thursday, this week and the week before", () => {
-    const workouts = [
-      { date: "2026-11-20", minutes: 30 },
-      { date: "2026-11-23", minutes: null, reps: 50 },
-      { date: "2026-11-19", minutes: 20 }, // Thursday: last week
-      { date: "2026-11-13", minutes: 20 }, // Friday: last week
-      { date: "2026-11-12", minutes: 20 }, // two weeks ago
-    ];
-    expect(weeklySummary({ ...none, workouts }, today).workouts).toEqual({ current: 2, previous: 2 });
-  });
-
-  it("[AC-DSH-02.3] a week with no workouts is no data, not a zero", () => {
-    expect(weeklySummary({ ...none, workouts: [{ date: "2026-11-01", minutes: 10 }] }, today).workouts).toEqual({ current: undefined, previous: undefined });
   });
 
   it("[AC-DSH-02.1][AC-DSH-02.2] gives the weight change of the trend this week and the week before, and no data without a week of history", () => {
@@ -73,7 +58,7 @@ describe("weeklySummary", () => {
 
   it("[AC-DSH-02.3] nothing at all gives no data for every figure", () => {
     const s = weeklySummary(none, today);
-    expect([s.miles.current, s.workouts.current, s.weightChange.current, s.givingCents.current]).toEqual([undefined, undefined, undefined, undefined]);
+    expect([s.miles.current, s.weightChange.current, s.givingCents.current]).toEqual([undefined, undefined, undefined]);
   });
 
   it("[AC-DSH-02.1] rejects a date that is not a calendar date", () => {

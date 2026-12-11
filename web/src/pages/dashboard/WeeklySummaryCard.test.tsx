@@ -9,7 +9,7 @@ import { DashboardPage } from "./DashboardPage";
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
-// Synthetic data only: the demo has weights from Nov 4 to Nov 17, odometer readings every Friday up to Nov 6, workouts on
+// Synthetic data only: the demo has weights from Nov 4 to Nov 17, odometer readings every Friday up to Nov 6, and on
 // Nov 3, 5 and 6, and regular gifts for Sep to Nov 2026 (given in Oct and Nov) with special contributions on Sep 14 and Mar 29.
 // "Today" Sunday Nov 8 puts the week Friday Nov 6 to Thursday Nov 12 on the card.
 function open(api: Api = createDemoApi(), today = "2026-11-08") {
@@ -26,19 +26,16 @@ const card = () => screen.findByRole("region", { name: "This week" });
 const figure = async (name: string) => within(await card()).getByRole("heading", { name }).closest("li") as HTMLElement;
 
 describe("This week card (DSH-02)", () => {
-  it("[AC-DSH-02.1] shows a This week card with the dates of the week and the four figures", async () => {
+  it("[AC-DSH-02.1] shows a This week card with the dates of the week and the three figures", async () => {
     open();
     const c = await card();
     expect(within(c).getByText("Nov 6 to Nov 12 (Friday to Thursday)")).toBeTruthy();
-    for (const name of ["Miles", "Workouts", "Weight", "Money given"]) expect(within(c).getByRole("heading", { name })).toBeTruthy();
+    for (const name of ["Miles", "Weight", "Money given"]) expect(within(c).getByRole("heading", { name })).toBeTruthy();
     expect(await within(await figure("Miles")).findByText("212 miles")).toBeTruthy();
-    expect(within(await figure("Workouts")).getByText("1 workout")).toBeTruthy();
   });
 
   it("[AC-DSH-02.2] each figure says how it compares with the week before, in words", async () => {
     open();
-    const workouts = await figure("Workouts");
-    expect(await within(workouts).findByText("1 fewer workout than the week before")).toBeTruthy(); // 1 now, 2 the week before
     const miles = await figure("Miles");
     expect(await within(miles).findByText(/than the week before|Same as the week before/)).toBeTruthy();
     expect(within(miles).queryByText("No data")).toBeNull();
@@ -57,18 +54,16 @@ describe("This week card (DSH-02)", () => {
     expect(await within(giving).findByText("No data")).toBeTruthy();
     expect(within(giving).queryByText(/\$0\.00/)).toBeNull();
     cleanup();
-    open(createDemoApi(), "2026-12-20"); // a week with no readings, workouts, weights or gifts at all
+    open(createDemoApi(), "2026-12-20"); // a week with no readings, weights or gifts at all
     const c = await card();
-    expect(await within(await figure("Workouts")).findByText("No data")).toBeTruthy();
     expect(await within(await figure("Miles")).findByText("No data")).toBeTruthy();
-    expect(within(c).getAllByText("No data")).toHaveLength(4);
-    expect(within(c).queryByText(/(^|\s)0 workouts/)).toBeNull();
+    expect(within(c).getAllByText("No data")).toHaveLength(3);
   });
 
   it("[AC-DSH-02.4] each figure links to the page that holds it", async () => {
     open();
     await card();
-    for (const [name, to] of [["Miles", "/car/stats"], ["Workouts", "/health"], ["Weight", "/health/weight"], ["Money given", "/giving"]] as const) {
+    for (const [name, to] of [["Miles", "/car/stats"], ["Weight", "/health/weight"], ["Money given", "/giving"]] as const) {
       expect(within(await figure(name)).getByRole("link", { name }).getAttribute("href")).toBe(to);
     }
   });
@@ -85,15 +80,15 @@ describe("This week card (DSH-02)", () => {
     open(counted);
     await card();
     await within(await figure("Miles")).findByText("212 miles");
-    for (const name of ["listWeights", "listAllReadings", "listWorkouts", "listGifts", "listSpecialContributions"]) expect(calls[name], name).toBe(1);
+    for (const name of ["listWeights", "listAllReadings", "listGifts", "listSpecialContributions"]) expect(calls[name], name).toBe(1);
   });
 
   it("[AC-DSH-02.5] shows a loading state while the lists load, and a clear error for a figure whose list failed, leaving the others", async () => {
     const api = createDemoApi();
-    const slow: Api = { ...api, listWorkouts: () => new Promise(() => {}), listGifts: () => Promise.reject(new Error("boom")) };
+    const slow: Api = { ...api, listWeights: () => new Promise(() => {}), listGifts: () => Promise.reject(new Error("boom")) };
     open(slow);
-    const workouts = await figure("Workouts");
-    expect(within(workouts).getByText("Loading…")).toBeTruthy();
+    const weight = await figure("Weight");
+    expect(within(weight).getByText("Loading…")).toBeTruthy();
     expect(await within(await figure("Money given")).findByText("Could not load this.")).toBeTruthy();
     expect(await within(await figure("Miles")).findByText("212 miles")).toBeTruthy();
   });

@@ -3,7 +3,7 @@
 // never a header value, a body, or a count of anything private.
 
 /** Paths that list data. The smoke identity can read them and cannot write (ADR-0023). */
-export const READ_PATHS = ["/api/odometer", "/api/gifts", "/api/gifts/special", "/api/weight", "/api/workouts"];
+export const READ_PATHS = ["/api/odometer", "/api/gifts", "/api/gifts/special", "/api/weight"];
 
 /** What an unsigned request may come back as. Access redirects to its sign-in page; the Worker itself answers 401. It must never be 200. */
 const REFUSED = new Set([301, 302, 303, 307, 308, 401, 403]);

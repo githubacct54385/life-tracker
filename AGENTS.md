@@ -88,7 +88,7 @@ Every screen must work at three breakpoints. Mobile is the default and is design
 - Destinations: Home, Giving, Health, Car, More, the same five at every width (phone tab bar, tablet rail and desktop sidebar). Settings, Groceries and Homework are inside More. A new feature goes in More (or a tab), never only in one layout. There is no Money destination (ADR-0021). See ADR-0017 and ADR-0030.
 - Write mobile styles first, then add wider layouts.
 - No horizontal scrolling at 360, 768, and 1280 px.
-- Imports (Apple Health, mileage spreadsheet) are allowed on all viewports. If an Apple Health export is too large for the device, show "Import from a computer" (AC-HLT-03.7).
+- The mileage spreadsheet import is allowed on all viewports. (The Apple Health import and all workout tracking were removed: ADR-0031.)
 - Layout tests check all three widths. Only layout tests run the full width matrix.
 
 ## Testing

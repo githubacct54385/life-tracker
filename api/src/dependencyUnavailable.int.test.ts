@@ -10,14 +10,12 @@ import { peopleService } from "./services/peopleService.js";
 import { createGiftService } from "./services/giftService.js";
 import { createMaintenanceService } from "./services/maintenanceService.js";
 import { createWeightService } from "./services/weightService.js";
-import { createWorkoutService } from "./services/workoutService.js";
 import { createWorker, type Env } from "./worker.js";
 import { maintenanceRepository } from "./repositories/maintenanceRepository.js";
 import { createLogger } from "./telemetry/logger.js";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens.js";
 import { fakeGiftRepo } from "./testing/fakeGiftRepository.js";
 import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
-import { fakeWorkoutRepo } from "./testing/fakeWorkoutRepository.js";
 
 const server = inject("postgres");
 
@@ -41,7 +39,6 @@ describe.skipIf(!server)("a part is down (real Postgres driver)", () => {
     checkDatabase: databaseReachable,
     odometer: odometerService,
     gifts: createGiftService(fakeGiftRepo()),
-    workouts: createWorkoutService(fakeWorkoutRepo()),
     weight: createWeightService(fakeWeightRepo()),
     maintenance: createMaintenanceService(maintenanceRepository),
     people: peopleService,

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { isValidTimeZone } from "./timeZone.js";
 
 // A person's settings that follow them between devices (SET-08, AC-SET-08.9): the time zone and the weight unit. The theme stays on each
-// device, and the weekly workout goal already has its own route. A value that was never saved is null.
+// device. A value that was never saved is null.
 
 export const weightUnitSchema = z.enum(["lb", "kg"]);
 

@@ -18,7 +18,6 @@ import { createGiftService } from "./services/giftService.js";
 import { createMaintenanceService } from "./services/maintenanceService.js";
 import { createOdometerService } from "./services/odometerService.js";
 import { createWeightService } from "./services/weightService.js";
-import { createWorkoutService } from "./services/workoutService.js";
 import { createPersonDataService } from "./services/personDataService.js";
 import { peopleService } from "./services/peopleService.js";
 import { createLogger } from "./telemetry/logger.js";
@@ -28,7 +27,6 @@ import { fakeGiftRepo } from "./testing/fakeGiftRepository.js";
 import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
 import { fakeRepo } from "./testing/fakeOdometerRepository.js";
 import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
-import { fakeWorkoutRepo } from "./testing/fakeWorkoutRepository.js";
 
 const server = inject("postgres");
 
@@ -46,8 +44,6 @@ const SEEDS: Record<(typeof PERSON_TABLES)[number], string> = {
   service_places: "INSERT INTO service_places (name, user_id) VALUES ('Sample Garage', $1)",
   odometer_readings: "INSERT INTO odometer_readings (reading_date, miles, user_id) VALUES ('2026-11-01', 1000, $1)",
   weight_entries: "INSERT INTO weight_entries (entry_date, pounds, user_id) VALUES ('2026-11-01', 150, $1)",
-  workouts: "INSERT INTO workouts (workout_date, workout_type, minutes, user_id) VALUES ('2026-11-01', 'Walk', 30, $1)",
-  workout_goals: "INSERT INTO workout_goals (user_id, per_week) VALUES ($1, 3)",
   user_settings: "INSERT INTO user_settings (user_id, time_zone, weight_unit) VALUES ($1, 'America/Chicago', 'kg')",
   regular_gifts: "INSERT INTO regular_gifts (given_on, for_month, amount, method, user_id) VALUES ('2026-11-01', '2026-11-01', 10, 'card', $1)",
   special_contributions: "INSERT INTO special_contributions (given_on, occasion, amount, method, user_id) VALUES ('2026-11-01', 'Sample', 5, 'card', $1)",
@@ -124,7 +120,6 @@ describe.skipIf(!server)("erasing a person with a real Postgres (SET-08)", () =>
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(fakeGiftRepo()),
-      workouts: createWorkoutService(fakeWorkoutRepo()),
       weight: createWeightService(fakeWeightRepo()),
       maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       people: peopleService,
@@ -139,7 +134,7 @@ describe.skipIf(!server)("erasing a person with a real Postgres (SET-08)", () =>
     store.files.set(key!, { bytes: new Uint8Array([1]), contentType: "application/pdf" });
 
     expect((await post(`/api/admin/people/${friend}/delete`, { email: "wrong@example.test" })).status).toBe(409);
-    expect(await count("workouts", friend)).toBe(1);
+    expect(await count("weight_entries", friend)).toBe(1);
     expect((await post(`/api/admin/people/${owner}/delete`, { email: TEST_SETTINGS.OWNER_EMAIL })).status).toBe(409);
     expect((await q("SELECT id FROM users WHERE id = $1", [owner])).rows).toHaveLength(1);
 
@@ -160,7 +155,6 @@ describe.skipIf(!server)("erasing a person with a real Postgres (SET-08)", () =>
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(fakeGiftRepo()),
-      workouts: createWorkoutService(fakeWorkoutRepo()),
       weight: createWeightService(fakeWeightRepo()),
       maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       people: peopleService,

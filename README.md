@@ -14,14 +14,14 @@ Sample data only, made up in code. These pictures are rebuilt automatically when
 |---|---|---|
 | Home | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-home-mobile.png" alt="Home, this week at a glance, phone width" width="180"> | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-home-desktop.png" alt="Home, this week at a glance, desktop width" width="420"> |
 | Car | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-car-mobile.png" alt="Car, maintenance with the cost and gap charts, phone width" width="180"> | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-car-desktop.png" alt="Car, maintenance with the cost and gap charts, desktop width" width="420"> |
-| Health | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-health-mobile.png" alt="Health, weekly workouts and weight, phone width" width="180"> | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-health-desktop.png" alt="Health, weekly workouts and weight, desktop width" width="420"> |
+| Health | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-health-mobile.png" alt="Health, weight, phone width" width="180"> | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-health-desktop.png" alt="Health, weight, desktop width" width="420"> |
 
 ## What it does
 
 - **Car:** log the odometer in seconds, see weekly mileage with graphs and a rolling average, import a mileage spreadsheet, and keep a maintenance log with history and private document storage for receipts. It says when each service is next due (by miles or by date), charts the gaps between visits against the interval you set, and shows what the car costs by month, place and kind of service, with a cost per mile.
-- **Health:** log weight and see the trend, log workouts such as push-ups, and see the weekly workout chart with a goal, and weight and workouts side by side.
+- **Health:** log weight and see the trend.
 - **Giving:** log charitable giving by month, including special contributions, with a history and charts.
-- **Home:** one phone-sized dashboard with the latest weight, last week's miles, workouts this week and giving so far this year, a weekly summary, and any service that is due soon, plus quick actions.
+- **Home:** one phone-sized dashboard with the latest weight, last week's miles and giving so far this year, a weekly summary, and any service that is due soon, plus quick actions.
 - **Groceries:** one shopping list, grouped by store section, tick items off as you find them, and finish the trip to clear it. It keeps working with no signal in the shop and sends your changes when the signal returns.
 - **Everywhere:** installable as a PWA, works at phone, tablet and desktop widths, and has light, dark and system themes. If the database, document storage or sign-in is down, a banner says which part, and the page says so in place instead of failing silently.
 - **Demo:** the Home, Giving, Health and Car screens on made-up data, with all the charts, running entirely in the browser at `/demo`. It is read-only: pressing a save or delete button shows a note and changes nothing.
@@ -146,15 +146,6 @@ erDiagram
         date entry_date "one per person per day"
         numeric pounds
     }
-    workouts {
-        bigint id PK
-        bigint user_id FK
-        date workout_date
-        text workout_type
-        int minutes "or reps"
-        int reps
-        text source "manual or apple_watch"
-    }
     regular_gifts {
         bigint id PK
         bigint user_id FK
@@ -204,7 +195,6 @@ erDiagram
     }
     users ||--o{ odometer_readings : has
     users ||--o{ weight_entries : has
-    users ||--o{ workouts : has
     users ||--o{ regular_gifts : has
     users ||--o{ special_contributions : has
     users ||--o{ service_places : has

@@ -10,7 +10,6 @@ import { connectFreshAppDatabase, disconnectAppDatabase } from "./repositories/o
 import { odometerRepository } from "./repositories/odometerRepository.js";
 import { addTestPerson } from "./repositories/personTestDatabase.js";
 import { weightRepository } from "./repositories/weightRepository.js";
-import { workoutRepository } from "./repositories/workoutRepository.js";
 import { giftRepository } from "./repositories/giftRepository.js";
 import { createDocumentService } from "./services/documentService.js";
 import { groceryRepository } from "./repositories/groceryRepository.js";
@@ -22,7 +21,6 @@ import { createMaintenanceService } from "./services/maintenanceService.js";
 import { createOdometerService } from "./services/odometerService.js";
 import { peopleService, type PeopleService } from "./services/peopleService.js";
 import { createWeightService } from "./services/weightService.js";
-import { createWorkoutService } from "./services/workoutService.js";
 import { createLogger } from "./telemetry/logger.js";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens.js";
 import { fakeDocumentStore } from "./testing/fakeDocuments.js";
@@ -38,7 +36,6 @@ const ROUTES = [
   "GET /api/odometer", "POST /api/odometer", "POST /api/odometer/import", "PUT /api/odometer/:id", "DELETE /api/odometer/:id",
   "GET /api/gifts", "POST /api/gifts", "PUT /api/gifts/:id", "DELETE /api/gifts/:id",
   "GET /api/gifts/special", "POST /api/gifts/special", "PUT /api/gifts/special/:id", "DELETE /api/gifts/special/:id",
-  "GET /api/workouts", "GET /api/workouts/goal", "PUT /api/workouts/goal", "POST /api/workouts", "POST /api/workouts/import", "PUT /api/workouts/:id", "DELETE /api/workouts/:id",
   "GET /api/weight", "POST /api/weight", "PUT /api/weight/:id", "DELETE /api/weight/:id",
   "GET /api/groceries", "POST /api/groceries", "PUT /api/groceries/:id", "DELETE /api/groceries/:id", "DELETE /api/groceries",
   "GET /api/maintenance", "POST /api/maintenance", "PUT /api/maintenance/:id", "DELETE /api/maintenance/:id",
@@ -71,7 +68,6 @@ describe.skipIf(!server)("one person cannot reach another person's data (real Po
         checkDatabase: async () => true,
         odometer: createOdometerService(odometerRepository, { now: () => new Date("2026-11-13T12:00:00Z") }),
         gifts: createGiftService(giftRepository),
-        workouts: createWorkoutService(workoutRepository, { now: () => new Date("2026-11-13T12:00:00Z") }),
         weight: createWeightService(weightRepository, { now: () => new Date("2026-11-13T12:00:00Z") }),
         maintenance: createMaintenanceService(maintenanceRepository, { now: () => new Date("2026-11-13T12:00:00Z"), documents }),
         documents,
@@ -137,15 +133,6 @@ describe.skipIf(!server)("one person cannot reach another person's data (real Po
     expect(JSON.stringify((await a("GET", "/api/gifts/special")).json)).toContain("Sample appeal");
   });
 
-  it("[AC-SET-04.2][AC-SET-04.8] workouts are private to the person who saved them", async () => {
-    const saved = await a("POST", "/api/workouts", { type: "Run", minutes: 30 });
-    expect(saved.status).toBe(201);
-    expect(JSON.stringify((await b("GET", "/api/workouts")).json)).not.toContain("Run");
-    await sameAsMissing(b, "PUT", (n) => `/api/workouts/${n}`, saved.json.id, { type: "Hike", minutes: 90 });
-    await sameAsMissing(b, "DELETE", (n) => `/api/workouts/${n}`, saved.json.id);
-    expect(JSON.stringify((await a("GET", "/api/workouts")).json)).toContain("Run");
-  });
-
   it("[AC-SET-08.9][AC-SET-04.8] a person's settings are private: each person has their own, and one person's change never shows to another", async () => {
     expect((await a("GET", "/api/me/settings")).json).toEqual({ timeZone: null, weightUnit: null });
     expect((await a("PUT", "/api/me/settings", { timeZone: "America/Chicago", weightUnit: "kg" })).json).toEqual({ timeZone: "America/Chicago", weightUnit: "kg" });
@@ -154,24 +141,6 @@ describe.skipIf(!server)("one person cannot reach another person's data (real Po
     expect((await a("PUT", "/api/me/settings", { timeZone: "Europe/London" })).json).toEqual({ timeZone: "Europe/London", weightUnit: "kg" }); // a value left out is kept
     expect((await a("GET", "/api/me/settings")).json).toEqual({ timeZone: "Europe/London", weightUnit: "kg" });
     expect((await b("GET", "/api/me/settings")).json).toEqual({ timeZone: null, weightUnit: "lb" });
-  });
-
-  it("[AC-SET-04.2][AC-SET-04.8][AC-HLT-03.2] imported watch workouts are private: the same workout imported by two people is two workouts, and each sees only their own", async () => {
-    const row = { startedAt: "2026-11-05T13:12:33Z", date: "2026-11-05", type: "Run", minutes: 32 };
-    expect((await a("POST", "/api/workouts/import", { rows: [row] })).json).toEqual({ imported: 1, duplicates: 0 });
-    expect((await b("POST", "/api/workouts/import", { rows: [row, { ...row, minutes: 40 }] })).json).toEqual({ imported: 2, duplicates: 0 }); // a repeat of A's row is new for B
-    expect((await a("POST", "/api/workouts/import", { rows: [row] })).json).toEqual({ imported: 0, duplicates: 1 });
-    const imported = async (who: Call) => (await who("GET", "/api/workouts")).json.workouts.filter((w: { source: string }) => w.source === "apple_watch").length;
-    expect(await imported(a)).toBe(1);
-    expect(await imported(b)).toBe(2);
-  });
-
-  it("[AC-SET-04.2][AC-SET-04.8][AC-HLT-05.6] the weekly workout goal is private: one person's goal is never another's, and each person has their own", async () => {
-    expect((await a("GET", "/api/workouts/goal")).json).toEqual({ perWeek: null });
-    expect((await a("PUT", "/api/workouts/goal", { perWeek: 4 })).json).toEqual({ perWeek: 4 });
-    expect((await b("GET", "/api/workouts/goal")).json).toEqual({ perWeek: null });
-    expect((await b("PUT", "/api/workouts/goal", { perWeek: 2 })).json).toEqual({ perWeek: 2 });
-    expect((await a("GET", "/api/workouts/goal")).json).toEqual({ perWeek: 4 });
   });
 
   it("[AC-SET-04.2][AC-SET-04.8][AC-SET-04.10] weight is private, and each person can have an entry for the same day", async () => {

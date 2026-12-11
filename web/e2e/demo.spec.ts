@@ -56,16 +56,10 @@ test("[AC-SET-10.15] the demo menu has exactly Home, Giving, Health and Car, and
   }
 });
 
-test("[AC-SET-10.8][AC-SET-10.10][AC-SET-10.11] Home shows the This week card, and Health shows the weekly workout chart with its goal and the weight and workouts chart, on made-up data", { tag: ["@AC-SET-10.8", "@AC-SET-10.10", "@AC-SET-10.11"] }, async ({ page }) => {
+test("[AC-SET-10.8] Home shows the This week card, on made-up data", { tag: ["@AC-SET-10.8"] }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/demo");
   await expect(page.getByRole("heading", { name: "This week", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Workouts this week" })).toBeVisible();
-  await page.goto("/demo/health");
-  await expect(page.getByRole("heading", { name: "Weekly workouts" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Weight and workouts" })).toBeVisible();
-  await expect(page.getByRole("img", { name: /workouts/i }).first()).toBeVisible();
-  await expect(page.getByRole("spinbutton").or(page.getByRole("textbox")).first()).toHaveValue("3"); // the goal line
 });
 
 test("[AC-SET-10.12][AC-SET-10.13] Car shows the service gaps chart and the cost charts on made-up services", { tag: ["@AC-SET-10.12", "@AC-SET-10.13"] }, async ({ page }) => {

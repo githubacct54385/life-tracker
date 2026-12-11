@@ -5,7 +5,6 @@ import { ApiProvider } from "../api/ApiContext";
 import { createDemoApi } from "../demo/demoApi";
 import { LogOdometerPage } from "./car/LogOdometerPage";
 import { GivingPage } from "./giving/GivingPage";
-import { HealthPage } from "./health/HealthPage";
 import { Button } from "../ui/Button";
 
 afterEach(cleanup);
@@ -28,17 +27,6 @@ describe("Giving history", () => {
     expect(within(early).queryByText("$0.00")).toBeNull();
     const november = within(monthsSection).getByRole("listitem", { name: "November 2026" });
     expect(within(november).getAllByText(/\$/).length).toBeGreaterThan(0);
-  });
-});
-
-describe("Health totals", () => {
-  it("[AC-SET-02.11] a week with only pushups shows a dash for time, not 0 min", async () => {
-    const api = createDemoApi({ now: () => new Date(2026, 10, 30, 9, 0) });
-    await api.logWorkout({ type: "Pushups", reps: 40 });
-    open(<HealthPage today="2026-11-30" />, api);
-    const tables = await screen.findAllByRole("table");
-    expect(within(tables[0]!).getAllByLabelText("No timed workouts").length).toBeGreaterThan(0);
-    expect(within(tables[0]!).queryByText("0 min")).toBeNull();
   });
 });
 

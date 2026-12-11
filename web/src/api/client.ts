@@ -6,7 +6,6 @@ import {
   deleteMyDataResponseSchema,
   accessFormSchema,
   settingsSchema,
-  importWorkoutsResultSchema,
   adminAccessRequestsResponseSchema,
   meResponseSchema,
   documentListResponseSchema,
@@ -39,9 +38,6 @@ import {
   unavailableResponseSchema,
   weightEntrySchema,
   weightListResponseSchema,
-  workoutListResponseSchema,
-  workoutGoalSchema,
-  workoutRecordSchema,
 } from "@life-tracker/shared";
 import { loadPreferences } from "../settings/preferences";
 import type { Api } from "./types";
@@ -206,25 +202,6 @@ export function createClient(
       return importMileageResultSchema.parse(await (await send("/api/odometer/import", init)).json());
     },
 
-    async listWorkouts() {
-      return workoutListResponseSchema.parse(await request("/api/workouts"));
-    },
-    async logWorkout(workout) {
-      return workoutRecordSchema.parse(await request("/api/workouts", jsonBody("POST", workout)));
-    },
-    async editWorkout(id, workout) {
-      return workoutRecordSchema.parse(await request(`/api/workouts/${id}`, jsonBody("PUT", workout)));
-    },
-    async deleteWorkout(id) {
-      await send(`/api/workouts/${id}`, { method: "DELETE" });
-    },
-
-    async getWorkoutGoal() {
-      return workoutGoalSchema.parse(await request("/api/workouts/goal"));
-    },
-    async saveWorkoutGoal(perWeek) {
-      return workoutGoalSchema.parse(await request("/api/workouts/goal", jsonBody("PUT", { perWeek })));
-    },
     async listGroceries() {
       return groceryListResponseSchema.parse(await request("/api/groceries"));
     },
@@ -325,9 +302,6 @@ export function createClient(
     },
     async signOut() {
       await send("/api/auth/signout", { method: "POST" });
-    },
-    async importWorkouts(rows) {
-      return importWorkoutsResultSchema.parse(await request("/api/workouts/import", jsonBody("POST", { rows })));
     },
     async getSettings() {
       return settingsSchema.parse(await request("/api/me/settings"));

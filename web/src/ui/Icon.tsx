@@ -25,7 +25,6 @@ const PATHS = {
       <path d="M8 10a4 4 0 0 1 8 0M12 10l1.8-2" />
     </>
   ),
-  dumbbell: <path d="M6 8v8M3 10v4M18 8v8M21 10v4M6 12h12" />,
   gauge: <path d="M4 18a8 8 0 1 1 16 0M12 18l4-5" />,
   gift: (
     <>

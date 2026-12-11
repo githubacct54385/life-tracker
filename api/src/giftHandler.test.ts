@@ -8,12 +8,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "./app";
 import { createGiftService } from "./services/giftService";
 import { createOdometerService } from "./services/odometerService";
-import { createWorkoutService } from "./services/workoutService";
 import { createLogger } from "./telemetry/logger";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens";
 import { fakeGiftRepo } from "./testing/fakeGiftRepository";
 import { fakeRepo } from "./testing/fakeOdometerRepository";
-import { fakeWorkoutRepo } from "./testing/fakeWorkoutRepository";
 import { fakePeople } from "./testing/fakePeople.js";
 
 const gift = { dateGiven: "2026-02-03", forMonth: "2026-01", cents: 10_000, method: "check" as const, description: null };
@@ -29,7 +27,6 @@ describe("/api/gifts", () => {
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(fakeGiftRepo()),
-      workouts: createWorkoutService(fakeWorkoutRepo()),
       weight: createWeightService(fakeWeightRepo()), maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       people: fakePeople(), keys: issuer.keys,
     });
@@ -90,7 +87,6 @@ describe("/api/gifts/special", () => {
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(fakeGiftRepo([gift])),
-      workouts: createWorkoutService(fakeWorkoutRepo()),
       weight: createWeightService(fakeWeightRepo()), maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       people: fakePeople(), keys: issuer.keys,
     });

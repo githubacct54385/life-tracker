@@ -18,7 +18,6 @@ import { createOdometerService } from "./services/odometerService.js";
 import { peopleService } from "./services/peopleService.js";
 import { signInService } from "./services/signInService.js";
 import { createWeightService } from "./services/weightService.js";
-import { createWorkoutService } from "./services/workoutService.js";
 import { createLogger } from "./telemetry/logger.js";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens.js";
 import { TEST_GOOGLE_SETTINGS } from "./testing/fakeGoogle.js";
@@ -26,7 +25,6 @@ import { fakeGiftRepo } from "./testing/fakeGiftRepository.js";
 import { fakeGroceryRepo } from "./testing/fakeGroceryRepository.js";
 import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
 import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
-import { fakeWorkoutRepo } from "./testing/fakeWorkoutRepository.js";
 
 const server = inject("postgres");
 const SETTINGS = { ...TEST_SETTINGS, ...TEST_GOOGLE_SETTINGS };
@@ -44,7 +42,6 @@ describe.skipIf(!server)("the Admin routes with a real Postgres (SET-08)", () =>
       checkDatabase: async () => true,
       odometer: createOdometerService(odometerRepository),
       gifts: createGiftService(fakeGiftRepo()),
-      workouts: createWorkoutService(fakeWorkoutRepo()),
       weight: createWeightService(fakeWeightRepo()),
       maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       groceries: createGroceryService(fakeGroceryRepo()),

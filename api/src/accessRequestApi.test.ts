@@ -8,7 +8,6 @@ import { createGiftService } from "./services/giftService.js";
 import { createMaintenanceService } from "./services/maintenanceService.js";
 import { createOdometerService } from "./services/odometerService.js";
 import { createWeightService } from "./services/weightService.js";
-import { createWorkoutService } from "./services/workoutService.js";
 import { createPeopleService } from "./services/peopleService.js";
 import { createPersonDataService } from "./services/personDataService.js";
 import { createLogger } from "./telemetry/logger.js";
@@ -21,7 +20,6 @@ import { fakeRepo } from "./testing/fakeOdometerRepository.js";
 import { fakePersonData } from "./testing/fakePersonData.js";
 import { fakeUsers } from "./testing/fakeUsers.js";
 import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
-import { fakeWorkoutRepo } from "./testing/fakeWorkoutRepository.js";
 
 const OPEN = { ...TEST_SETTINGS, TURNSTILE_SECRET: "test-secret", TURNSTILE_SITE_KEY: "test-site-key", RESEND_API_KEY: "test-resend" };
 let issuer: Awaited<ReturnType<typeof createTestIssuer>>;
@@ -51,7 +49,6 @@ function setup(options: { botOk?: boolean; emailOk?: boolean } = {}) {
     checkDatabase: async () => true,
     odometer: createOdometerService(fakeRepo()),
     gifts: createGiftService(fakeGiftRepo()),
-    workouts: createWorkoutService(fakeWorkoutRepo()),
     weight: createWeightService(fakeWeightRepo()),
     maintenance: createMaintenanceService(fakeMaintenanceRepo()),
     people: createPeopleService(users),

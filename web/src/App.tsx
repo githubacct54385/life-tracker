@@ -9,7 +9,6 @@ import { CarPage } from "./pages/car/CarPage";
 import { ImportMileagePage } from "./pages/car/ImportMileagePage";
 import { LogOdometerPage } from "./pages/car/LogOdometerPage";
 import { HealthPage } from "./pages/health/HealthPage";
-import { LogWorkoutPage } from "./pages/health/LogWorkoutPage";
 import { MaintenancePage } from "./pages/car/MaintenancePage";
 import { GroceriesPage } from "./pages/groceries/GroceriesPage";
 import { SettingsPage } from "./settings/SettingsPage";
@@ -25,8 +24,6 @@ import { useDemoMode } from "./ui/demoNote";
 
 // The two pages that draw a chart load their code only when opened, so the chart library stays out of the first screen (OPS-13).
 const LogWeightPage = lazy(() => import("./pages/health/LogWeightPage").then((m) => ({ default: m.LogWeightPage })));
-// The Apple Health import loads its code only when opened (HLT-03), so the ZIP reader stays out of the first screen.
-const ImportHealthPage = lazy(() => import("./pages/health/ImportHealthPage").then((m) => ({ default: m.ImportHealthPage })));
 // The Homework screens load when they are opened, so they stay out of the first screen (OPS-10 budget).
 const HomeworkPage = lazy(() => import("./pages/homework/HomeworkPage").then((m) => ({ default: m.HomeworkPage })));
 const NewPlanPage = lazy(() => import("./pages/homework/NewPlanPage").then((m) => ({ default: m.NewPlanPage })));
@@ -57,8 +54,6 @@ export function App() {
         <Route path="giving/special" element={<SpecialContributionsPage />} />
         <Route path="health" element={<HealthPage />} />
         <Route path="health/weight" element={<Suspense fallback={<Skeleton lines={4} />}><LogWeightPage /></Suspense>} />
-        <Route path="health/workouts" element={<LogWorkoutPage />} />
-        {!demo && <Route path="health/import" element={<Suspense fallback={<Skeleton lines={4} />}><ImportHealthPage /></Suspense>} />}
         <Route path="car" element={<CarPage />} />
         <Route path="car/log" element={<LogOdometerPage />} />
         <Route path="car/maintenance" element={<MaintenancePage />} />

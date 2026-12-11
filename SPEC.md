@@ -10,7 +10,7 @@ A web app (installable on a phone) for tracking health, mileage, and charitable 
 
 - Track weekly mileage, with graphs, from a quick odometer entry and an imported spreadsheet history.
 - Track charitable giving by month, including special contributions.
-- Track weight and workouts, with workouts imported from Apple Watch.
+- Track weight. Workouts are not tracked here: they live in a separate app (removed from Life Tracker in 2026-12).
 - Be fast and pleasant on a phone, installed as a PWA.
 - Cost roughly $0 to $2 per month to run.
 - Look professional enough to show in a portfolio.
@@ -64,25 +64,19 @@ Out of scope as of 2026-11-10 (ADR-0021). Transaction tracking, accounts, catego
 | Feature | Priority |
 |---|---|
 | Log weight (a value; it is dated when saved, with no date to enter), with a trend line and moving average. Pounds or kilograms. | MVP |
-| Log workouts manually (type, duration, notes; dated when saved, with no date to enter). Pushups are counted, not timed: enter how many | MVP |
-| Import workouts from an Apple Health export (the ZIP is opened in the browser) | MVP |
-| Workout history, weekly and monthly totals, consistency streaks | MVP |
-| Weekly workout chart for the last 12 weeks (Friday to Thursday weeks), split by workout type, with a weekly goal of 1 to 14 workouts, a goal line, workouts left this week, and the streak of weeks that met the goal (HLT-05) | MVP |
 | Goal: target weight | Next |
-| Import weight from the Apple Health export too | Next |
 | Optional daily check-in: mood (1 to 5) and hours slept | Next |
-| Correlation view (for example, workouts vs. mood vs. miles driven). Weight and workout minutes together is built (HLT-06); mood, sleep and miles are not | Later |
+| Correlation view (for example, mood vs. sleep vs. miles driven). mood, sleep and miles are not built; workouts are no longer tracked in this app | Later |
 
 Notes:
-- Apple Health export: Health app, profile picture, Export All Health Data. This produces a ZIP with an XML file. The app opens it **in the browser** (in a background worker), reads only the workouts, and sends only those rows to the API. The ZIP itself never leaves the device (ADR-0009). Importing is a manual step. Fully automatic sync would need a native app or a third-party shortcut, and is out of scope.
-- Risk: very large exports may not fit in phone browser memory. A spike on a real phone comes before building this. Fallback: import from a computer.
+- Workouts and the Apple Health import were removed on 2026-12 because the owner tracks workouts in a separate app. All workout data was deleted by migration 0026. See ADR-0031.
 - Sleep without a watch: log bedtime and wake time by hand, which takes about 10 seconds. Mood and sleep only pay off if logged consistently, so they stay optional and are not in the first release.
 
 ### 6.3 Dashboard (home)
 
-- One phone-sized screen with the latest weight and trend, last week's miles, workouts this week, and year-to-date giving.
-- A **This week** card on top (DSH-02): miles, workouts, weight change and giving, each compared with the week before in words, each linking to its page. Weeks run Friday to Thursday on this card (ADR-0008), and a figure with no data in the week says "No data" instead of showing a zero. The older tiles below it keep their own rules (the Workouts tile counts Monday to Sunday).
-- Quick actions: add weight, add workout, log odometer, add giving.
+- One phone-sized screen with the latest weight and trend, last week's miles, and year-to-date giving.
+- A **This week** card on top (DSH-02): miles, weight change and giving, each compared with the week before in words, each linking to its page. Weeks run Friday to Thursday on this card (ADR-0008), and a figure with no data in the week says "No data" instead of showing a zero.
+- Quick actions: add weight, log odometer, add giving.
 
 ### 6.4 Settings and data control
 
@@ -242,7 +236,7 @@ Three breakpoints: **mobile** (under 640 px, the default, bottom tabs), **tablet
 **App and data**
 - Access enforced in two places once sign-in ships: the session cookie is verified, and every query is limited to the signed-in person's rows (see section 5, ADR-0026). Until then, Cloudflare Access plus the owner check.
 - Every non-GET request must carry a custom header, to block cross-site requests (ADR-0006).
-- The server validates everything it receives, including rows sent back by the browser at import commit (mileage and Apple Health).
+- The server validates everything it receives, including rows sent back by the browser at import commit (mileage).
 - HTTPS only, security headers, and a Content Security Policy.
 - Two database roles: a least-privilege one for the app, and an admin one used only for migrations (ADR-0003 idea, ADR-0021 platform). Encryption at rest and in transit. Neon's free plan has no IP allow-list, so credentials are long and random and live only in secrets.
 - No raw file storage. No health, odometer, or giving values in logs or telemetry.
@@ -271,7 +265,7 @@ Direction (ADR-0015): calm, modern, and professional, like a fintech or health d
 2. Dashboard
 3. Mileage: odometer entry, weekly list, graphs, spreadsheet import
 4. Giving: gift log, special contributions, history and totals
-5. Health: weight log with trend, workouts list and add, Apple Health import
+5. Health: weight log with trend
 6. Settings
 7. Demo-mode banner and entry point
 8. Tablet layout (done, in wireframes-suite.html)
@@ -283,7 +277,7 @@ About $0 per month on the Cloudflare Workers free plan, Cloudflare Access free t
 ## 11. Open questions
 
 1. Confirm the facts marked *Verify* in ADR-0021: Neon free-plan limits and restore window, Workers free-plan CPU and size limits, Cloudflare Access free-tier user limit and session length, and iOS PWA sign-in through Access.
-2. Spike: can a phone browser open a large Apple Health export? (ADR-0009) Built with a streaming reader and a "too large for this device" answer; the owner checks a real export on a real iPhone (docs/manual-checks.md, AC-HLT-03.5 and 03.7), and the phone limit is then set from that number.
+2. Spike: can a phone browser open a large Apple Health export? (ADR-0009) Dropped: the Apple Health import was removed (ADR-0031).
 
 Answered (see DECISIONS.md): navigation, wireframes, and accent color (forest green); mileage columns, week calculation, and history (gaps allowed); reminder approach (iPhone Reminder plus banner); giving methods and structure; family scope; mood and sleep (Next); theme direction (calm fintech, one teal or blue accent); domain (free `workers.dev` URL for now); AI insights (no); family journal (free text, tags later); hosting and database; testing strategy; release process; time zone, money, and units.
 
@@ -294,7 +288,7 @@ Answered (see DECISIONS.md): navigation, wireframes, and accent color (forest gr
 2. **Mileage MVP:** odometer entry, Excel import, weekly stats and graphs, cost and backup safeguards. This is a small module and a good first end-to-end test of the whole stack, including the first real release.
 3. **(Removed) Finance MVP:** out of scope, moved to a separate private repository (ADR-0021).
 4. **Giving MVP:** gift log and yearly totals.
-5. **Health MVP:** weight, workouts, Apple Health import.
+5. **Health MVP:** weight.
 6. **Dashboard and polish:** home screen, theme, accessibility, a read-only demo of Home, Giving, Health and Car (SET-10).
 7. **Next features:** fuel and maintenance, Family module, goals, data export and delete.
 

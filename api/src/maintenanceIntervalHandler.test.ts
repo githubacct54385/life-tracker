@@ -6,7 +6,6 @@ import { createGiftService } from "./services/giftService";
 import { createMaintenanceService } from "./services/maintenanceService.js";
 import { createOdometerService } from "./services/odometerService";
 import { createWeightService } from "./services/weightService";
-import { createWorkoutService } from "./services/workoutService";
 import { createLogger } from "./telemetry/logger";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens";
 import { fakeGiftRepo } from "./testing/fakeGiftRepository";
@@ -14,7 +13,6 @@ import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
 import { fakePeople } from "./testing/fakePeople.js";
 import { fakeRepo } from "./testing/fakeOdometerRepository";
 import { fakeWeightRepo } from "./testing/fakeWeightRepository";
-import { fakeWorkoutRepo } from "./testing/fakeWorkoutRepository";
 
 describe("/api/maintenance/intervals", () => {
   let call: (method: string, url: string, body?: unknown, token?: string | null, guard?: boolean) => Promise<Response>;
@@ -29,7 +27,6 @@ describe("/api/maintenance/intervals", () => {
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(fakeGiftRepo()),
-      workouts: createWorkoutService(fakeWorkoutRepo()),
       weight: createWeightService(fakeWeightRepo()),
       maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       people: fakePeople(),

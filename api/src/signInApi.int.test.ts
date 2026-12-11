@@ -14,7 +14,6 @@ import { createOdometerService } from "./services/odometerService.js";
 import { peopleService } from "./services/peopleService.js";
 import { signInService } from "./services/signInService.js";
 import { createWeightService } from "./services/weightService.js";
-import { createWorkoutService } from "./services/workoutService.js";
 import { createLogger } from "./telemetry/logger.js";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens.js";
 import { createFakeGoogle, TEST_GOOGLE_SETTINGS } from "./testing/fakeGoogle.js";
@@ -22,7 +21,6 @@ import { fakeGiftRepo } from "./testing/fakeGiftRepository.js";
 import { fakeGroceryRepo } from "./testing/fakeGroceryRepository.js";
 import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
 import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
-import { fakeWorkoutRepo } from "./testing/fakeWorkoutRepository.js";
 
 const server = inject("postgres");
 const ORIGIN = "https://staging.example.test";
@@ -43,7 +41,6 @@ describe.skipIf(!server)("sign in with Google, with a real Postgres (SET-07)", (
       checkDatabase: async () => true,
       odometer: createOdometerService(odometerRepository, { now: () => new Date("2026-11-13T12:00:00Z") }),
       gifts: createGiftService(fakeGiftRepo()),
-      workouts: createWorkoutService(fakeWorkoutRepo()),
       weight: createWeightService(fakeWeightRepo()),
       maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       groceries: createGroceryService(fakeGroceryRepo()),
