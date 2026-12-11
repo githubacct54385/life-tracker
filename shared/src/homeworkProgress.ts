@@ -22,6 +22,9 @@ export interface DayProgress {
   complete: boolean;
   /** For `madeUp`: the day the last missing task was recorded. */
   madeUpOn?: string;
+  /** How many of the day's items are done, out of `total`. The "pick at least one" group is one item, done when any of its tasks is marked. */
+  count: number;
+  total: number;
 }
 
 export interface HomeworkProgress {
@@ -49,14 +52,17 @@ export function homeworkProgress(plan: PlanDates & { dueDate: string }, offDays:
     const forDay = marks.filter((m) => m.day === date && taskIds.includes(m.taskId));
     const marked = (id: number) => forDay.some((m) => m.taskId === id);
     const group = taskIds.filter((id) => pickIds.includes(id));
+    const required = taskIds.filter((id) => !group.includes(id));
+    const total = required.length + (group.length > 0 ? 1 : 0);
+    const count = required.filter(marked).length + (group.some(marked) ? 1 : 0);
     const complete = taskIds.every((id) => group.includes(id) || marked(id)) && (group.length === 0 || group.some(marked));
     if (date >= today) {
-      days.push({ date, state: date === today ? "today" : "future", complete });
+      days.push({ date, state: date === today ? "today" : "future", complete, count, total });
     } else if (!complete) {
-      days.push({ date, state: "missed", complete });
+      days.push({ date, state: "missed", complete, count, total });
     } else {
       const last = forDay.reduce((latest, m) => (m.doneOn > latest ? m.doneOn : latest), date);
-      days.push(last > date ? { date, state: "madeUp", complete, madeUpOn: last } : { date, state: "done", complete });
+      days.push(last > date ? { date, state: "madeUp", complete, madeUpOn: last, count, total } : { date, state: "done", complete, count, total });
     }
   }
   const owed = days.filter((d) => d.state === "missed").map((d) => d.date);

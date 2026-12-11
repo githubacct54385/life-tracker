@@ -9,6 +9,8 @@ import { Skeleton } from "../../ui/Skeleton";
 import { todayLocal } from "../giving/giftFormat";
 import { Page } from "../Page";
 import { describeWeekdays, formatDay, formatFullDate } from "./homeworkFormat";
+import { MarkControl } from "./MarkControl";
+import { PlanCalendar } from "./PlanCalendar";
 
 const inputClass = "w-full rounded-xl border border-line bg-card px-3 py-3 text-lg text-ink";
 const textButton = "inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-gtext underline";
@@ -22,41 +24,6 @@ const MARK_REFUSALS = {
   future_day: "This day has not come yet, so it cannot be marked.",
   not_a_plan_day: "This day is not part of the plan.",
 } as const;
-
-/** One task on one day: a text box for a title task, a list for a choice board. A blank value clears it. */
-function MarkControl({ task, day, value, disabled, onSave }: { task: HomeworkTask; day: string; value: string; disabled: boolean; onSave: (task: HomeworkTask, day: string, value: string) => Promise<void> }) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
-  const id = `mark-${task.id}-${day}`;
-  if (task.kind === "choice") {
-    return (
-      <div>
-        <label className="block text-sm font-bold text-ink" htmlFor={id}>{task.title}</label>
-        <select id={id} className={inputClass} value={value} disabled={disabled} onChange={(e) => void onSave(task, day, e.target.value)}>
-          <option value="">Not done</option>
-          {task.options.map((option) => (
-            <option key={option} value={option}>{option}</option>
-          ))}
-        </select>
-      </div>
-    );
-  }
-  return (
-    <form
-      className="flex flex-wrap items-end gap-2"
-      onSubmit={(e: FormEvent) => {
-        e.preventDefault();
-        void onSave(task, day, text);
-      }}
-    >
-      <div className="min-w-0 flex-1">
-        <label className="block text-sm font-bold text-ink" htmlFor={id}>{task.title}</label>
-        <input id={id} className={inputClass} value={text} maxLength={HOMEWORK_LIMITS.markValue} autoComplete="off" disabled={disabled} onChange={(e) => setText(e.target.value)} />
-      </div>
-      <Button type="submit" variant="ghost" disabled={disabled || text.trim() === value} aria-label={`Save ${task.title} for ${formatDay(day)}`}>Save</Button>
-    </form>
-  );
-}
 
 /** Homework > a plan (HWK-01): the tasks, the covered days, breaks, and marking. `today` is a prop only so tests can fix the date. */
 export function PlanPage({ today = todayLocal() }: { today?: string } = {}) {
@@ -227,7 +194,9 @@ export function PlanPage({ today = todayLocal() }: { today?: string } = {}) {
         {message === "__failed__" ? <FailureText fallback="That did not save. Try again." /> : message}
       </p>
 
-      <section aria-labelledby="progress-heading" className="mt-2 rounded-xl border border-line bg-card p-3 text-ink">
+      <PlanCalendar calendar={planCalendar(plan, offDays)} progress={progress.days} tasks={tasks} values={values} today={today} startDate={plan.startDate} dueDate={plan.dueDate} onSave={saveMark} />
+
+      <section aria-labelledby="progress-heading" className="mt-4 rounded-xl border border-line bg-card p-3 text-ink">
         <h2 id="progress-heading" className="text-xl font-bold">Progress</h2>
         <p className="mt-1 text-lg">
           <strong>Owed:</strong> {progress.owed.length === 1 ? "1 day" : `${progress.owed.length} days`}
