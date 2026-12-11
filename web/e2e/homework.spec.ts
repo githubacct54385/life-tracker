@@ -20,8 +20,8 @@ async function mockApi(page: Page) {
   const day = (offset: number) => iso(new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset));
   const plan = { id: 1, name: "A winter packet with a long name that has to wrap on a very narrow phone screen", startDate: day(-8), dueDate: day(1), weekdays: [0, 1, 2, 3, 4, 5, 6] };
   const tasks = [
-    { id: 1, kind: "title", title: "Book log", options: null },
-    { id: 2, kind: "choice", title: "Choice board", options: ["Reading", "Writing", "Math", "Moving", "Building", "Art"] },
+    { id: 1, kind: "title", title: "Book log", options: null, pickOne: false },
+    { id: 2, kind: "choice", title: "Choice board", options: ["Reading", "Writing", "Math", "Moving", "Building", "Art"], pickOne: false },
   ];
   const marks = [
     { taskId: 1, day: day(-1), value: "A made-up book with a rather long title for a narrow screen", doneOn: day(-1) },
