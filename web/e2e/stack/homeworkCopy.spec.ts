@@ -23,7 +23,10 @@ test(
     await page.getByRole("button", { name: "Make plan" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Autumn packet" })).toBeVisible();
     const oldId = new URL(page.url()).pathname.split("/").pop();
-    const day = page.getByRole("listitem").filter({ hasText: "Missed, owed" }).first();
+    const day = page.getByRole("region", { name: "Calendar" });
+    const missedDays = day.getByRole("button", { name: /, (missed|partly done, still owed)/ });
+    if ((await missedDays.count()) === 0) await day.getByRole("button", { name: "Previous month" }).click();
+    await missedDays.first().click();
     await day.getByLabel("Book log", { exact: true }).fill("A made-up book");
     await day.getByRole("button", { name: /^Save Book log/ }).click();
     await expect(page.getByRole("status")).toContainText("Saved Book log");
@@ -43,6 +46,7 @@ test(
     await page.getByLabel("Due date").fill(iso(10));
     await page.getByRole("button", { name: "Make plan" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Winter copy" })).toBeVisible();
+    await page.getByText("Edit tasks", { exact: true }).click();
     await expect(page.getByText("Book log").first()).toBeVisible();
     await expect(page.getByText("Choice board").first()).toBeVisible();
     await expect(page.getByText("Made up on")).toHaveCount(0);
