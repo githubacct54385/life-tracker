@@ -101,7 +101,7 @@ export function PlanCalendar({ calendar, progress, tasks, values, today, startDa
               const num = Number(date.slice(8));
               const cal = calByDate.get(date);
               const day = byDate.get(date);
-              if (!cal || !cal.inPattern) return <div key={date} className="min-h-14 p-1 text-sm text-muted/60" aria-hidden="true">{num}</div>;
+              if (!cal || !cal.inPattern) return <div key={date} className="min-h-14 p-1 text-sm text-muted" aria-hidden="true">{num}</div>;
               if (cal.off || !day)
                 return (
                   <div key={date} aria-label={`${formatDay(date)}, break`} className="flex min-h-14 flex-col justify-between rounded-xl border border-dashed border-line bg-[repeating-linear-gradient(45deg,var(--sunk),var(--sunk)_5px,transparent_5px,transparent_10px)] p-1 text-xs text-muted">
@@ -115,12 +115,12 @@ export function PlanCalendar({ calendar, progress, tasks, values, today, startDa
                   key={date}
                   type="button"
                   aria-pressed={selected === date}
-                  aria-label={`${formatDay(date)}, ${look.label}${day.total ? `, ${day.count} of ${day.total}` : ""}`}
                   onClick={() => open(date)}
                   className={`flex min-h-14 flex-col justify-between rounded-xl border p-1 text-left text-xs md:min-h-[4.5rem] md:p-2 md:text-sm ${look.cls} ${selected === date ? "ring-4 ring-g500" : ""}`}
                 >
                   <b className="text-sm md:text-base">{num}</b>
                   <span className="w-full text-right font-bold">{look.text(day.count, day.total)}</span>
+                  <span className="sr-only">{`, ${formatDay(date)}, ${look.label}${day.total ? `, ${day.count} of ${day.total}` : ""}`}</span>
                 </button>
               );
             })}

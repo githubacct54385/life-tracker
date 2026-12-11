@@ -473,7 +473,7 @@ describe("Plan calendar (HWK-05)", () => {
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings[0]).toBe("Calendar");
     expect(heading.closest("section")!.textContent).toMatch(/\d+ out of \d+ days done/);
-    expect(screen.getAllByRole("button", { name: /^\w{3}, Dec \d+, .*\d of \d$/ }).length).toBeGreaterThan(3);
+    expect(screen.getAllByRole("button", { name: /, \w{3}, Dec \d+, .*\d of \d$/ }).length).toBeGreaterThan(3);
   });
 
   it("[AC-HWK-05.3] opening a day shows its tasks, and saving a task there updates the day", async () => {
