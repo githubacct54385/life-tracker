@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { DATA_DELETED_PATH, DEFAULT_MENU_ITEMS, MENU_ITEMS, inMenuOrder, type MenuItem, type PersonRole } from "@life-tracker/shared";
 import { Link } from "react-router";
 import { useApi } from "../api/ApiContext";
@@ -12,7 +12,9 @@ import {
   signOutUrl,
   applyTheme,
   loadPreferences,
+  preferencesVersion,
   savePreferences,
+  subscribePreferences,
   timeZones,
   type Preferences,
   type Theme,
@@ -144,7 +146,7 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
   const [syncProblem, setSyncProblem] = useState(false);
 
   function update(patch: Partial<Preferences>) {
-    const next = { ...prefs, ...patch };
+    const next = { ...loadPreferences(), ...patch };
     setPrefs(next);
     savePreferences(next);
     if (patch.theme) applyTheme(patch.theme);
@@ -160,8 +162,10 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
     }
   }
 
-  // The menu holds three of the four items, so a person picks the one that goes under More instead.
-  const inMenu = inMenuOrder(prefs.menuItems ?? DEFAULT_MENU_ITEMS);
+  // The menu holds three of the four items, so a person picks the one that goes under More instead. It is read from the saved choice each time,
+  // so a choice that arrives from the account while this page is open shows at once.
+  useSyncExternalStore(subscribePreferences, preferencesVersion);
+  const inMenu = inMenuOrder(loadPreferences().menuItems ?? DEFAULT_MENU_ITEMS);
   const underMore = MENU_ITEMS.find((item) => !inMenu.includes(item))!;
   const chooseUnderMore = (item: MenuItem) => update({ menuItems: MENU_ITEMS.filter((other) => other !== item) });
 
