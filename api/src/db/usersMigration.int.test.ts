@@ -8,8 +8,8 @@ import { createFreshDatabase, run } from "./testDatabase.js";
 // Skipped only when Docker is missing on a laptop (see globalSetup.int.ts). CI always runs them.
 const server = inject("postgres");
 const migrationsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../db/migrations");
-// The tables SET-04 covers. Later stories add tables (grocery_items, GRO-01; workouts and workout_goals, which were removed in a later migration; service_intervals, MIL-09; user_settings, SET-08; the homework tables, HWK-01) that these migration tests stop before.
-const SET_04_TABLES = [...PERSON_TABLES, "workouts"].filter((table) => table !== "grocery_items" && table !== "service_intervals" && table !== "user_settings" && !table.startsWith("homework_"));
+// The tables SET-04 covers. Later stories add tables (grocery_items, GRO-01; workouts, workout_goals and weight_entries, which were removed in later migrations; service_intervals, MIL-09; user_settings, SET-08; the homework tables, HWK-01) that these migration tests stop before.
+const SET_04_TABLES = [...PERSON_TABLES, "workouts", "weight_entries"].filter((table) => table !== "grocery_items" && table !== "service_intervals" && table !== "user_settings" && !table.startsWith("homework_"));
 
 const USERS_MIGRATION = "0011_create_users_and_add_user_id.sql";
 
