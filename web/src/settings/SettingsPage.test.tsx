@@ -157,7 +157,7 @@ describe("settings", () => {
 
   it("[AC-SET-01.3] the theme switch offers light, dark and system, and applies the choice", async () => {
     render(<SettingsPage />);
-    const radios = screen.getAllByRole("radio").map((r) => r.textContent);
+    const radios = within(screen.getByRole("radiogroup", { name: "Theme" })).getAllByRole("radio").map((r) => r.textContent);
     expect(radios).toEqual(["Light", "Dark", "System"]);
     expect(screen.getByRole("radio", { name: "System" }).getAttribute("aria-checked")).toBe("true");
     await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
@@ -314,7 +314,7 @@ describe("settings kept on the account (SET-08)", () => {
     );
 
   it("[AC-SET-08.9] changing the time zone saves it to the account too, and changing the theme does not", async () => {
-    const saveSettings = vi.fn(async () => ({ timeZone: null }));
+    const saveSettings = vi.fn(async () => ({ timeZone: null, menuItems: null }));
     open(saveSettings);
     await userEvent.selectOptions(screen.getByLabelText("Time zone"), "Europe/London");
     expect(saveSettings).toHaveBeenLastCalledWith({ timeZone: "Europe/London" });
@@ -322,6 +322,25 @@ describe("settings kept on the account (SET-08)", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
     expect(saveSettings).not.toHaveBeenCalled();
     expect(loadPreferences()).toMatchObject({ theme: "dark", timeZone: "Europe/London" });
+  });
+
+  it("[AC-SET-08.10] the menu choice starts with Homework under More, and choosing another item saves the three left in the menu to the account", async () => {
+    const saveSettings = vi.fn(async () => ({ timeZone: null, menuItems: null }));
+    open(saveSettings);
+    const group = screen.getByRole("radiogroup", { name: "Under More" });
+    expect(within(group).getByRole("radio", { name: "Homework" }).getAttribute("aria-checked")).toBe("true");
+    await userEvent.click(within(group).getByRole("radio", { name: "Groceries" }));
+    expect(saveSettings).toHaveBeenLastCalledWith({ menuItems: ["giving", "car", "homework"] });
+    expect(within(group).getByRole("radio", { name: "Groceries" }).getAttribute("aria-checked")).toBe("true");
+    expect(within(group).getByRole("radio", { name: "Homework" }).getAttribute("aria-checked")).toBe("false");
+    expect(loadPreferences().menuItems).toEqual(["giving", "car", "homework"]);
+  });
+
+  it("[AC-SET-08.10] says it is saved on this device only when the menu choice could not reach the account, and keeps the choice", async () => {
+    open(async () => Promise.reject(new Error("down")));
+    await userEvent.click(within(screen.getByRole("radiogroup", { name: "Under More" })).getByRole("radio", { name: "Car" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("saved on this device");
+    expect(loadPreferences().menuItems).toEqual(["giving", "groceries", "homework"]);
   });
 
   it("[AC-SET-08.9] says it is saved on this device only when the account could not be reached, and does not undo the choice", async () => {
@@ -335,7 +354,7 @@ describe("settings kept on the account (SET-08)", () => {
     let calls = 0;
     const saveSettings = vi.fn(async () => {
       if (++calls === 1) throw new Error("down");
-      return { timeZone: null };
+      return { timeZone: null, menuItems: null };
     });
     open(saveSettings);
     await userEvent.selectOptions(screen.getByLabelText("Time zone"), "Europe/London");

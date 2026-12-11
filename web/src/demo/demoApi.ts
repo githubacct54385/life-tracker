@@ -59,6 +59,7 @@ import {
   type MaintenanceRecord,
   type ServicePlace,
   type OdometerReadingRecord,
+  type Settings,
 } from "@life-tracker/shared";
 import type { Api } from "../api/types";
 
@@ -241,7 +242,7 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
   let accessRequests: AdminAccessRequest[] = [{ id: 1, email: "curious.visitor@example.test", message: "A friend told me about this.", createdAt: now().toISOString() }];
   let nextRequestId = 2;
   // Settings kept for this page only (SET-08): the demo never reads or writes the real ones.
-  let settings: { timeZone: string | null } = { timeZone: null };
+  let settings: Settings = { timeZone: null, menuItems: null };
   const setStatus = (id: number, status: AdminPerson["status"]) => {
     const found = people.find((p) => p.id === id);
     if (!found) return { status: "not_found" } as const;
@@ -576,7 +577,7 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
     },
 
     async saveSettings(patch) {
-      settings = { timeZone: patch.timeZone ?? settings.timeZone };
+      settings = { timeZone: patch.timeZone ?? settings.timeZone, menuItems: patch.menuItems ?? settings.menuItems };
       return { ...settings };
     },
 

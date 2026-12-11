@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEMO_NAV, GROCERIES_PATH, HOMEWORK_PATH, isActive, MAIN_NAV, MORE, SETTINGS } from "./destinations";
+import { DEMO_NAV, GROCERIES_PATH, HOMEWORK_PATH, isActive, MAIN_NAV, MORE, SETTINGS, mainNav, moreItems } from "./destinations";
 
 describe("the main menu", () => {
   it("[AC-FND-04.1] lists the same five entries for every width, with More in it and Settings inside More", () => {
@@ -23,5 +23,21 @@ describe("the main menu", () => {
 
   it("[AC-FND-04.1] the public demo still offers only its three screens", () => {
     expect(DEMO_NAV.map((d) => d.label)).toEqual(["Home", "Giving", "Car"]);
+  });
+});
+
+describe("a menu the person chose (ADR-0033)", () => {
+  it("[AC-SET-08.10] is Home, the three chosen items in menu order, and More", () => {
+    expect(mainNav(["homework", "giving", "car"]).map((d) => d.label)).toEqual(["Home", "Giving", "Car", "Homework", "More"]);
+    expect(mainNav(null).map((d) => d.label)).toEqual(["Home", "Giving", "Groceries", "Car", "More"]);
+  });
+
+  it("[AC-SET-08.10] More lists the item that is left out, and nothing else is highlighted when it is open", () => {
+    expect(moreItems(null).map((d) => d.label)).toEqual(["Homework"]);
+    expect(moreItems(["homework", "giving", "car"]).map((d) => d.label)).toEqual(["Groceries"]);
+    const menu = ["homework", "giving", "car"] as const;
+    expect(mainNav(menu).filter((d) => isActive(d, GROCERIES_PATH, menu)).map((d) => d.label)).toEqual(["More"]);
+    expect(mainNav(menu).filter((d) => isActive(d, "/homework/3", menu)).map((d) => d.label)).toEqual(["Homework"]);
+    expect(mainNav(menu).filter((d) => isActive(d, SETTINGS.path, menu)).map((d) => d.label)).toEqual(["More"]);
   });
 });

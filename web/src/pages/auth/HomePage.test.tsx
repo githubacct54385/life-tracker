@@ -64,7 +64,7 @@ describe("the public homepage (SET-10)", () => {
 
   it("[AC-SET-08.9] a signed-in person's saved settings are fetched once and replace this device's, and a visitor's are never fetched", async () => {
     localStorage.clear();
-    const getSettings = vi.fn(async () => ({ timeZone: "Europe/London" }));
+    const getSettings = vi.fn(async () => ({ timeZone: "Europe/London", menuItems: null }));
     atRoot({ checkSignedIn: async () => true, getSettings });
     await screen.findAllByRole("navigation");
     await vi.waitFor(() => expect(JSON.parse(localStorage.getItem("life-tracker.preferences") ?? "{}")).toMatchObject({ timeZone: "Europe/London" }));
