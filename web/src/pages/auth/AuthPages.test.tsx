@@ -162,7 +162,7 @@ describe("the privacy page (SET-09)", () => {
     const note = privacyNote.replace(/\*\*/g, "").replace(/\s+/g, " ");
     for (const sentence of [
       "Deleted data can remain in those backups until the window passes.",
-      "An admin cannot open anyone's health, mileage, giving or documents through the app.",
+      "An admin cannot open anyone's mileage, giving or documents through the app.",
       "The app stores no password (Google or Microsoft handles sign-in)",
       "You see your own data and nobody else's.",
       "It holds no health data and no email",

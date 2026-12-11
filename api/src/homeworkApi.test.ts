@@ -6,7 +6,6 @@ import { createGiftService } from "./services/giftService";
 import { createHomeworkService } from "./services/homeworkService";
 import { createMaintenanceService } from "./services/maintenanceService";
 import { createOdometerService } from "./services/odometerService";
-import { createWeightService } from "./services/weightService";
 import { createLogger } from "./telemetry/logger";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens";
 import { fakeGiftRepo } from "./testing/fakeGiftRepository";
@@ -14,7 +13,6 @@ import { fakeHomeworkRepo } from "./testing/fakeHomeworkRepository";
 import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository";
 import { fakePeople } from "./testing/fakePeople.js";
 import { fakeRepo } from "./testing/fakeOdometerRepository";
-import { fakeWeightRepo } from "./testing/fakeWeightRepository";
 
 // Synthetic plans only. 2026-12-07 is a Monday; "now" is the evening of Wednesday 2026-12-09 UTC.
 const NOW = new Date("2026-12-09T18:00:00Z");
@@ -46,7 +44,6 @@ describe("/api/homework", () => {
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(fakeGiftRepo()),
-      weight: createWeightService(fakeWeightRepo()),
       maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       homework: createHomeworkService(repo, { now: () => NOW }),
       people: fakePeople(),

@@ -14,7 +14,7 @@ const NOW = new Date("2026-12-01T12:00:00Z");
 const SITE = "https://staging.example.test";
 
 beforeEach(() => {
-  localStorage.setItem("lt.preferences", JSON.stringify({ theme: "system", timeZone: "UTC", weightUnit: "lb" }));
+  localStorage.setItem("lt.preferences", JSON.stringify({ theme: "system", timeZone: "UTC" }));
 });
 afterEach(() => {
   cleanup();

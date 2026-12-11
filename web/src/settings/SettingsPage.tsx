@@ -15,7 +15,6 @@ import {
   timeZones,
   type Preferences,
   type Theme,
-  type WeightUnit,
 } from "./preferences";
 
 const THEMES: { value: Theme; label: string }[] = [
@@ -148,10 +147,10 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
     setPrefs(next);
     savePreferences(next);
     if (patch.theme) applyTheme(patch.theme);
-    // The time zone and weight unit also go to the person's account, so they follow them to other devices (SET-08). The theme stays on this device.
-    if (patch.timeZone !== undefined || patch.weightUnit !== undefined) {
+    // The time zone also goes to the person's account, so they follow them to other devices (SET-08). The theme stays on this device.
+    if (patch.timeZone !== undefined) {
       setSyncProblem(false);
-      api.saveSettings({ ...(patch.timeZone !== undefined ? { timeZone: patch.timeZone } : {}), ...(patch.weightUnit !== undefined ? { weightUnit: patch.weightUnit } : {}) }).catch(() => setSyncProblem(true));
+      api.saveSettings({ timeZone: patch.timeZone }).catch(() => setSyncProblem(true));
     }
   }
 
@@ -188,20 +187,9 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
               </select>
             </label>
             <p id="tz-help" className="-mt-2 text-sm text-muted">
-              Decides which day a new reading, weight or workout is saved on, and what &ldquo;today&rdquo; means, wherever you are.
+              Decides which day a new reading is saved on, and what &ldquo;today&rdquo; means, wherever you are.
             </p>
-            <label className="grid gap-1 text-sm text-muted">
-              Weight unit
-              <select
-                className={select}
-                value={prefs.weightUnit}
-                onChange={(e) => update({ weightUnit: e.target.value as WeightUnit })}
-              >
-                <option value="lb">Pounds (lb)</option>
-                <option value="kg">Kilograms (kg)</option>
-              </select>
-            </label>
-            <p className="text-sm text-muted">The time zone and weight unit are saved to your account, so they follow you to your other devices. The theme stays on this device.</p>
+            <p className="text-sm text-muted">The time zone is saved to your account, so it follows you to your other devices. The theme stays on this device.</p>
             {syncProblem && <p role="alert" className="rounded-xl border border-ink bg-sunk px-4 py-3 text-sm text-ink">This is saved on this device, but it could not be saved to your account. Change it again to try once more.</p>}
           </div>
         </section>

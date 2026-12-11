@@ -25,8 +25,8 @@ for (const vp of WIDTHS) {
 
         const nav = page.getByRole("navigation", { name: "Main" });
         await expect(nav).toHaveAttribute("data-nav", vp.nav);
-        // The same five at every width, so a feature on one screen size is on the others (Settings, Groceries and Homework are in More).
-        await expect(nav.getByRole("link")).toHaveText(["Home", "Giving", "Health", "Car", "More"]);
+        // The same five at every width, so a feature on one screen size is on the others (Settings and Homework are in More).
+        await expect(nav.getByRole("link")).toHaveText(["Home", "Giving", "Groceries", "Car", "More"]);
         expect(await noHorizontalScroll(page)).toBe(true);
 
         // Navigation sits where the wireframes put it.
@@ -50,7 +50,7 @@ for (const vp of WIDTHS) {
         else expect(luminance(colours.bg)).toBeGreaterThan(luminance(colours.ink));
 
         // Every destination fits without sideways scroll.
-        for (const label of ["Giving", "Health", "Car", "More"]) {
+        for (const label of ["Giving", "Groceries", "Car", "More"]) {
           await nav.getByRole("link", { name: label }).click();
           await expect(page.getByRole("heading", { name: label })).toBeVisible();
           expect(await noHorizontalScroll(page)).toBe(true);
@@ -60,12 +60,12 @@ for (const vp of WIDTHS) {
   }
 }
 
-// Settings, Groceries and Homework are reached through More on every screen size, and the More menu is the same on all of them.
+// Settings and Homework are reached through More on every screen size, and the More menu is the same on all of them.
 for (const vp of WIDTHS) {
-  test(`[AC-FND-04.1] ${vp.name} ${vp.width}px: Settings, Groceries and Homework are reached through More`, { tag: "@AC-FND-04.1" }, async ({ page, context }) => {
+  test(`[AC-FND-04.1] ${vp.name} ${vp.width}px: Settings and Homework are reached through More`, { tag: "@AC-FND-04.1" }, async ({ page, context }) => {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await signInAs(context, OWNER);
-    for (const [name, heading] of [["Settings", "Settings"], ["Groceries", "Groceries"], ["Homework", "Homework"]] as const) {
+    for (const [name, heading] of [["Settings", "Settings"], ["Homework", "Homework"]] as const) {
       await page.goto("/");
       await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "More" }).click();
       await page.locator("main").getByRole("link", { name }).click();

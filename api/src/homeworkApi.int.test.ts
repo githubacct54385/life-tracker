@@ -11,13 +11,11 @@ import { createMaintenanceService } from "./services/maintenanceService.js";
 import { createOdometerService } from "./services/odometerService.js";
 import { personDataRepository } from "./repositories/personDataRepository.js";
 import { peopleService } from "./services/peopleService.js";
-import { createWeightService } from "./services/weightService.js";
 import { createLogger } from "./telemetry/logger.js";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens.js";
 import { fakeGiftRepo } from "./testing/fakeGiftRepository.js";
 import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
 import { fakeRepo } from "./testing/fakeOdometerRepository.js";
-import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
 
 const server = inject("postgres");
 
@@ -51,7 +49,6 @@ describe.skipIf(!server)("/api/homework (real Postgres)", () => {
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(fakeGiftRepo()),
-      weight: createWeightService(fakeWeightRepo()),
       maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       homework: createHomeworkService(homeworkRepository, { now: () => NOW }),
       people: peopleService,

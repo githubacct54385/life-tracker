@@ -1,8 +1,6 @@
 import { createMaintenanceService } from "./services/maintenanceService.js";
 import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
 // The gift endpoints end to end: owner check, handler, service, repository, and a real Postgres created from the real migrations.
-import { createWeightService } from "./services/weightService.js";
-import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
 import { REQUEST_GUARD_HEADER, REQUEST_GUARD_VALUE } from "@life-tracker/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { createApp } from "./app.js";
@@ -33,7 +31,7 @@ describe.skipIf(!server)("/api/gifts (real Postgres)", () => {
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(giftRepository),
-      weight: createWeightService(fakeWeightRepo()), maintenance: createMaintenanceService(fakeMaintenanceRepo()),
+      maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       people: peopleService, keys: issuer.keys,
     });
     call = async (method, url, body, token = ownerToken, guard = true) => {

@@ -17,7 +17,6 @@ import { createAdminService } from "./services/adminService.js";
 import { createGiftService } from "./services/giftService.js";
 import { createMaintenanceService } from "./services/maintenanceService.js";
 import { createOdometerService } from "./services/odometerService.js";
-import { createWeightService } from "./services/weightService.js";
 import { createPersonDataService } from "./services/personDataService.js";
 import { peopleService } from "./services/peopleService.js";
 import { createLogger } from "./telemetry/logger.js";
@@ -26,7 +25,6 @@ import { fakeDocumentStore } from "./testing/fakeDocuments.js";
 import { fakeGiftRepo } from "./testing/fakeGiftRepository.js";
 import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
 import { fakeRepo } from "./testing/fakeOdometerRepository.js";
-import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
 
 const server = inject("postgres");
 
@@ -43,8 +41,7 @@ const SEEDS: Record<(typeof PERSON_TABLES)[number], string> = {
   maintenance_records: "INSERT INTO maintenance_records (service_date, done_by, services, user_id) VALUES ('2026-11-01', 'home', ARRAY['Wipers'], $1)",
   service_places: "INSERT INTO service_places (name, user_id) VALUES ('Sample Garage', $1)",
   odometer_readings: "INSERT INTO odometer_readings (reading_date, miles, user_id) VALUES ('2026-11-01', 1000, $1)",
-  weight_entries: "INSERT INTO weight_entries (entry_date, pounds, user_id) VALUES ('2026-11-01', 150, $1)",
-  user_settings: "INSERT INTO user_settings (user_id, time_zone, weight_unit) VALUES ($1, 'America/Chicago', 'kg')",
+  user_settings: "INSERT INTO user_settings (user_id, time_zone) VALUES ($1, 'America/Chicago')",
   regular_gifts: "INSERT INTO regular_gifts (given_on, for_month, amount, method, user_id) VALUES ('2026-11-01', '2026-11-01', 10, 'card', $1)",
   special_contributions: "INSERT INTO special_contributions (given_on, occasion, amount, method, user_id) VALUES ('2026-11-01', 'Sample', 5, 'card', $1)",
 };
@@ -107,7 +104,6 @@ describe.skipIf(!server)("erasing a person with a real Postgres (SET-08)", () =>
     expect(await personDataRepository.exists(999_999)).toBe(false);
     expect((await userRepository.findById(friend))?.status).toBe("active");
     expect(await personDataRepository.documentKeys(friend)).toEqual([expect.stringMatching(new RegExp(`^${friend}/`))]);
-    expect(await count("weight_entries", friend)).toBe(1);
   });
 
   it("[AC-SET-08.5][AC-SET-08.6] through the Admin route: the data and files go, the audit line stays without a pointer, and the other admin is refused", async () => {
@@ -120,7 +116,6 @@ describe.skipIf(!server)("erasing a person with a real Postgres (SET-08)", () =>
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(fakeGiftRepo()),
-      weight: createWeightService(fakeWeightRepo()),
       maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       people: peopleService,
       admin: createAdminService(userRepository, inviteRepository, auditRepository, createPersonDataService(personDataRepository, store)),
@@ -134,7 +129,6 @@ describe.skipIf(!server)("erasing a person with a real Postgres (SET-08)", () =>
     store.files.set(key!, { bytes: new Uint8Array([1]), contentType: "application/pdf" });
 
     expect((await post(`/api/admin/people/${friend}/delete`, { email: "wrong@example.test" })).status).toBe(409);
-    expect(await count("weight_entries", friend)).toBe(1);
     expect((await post(`/api/admin/people/${owner}/delete`, { email: TEST_SETTINGS.OWNER_EMAIL })).status).toBe(409);
     expect((await q("SELECT id FROM users WHERE id = $1", [owner])).rows).toHaveLength(1);
 
@@ -155,7 +149,6 @@ describe.skipIf(!server)("erasing a person with a real Postgres (SET-08)", () =>
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(fakeGiftRepo()),
-      weight: createWeightService(fakeWeightRepo()),
       maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       people: peopleService,
       signIn: signInService,

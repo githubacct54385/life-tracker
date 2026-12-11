@@ -177,7 +177,7 @@ export const README_RELEASE_TAG = "readme-screenshots";
 export const README_SCREENS = [
   { name: "Home", path: "/" },
   { name: "Car", path: "/car/maintenance" },
-  { name: "Health", path: "/health" },
+  { name: "Giving", path: "/giving" },
 ];
 /** Phone and desktop only: the README shows two widths, and the file name never changes, so the README link never changes. */
 export const README_VIEWPORTS = VIEWPORTS.filter((vp) => vp.key === "mobile" || vp.key === "desktop");

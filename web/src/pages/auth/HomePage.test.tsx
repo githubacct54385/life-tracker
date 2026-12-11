@@ -64,10 +64,10 @@ describe("the public homepage (SET-10)", () => {
 
   it("[AC-SET-08.9] a signed-in person's saved settings are fetched once and replace this device's, and a visitor's are never fetched", async () => {
     localStorage.clear();
-    const getSettings = vi.fn(async () => ({ timeZone: "Europe/London", weightUnit: "kg" as const }));
+    const getSettings = vi.fn(async () => ({ timeZone: "Europe/London" }));
     atRoot({ checkSignedIn: async () => true, getSettings });
     await screen.findAllByRole("navigation");
-    await vi.waitFor(() => expect(JSON.parse(localStorage.getItem("life-tracker.preferences") ?? "{}")).toMatchObject({ timeZone: "Europe/London", weightUnit: "kg" }));
+    await vi.waitFor(() => expect(JSON.parse(localStorage.getItem("life-tracker.preferences") ?? "{}")).toMatchObject({ timeZone: "Europe/London" }));
     expect(getSettings).toHaveBeenCalledTimes(1);
     cleanup();
     const visitorSettings = vi.fn();
@@ -78,13 +78,13 @@ describe("the public homepage (SET-10)", () => {
   });
 
   it("[AC-SET-08.9] when the saved-settings request fails, the app still opens with this device's own values and shows no error", async () => {
-    localStorage.setItem("life-tracker.preferences", JSON.stringify({ theme: "system", timeZone: "America/Chicago", weightUnit: "kg" }));
+    localStorage.setItem("life-tracker.preferences", JSON.stringify({ theme: "system", timeZone: "America/Chicago" }));
     const getSettings = vi.fn(async () => Promise.reject(new Error("down")));
     atRoot({ checkSignedIn: async () => true, getSettings });
     await screen.findAllByRole("navigation");
     await vi.waitFor(() => expect(getSettings).toHaveBeenCalledTimes(1));
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(JSON.parse(localStorage.getItem("life-tracker.preferences") ?? "{}")).toMatchObject({ timeZone: "America/Chicago", weightUnit: "kg" });
+    expect(JSON.parse(localStorage.getItem("life-tracker.preferences") ?? "{}")).toMatchObject({ timeZone: "America/Chicago" });
     expect(screen.queryByRole("alert")).toBeNull();
     localStorage.clear();
   });

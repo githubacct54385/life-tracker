@@ -14,7 +14,6 @@ export const PERSON_TABLES = [
   "maintenance_records",
   "service_places",
   "odometer_readings",
-  "weight_entries",
   "user_settings",
   "regular_gifts",
   "special_contributions",

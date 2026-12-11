@@ -14,7 +14,7 @@ export function isDemoPath(pathname: string): boolean {
 }
 
 /**
- * The public demo (DEM-01, SET-10). It is the real app's Home, Giving, Health and Car screens on made-up data dated from today, served under
+ * The public demo (DEM-01, SET-10). It is the real app's Home, Giving and Car screens on made-up data dated from today, served under
  * /demo, and read-only: every save, change or delete button shows a note and changes nothing. It runs against `demoApi`, never the network
  * (hard rule 7). The ribbon says so on every screen.
  */

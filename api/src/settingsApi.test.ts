@@ -7,14 +7,12 @@ import { createMaintenanceService } from "./services/maintenanceService.js";
 import { createOdometerService } from "./services/odometerService.js";
 import { createPeopleService } from "./services/peopleService.js";
 import { createSettingsService } from "./services/settingsService.js";
-import { createWeightService } from "./services/weightService.js";
 import { createLogger } from "./telemetry/logger.js";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens.js";
 import { fakeGiftRepo } from "./testing/fakeGiftRepository.js";
 import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
 import { fakeRepo } from "./testing/fakeOdometerRepository.js";
 import { fakeUsers } from "./testing/fakeUsers.js";
-import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
 import type { SettingsRepository, StoredSettings } from "./repositories/settingsRepository.js";
 
 let issuer: Awaited<ReturnType<typeof createTestIssuer>>;
@@ -26,17 +24,16 @@ beforeAll(async () => {
 
 function setup() {
   const lines: string[] = [];
-  let state: StoredSettings = { timeZone: null, weightUnit: null };
+  let state: StoredSettings = { timeZone: null };
   const repo: SettingsRepository = {
     get: async () => ({ ...state }),
-    save: async (patch) => (state = { timeZone: patch.timeZone ?? state.timeZone, weightUnit: patch.weightUnit ?? state.weightUnit }),
+    save: async (patch) => (state = { timeZone: patch.timeZone ?? state.timeZone,  }),
   };
   const app = createApp({
     logger: createLogger((_level: string, line: string) => lines.push(line)),
     checkDatabase: async () => true,
     odometer: createOdometerService(fakeRepo()),
     gifts: createGiftService(fakeGiftRepo()),
-    weight: createWeightService(fakeWeightRepo()),
     maintenance: createMaintenanceService(fakeMaintenanceRepo()),
     people: createPeopleService(fakeUsers()),
     settings: createSettingsService(repo),
@@ -52,30 +49,30 @@ function setup() {
 }
 
 describe("a person's settings (SET-08.9)", () => {
-  it("[AC-SET-08.9] starts empty, saves the time zone and weight unit, and keeps a value that a later save leaves out", async () => {
+  it("[AC-SET-08.9] starts empty and saves the time zone, and a later save changes it", async () => {
     const { call } = setup();
-    expect(await (await call("GET")).json()).toEqual({ timeZone: null, weightUnit: null });
-    expect(await (await call("PUT", { timeZone: "America/Chicago", weightUnit: "kg" })).json()).toEqual({ timeZone: "America/Chicago", weightUnit: "kg" });
-    expect(await (await call("PUT", { weightUnit: "lb" })).json()).toEqual({ timeZone: "America/Chicago", weightUnit: "lb" });
-    expect(await (await call("GET")).json()).toEqual({ timeZone: "America/Chicago", weightUnit: "lb" });
+    expect(await (await call("GET")).json()).toEqual({ timeZone: null });
+    expect(await (await call("PUT", { timeZone: "America/Chicago" })).json()).toEqual({ timeZone: "America/Chicago" });
+    expect(await (await call("PUT", { timeZone: "Europe/London" })).json()).toEqual({ timeZone: "Europe/London" });
+    expect(await (await call("GET")).json()).toEqual({ timeZone: "Europe/London" });
   });
 
-  it("[AC-SET-08.9] refuses a time zone that is not real, a unit that is not lb or kg, and a save of nothing, and keeps what was saved", async () => {
+  it("[AC-SET-08.9] refuses a time zone that is not real, a field that is not a setting, and a save of nothing, and keeps what was saved", async () => {
     const { call } = setup();
-    await call("PUT", { timeZone: "Europe/London", weightUnit: "kg" });
-    for (const body of [{ timeZone: "Mars/Olympus" }, { timeZone: "" }, { weightUnit: "stone" }, {}, { theme: "dark" }, "text"]) expect((await call("PUT", body)).status, JSON.stringify(body)).toBe(400);
-    expect(await (await call("GET")).json()).toEqual({ timeZone: "Europe/London", weightUnit: "kg" });
+    await call("PUT", { timeZone: "Europe/London" });
+    for (const body of [{ timeZone: "Mars/Olympus" }, { timeZone: "" }, { weightUnit: "kg" }, {}, { theme: "dark" }, "text"]) expect((await call("PUT", body)).status, JSON.stringify(body)).toBe(400);
+    expect(await (await call("GET")).json()).toEqual({ timeZone: "Europe/London" });
   });
 
   it("[AC-SET-08.9] answers nothing to someone who is not signed in", async () => {
     const { call } = setup();
     expect((await call("GET", undefined, false)).status).toBe(401);
-    expect((await call("PUT", { weightUnit: "kg" }, false)).status).toBe(401);
+    expect((await call("PUT", { timeZone: "Europe/London" }, false)).status).toBe(401);
   });
 
   it("[AC-SET-08.9] logs that settings were saved, with no value and no address", async () => {
     const { call, lines } = setup();
-    await call("PUT", { timeZone: "America/Chicago", weightUnit: "kg" });
+    await call("PUT", { timeZone: "America/Chicago" });
     const log = lines.join("\n");
     expect(log).toContain("account.save_settings");
     expect(log).not.toContain("Chicago");

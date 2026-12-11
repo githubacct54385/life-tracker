@@ -12,7 +12,7 @@ test("[AC-SET-09.1][AC-SET-09.2][AC-SET-09.4][AC-SET-09.5][AC-SET-09.9] a person
   expect((await page.request.post("/api/admin/invites", { data: { email: FRIEND }, headers: guard })).status()).toBe(201);
   const { context, page: friend } = await signedInContext(browser, FRIEND);
   await expect(friend).toHaveURL("/");
-  expect((await friend.request.post("/api/weight", { data: { pounds: 171.2 }, headers: guard })).status()).toBe(201);
+  expect((await friend.request.post("/api/odometer", { data: { miles: 50_000 }, headers: guard })).status()).toBe(201);
   expect((await friend.request.post("/api/groceries", { data: { id: "11111111-1111-4111-8111-111111111111", name: "Milk", quantity: "", note: "", section: "Dairy and eggs" }, headers: guard })).status()).toBeLessThan(300);
   expect(((await (await friend.request.get("/api/groceries")).json()) as { items: unknown[] }).items).toHaveLength(1);
 
@@ -26,7 +26,7 @@ test("[AC-SET-09.1][AC-SET-09.2][AC-SET-09.4][AC-SET-09.5][AC-SET-09.9] a person
   await form.getByLabel("Type your Google email to confirm").fill("someone.else@example.test");
   await form.getByRole("button", { name: "Delete my data permanently" }).click();
   await expect(friend.getByRole("alert")).toHaveText("That is not the email of this account. Nothing was deleted.");
-  expect((await friend.request.get("/api/weight")).status()).toBe(200);
+  expect((await friend.request.get("/api/odometer")).status()).toBe(200);
 
   // Their own email: everything goes, they are signed out, and the page says when.
   await form.getByLabel("Type your Google email to confirm").fill(FRIEND);
@@ -36,7 +36,7 @@ test("[AC-SET-09.1][AC-SET-09.2][AC-SET-09.4][AC-SET-09.5][AC-SET-09.9] a person
   await expect(friend.getByRole("status")).toContainText("This cannot be undone.");
   await expect(friend.getByRole("navigation")).toHaveCount(0);
   expect((await context.cookies()).find((c) => c.name === "lt_session")).toBeUndefined();
-  expect((await friend.request.get("/api/weight")).status()).toBe(401);
+  expect((await friend.request.get("/api/odometer")).status()).toBe(401);
 
   // Signing in again with the same Google account is a refusal: no invitation and no account.
   await friend.getByRole("link", { name: "Go to the login page" }).click();

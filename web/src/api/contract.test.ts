@@ -28,12 +28,6 @@ function fakeNetwork(sent: { method?: string; body?: string; guard?: string | nu
     }
     if (input === "/api/odometer/import" && init?.method === "POST") return Response.json({ imported: 1, duplicates: 0 });
     if (input === "/api/odometer/9" && init?.method === "PUT") return Response.json(SAVED);
-    if (input === "/api/weight" && init?.method === "GET") return Response.json({ entries: [WEIGHT] });
-    if (input === "/api/weight" && init?.method === "POST") {
-      return JSON.parse(init.body as string).pounds === 100 ? Response.json({ status: "needs_replace", existing: WEIGHT }, { status: 409 }) : Response.json({ status: "saved", entry: WEIGHT }, { status: 201 });
-    }
-    if (input === "/api/weight/5" && init?.method === "PUT") return Response.json(WEIGHT);
-    if (input === "/api/weight/5" && init?.method === "DELETE") return new Response(null, { status: 204 });
     if (input === "/api/groceries" && init?.method === "GET") return Response.json({ items: [GROCERY] });
     if (input === "/api/groceries" && init?.method === "POST") {
       const sentId = JSON.parse(init.body as string).id as string;
@@ -61,10 +55,10 @@ function fakeNetwork(sent: { method?: string; body?: string; guard?: string | nu
       return Response.json({ error }, { status });
     }
     if (input === "/api/auth/signout" && init?.method === "POST") return new Response(null, { status: 204 });
-    if (input === "/api/me/settings" && init?.method === "GET") return Response.json({ timeZone: null, weightUnit: null });
+    if (input === "/api/me/settings" && init?.method === "GET") return Response.json({ timeZone: null });
     if (input === "/api/me/settings" && init?.method === "PUT") {
-      const patch = JSON.parse(String(init.body)) as { timeZone?: string; weightUnit?: string };
-      return Response.json({ timeZone: patch.timeZone ?? null, weightUnit: patch.weightUnit ?? null });
+      const patch = JSON.parse(String(init.body)) as { timeZone?: string };
+      return Response.json({ timeZone: patch.timeZone ?? null });
     }
     if (input === "/api/me" && init?.method === "GET") return Response.json({ role: "admin", email: "sample.owner@example.test" });
     if (input === "/api/admin/people" && init?.method === "GET") return Response.json({ people: [PERSON], invites: [INVITE] });
@@ -123,8 +117,7 @@ const implementations: Array<[string, () => Api]> = [
 
 const SPECIAL = { id: 3, dateGiven: "2026-03-29", occasion: "Spring offering", cents: 10_000, method: "card" };
 const GROCERY = { id: "11111111-1111-4111-8111-111111111111", name: "Milk", quantity: "2", note: "", section: "Dairy and eggs", found: false };
-const WEIGHT = { id: 5, date: "2026-11-18", pounds: 172.4 };
-const METHODS = ["health", "getAvailability", "listReadings", "listAllReadings", "logReading", "editReading", "deleteReading", "listGifts", "logGift", "editGift", "deleteGift", "listWeights", "logWeight", "editWeight", "deleteWeight", "listSpecialContributions", "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "importReadings", "listGroceries", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries", "listMaintenance", "listServicePlaces", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace", "deleteServicePlace", "signOut", "checkSignedIn", "getSettings", "saveSettings", "getMe", "listPeople", "invitePerson", "cancelInvite", "removeAccess", "restoreAccess", "deletePersonData", "deleteMyData", "getAccessForm", "requestAccess", "listAccessRequests", "decideAccessRequest", "listServiceIntervals", "saveServiceInterval", "deleteServiceInterval", "listDocuments", "uploadDocument", "deleteDocument", "documentUrl", "documentDownloadUrl", "listHomeworkPlans", "createHomeworkPlan", "copyHomeworkPlan", "deleteHomeworkPlan", "getHomeworkPlan", "renameHomeworkPlan", "addHomeworkTask", "renameHomeworkTask", "removeHomeworkTask", "reorderHomeworkTasks", "setHomeworkOffDay", "setHomeworkMark"] as const satisfies ReadonlyArray<keyof Api>;
+const METHODS = ["health", "getAvailability", "listReadings", "listAllReadings", "logReading", "editReading", "deleteReading", "listGifts", "logGift", "editGift", "deleteGift", "listSpecialContributions", "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "importReadings", "listGroceries", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries", "listMaintenance", "listServicePlaces", "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace", "deleteServicePlace", "signOut", "checkSignedIn", "getSettings", "saveSettings", "getMe", "listPeople", "invitePerson", "cancelInvite", "removeAccess", "restoreAccess", "deletePersonData", "deleteMyData", "getAccessForm", "requestAccess", "listAccessRequests", "decideAccessRequest", "listServiceIntervals", "saveServiceInterval", "deleteServiceInterval", "listDocuments", "uploadDocument", "deleteDocument", "documentUrl", "documentDownloadUrl", "listHomeworkPlans", "createHomeworkPlan", "copyHomeworkPlan", "deleteHomeworkPlan", "getHomeworkPlan", "renameHomeworkPlan", "addHomeworkTask", "renameHomeworkTask", "removeHomeworkTask", "reorderHomeworkTasks", "setHomeworkOffDay", "setHomeworkMark"] as const satisfies ReadonlyArray<keyof Api>;
 
 describe.each(implementations)("[AC-DEM-01.5] API contract: %s", (_name, make) => {
   it("[AC-DEM-01.5] has every method of the shared interface", () => {
@@ -480,7 +473,7 @@ describe("client.ts time zone header", () => {
   });
 
   it("[AC-SET-01.5] reads the zone from the saved preferences when none is given", async () => {
-    localStorage.setItem("life-tracker.preferences", JSON.stringify({ theme: "system", timeZone: "Europe/London", weightUnit: "lb" }));
+    localStorage.setItem("life-tracker.preferences", JSON.stringify({ theme: "system", timeZone: "Europe/London" }));
     let seen: string | null = null;
     const api = createClient(async (_input, init) => {
       seen = new Headers(init?.headers).get("x-owner-time-zone");
@@ -581,49 +574,6 @@ describe("client.ts database wake-up", () => {
     const calls = vi.fn(async () => Response.json({ error: "down" }, { status: 503 }));
     await expect(createClient(calls as unknown as typeof fetch, { ...noWait, onWaking: () => {} }).health()).rejects.toMatchObject({ status: 503 });
     expect(calls).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe.each(implementations)("[AC-HLT-01.1] weight contract: %s", (_name, make) => {
-  it("lists, saves, edits and deletes weights with the shared shapes", async () => {
-    const api = make();
-    const { entries } = await api.listWeights();
-    expect(entries.length).toBeGreaterThan(0);
-    expect((await api.logWeight(172.4, true)).status).toBe("saved");
-    expect(await api.editWeight(entries[0]!.id, 171.5)).toMatchObject({ id: expect.any(Number), date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
-    await expect(api.deleteWeight(entries[0]!.id)).resolves.toBeUndefined();
-  });
-});
-
-describe("client.ts weight requests", () => {
-  it("[AC-HLT-01.3] a 409 is read as needs_replace, not as a failure, and replace is sent only when confirmed", async () => {
-    const sent: { method?: string; body?: string; guard?: string | null; url: string }[] = [];
-    const api = createClient(fakeNetwork(sent));
-    expect(await api.logWeight(100)).toMatchObject({ status: "needs_replace", existing: { pounds: 172.4 } });
-    await api.logWeight(172.4, true);
-    const posts = sent.filter((s) => s.url === "/api/weight" && s.method === "POST");
-    expect(JSON.parse(posts[0]!.body!)).toEqual({ pounds: 100 });
-    expect(JSON.parse(posts[1]!.body!)).toEqual({ pounds: 172.4, replace: true });
-    expect(posts.every((p) => p.guard !== null)).toBe(true);
-  });
-});
-
-describe("demo weight behaviour", () => {
-  const today = () => new Date(2026, 10, 18, 9, 0);
-
-  it("[AC-HLT-01.1] dates the entry today, with no date from the caller", async () => {
-    const api = createDemoApi({ now: today });
-    await api.logWeight(172.4);
-    expect((await api.listWeights()).entries[0]).toMatchObject({ date: "2026-11-18", pounds: 172.4 });
-  });
-
-  it("[AC-HLT-01.3] a second entry for the day needs confirming, and confirming keeps one entry for the day", async () => {
-    const api = createDemoApi({ now: today });
-    await api.logWeight(172.4);
-    expect(await api.logWeight(171)).toMatchObject({ status: "needs_replace", existing: { pounds: 172.4 } });
-    await api.logWeight(171, true);
-    const entries = (await api.listWeights()).entries.filter((e) => e.date === "2026-11-18");
-    expect(entries).toEqual([expect.objectContaining({ pounds: 171 })]);
   });
 });
 
@@ -762,10 +712,10 @@ describe.each(implementations)("[AC-SET-05.2][AC-SET-05.3][AC-SET-05.6] Request 
 });
 
 describe.each(implementations)("[AC-SET-08.9] Settings contract: %s", (_name, make) => {
-  it("reads the settings with nothing saved yet, and saves the time zone and weight unit", async () => {
+  it("reads the settings with nothing saved yet, and saves the time zone", async () => {
     const api = make();
-    expect(await api.getSettings()).toEqual({ timeZone: null, weightUnit: null });
-    expect(await api.saveSettings({ timeZone: "America/Chicago", weightUnit: "kg" })).toEqual({ timeZone: "America/Chicago", weightUnit: "kg" });
+    expect(await api.getSettings()).toEqual({ timeZone: null });
+    expect(await api.saveSettings({ timeZone: "America/Chicago" })).toEqual({ timeZone: "America/Chicago" });
   });
 });
 

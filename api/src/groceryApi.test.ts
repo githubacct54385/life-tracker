@@ -6,7 +6,6 @@ import { createGiftService } from "./services/giftService";
 import { createGroceryService } from "./services/groceryService";
 import { createMaintenanceService } from "./services/maintenanceService";
 import { createOdometerService } from "./services/odometerService";
-import { createWeightService } from "./services/weightService";
 import { createLogger } from "./telemetry/logger";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens";
 import { fakeGiftRepo } from "./testing/fakeGiftRepository";
@@ -14,7 +13,6 @@ import { fakeGroceryRepo } from "./testing/fakeGroceryRepository";
 import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository";
 import { fakePeople } from "./testing/fakePeople.js";
 import { fakeRepo } from "./testing/fakeOdometerRepository";
-import { fakeWeightRepo } from "./testing/fakeWeightRepository";
 
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -32,7 +30,6 @@ describe("/api/groceries", () => {
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(fakeGiftRepo()),
-      weight: createWeightService(fakeWeightRepo()),
       maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       groceries: createGroceryService(fakeGroceryRepo()),
       people: fakePeople(),

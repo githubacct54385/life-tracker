@@ -15,7 +15,6 @@ import { withSecurityHeaders } from "./http/securityHeaders.js";
 import { databaseReachable } from "./services/healthService.js";
 import { giftService } from "./services/giftService.js";
 import { maintenanceService } from "./services/maintenanceService.js";
-import { weightService } from "./services/weightService.js";
 import { odometerService } from "./services/odometerService.js";
 import { groceryService } from "./services/groceryService.js";
 import { homeworkService } from "./services/homeworkService.js";
@@ -52,4 +51,4 @@ export function createWorker(deps: AppDeps) {
   };
 }
 
-export default createWorker({ logger, checkDatabase: databaseReachable, odometer: odometerService, gifts: giftService, weight: weightService, maintenance: maintenanceService, documents: documentService, groceries: groceryService, homework: homeworkService, people: peopleService, signIn: signInService, admin: adminService, account: accountService, accessRequests: accessRequestService, settings: settingsService });
+export default createWorker({ logger, checkDatabase: databaseReachable, odometer: odometerService, gifts: giftService, maintenance: maintenanceService, documents: documentService, groceries: groceryService, homework: homeworkService, people: peopleService, signIn: signInService, admin: adminService, account: accountService, accessRequests: accessRequestService, settings: settingsService });

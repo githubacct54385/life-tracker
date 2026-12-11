@@ -4,7 +4,7 @@ import { weeklySummary } from "./weeklySummary";
 
 // Synthetic data. Today is Tuesday 2026-11-24, so this week runs Friday 2026-11-20 to Thursday 2026-11-26, and the week before runs 2026-11-13 to 2026-11-19.
 const today = "2026-11-24";
-const none = { readings: [], weights: [], gifts: [], special: [] };
+const none = { readings: [], gifts: [], special: [] };
 const gift = (dateGiven: string, cents: number) => ({ dateGiven, forMonth: dateGiven.slice(0, 7), cents });
 const special = (dateGiven: string, cents: number) => ({ dateGiven, occasion: "Example", cents });
 
@@ -32,21 +32,6 @@ describe("weeklySummary", () => {
     expect(two.previous).toBeUndefined();
   });
 
-  it("[AC-DSH-02.1][AC-DSH-02.2] gives the weight change of the trend this week and the week before, and no data without a week of history", () => {
-    const weights = [
-      { date: "2026-11-05", pounds: 180 },
-      { date: "2026-11-12", pounds: 179 },
-      { date: "2026-11-19", pounds: 178 },
-      { date: "2026-11-24", pounds: 177 },
-    ];
-    const { weightChange } = weeklySummary({ ...none, weights }, today);
-    expect(weightChange.current).toBeLessThan(0);
-    expect(weightChange.previous).toBeLessThan(0);
-    // An old weight does not pass for this week: nothing weighed since Friday means no data.
-    expect(weeklySummary({ ...none, weights: weights.slice(0, 3) }, today).weightChange.current).toBeUndefined();
-    expect(weeklySummary({ ...none, weights: [{ date: "2026-11-24", pounds: 177 }] }, today).weightChange).toEqual({ current: undefined, previous: undefined });
-  });
-
   it("[AC-DSH-02.1][AC-DSH-02.2] adds regular and special giving by the date given, in whole cents", () => {
     const result = weeklySummary({ ...none, gifts: [gift("2026-11-22", 15_000), gift("2026-11-14", 12_000)], special: [special("2026-11-21", 2_500), special("2026-10-01", 9_000)] }, today).givingCents;
     expect(result).toEqual({ current: 17_500, previous: 12_000 });
@@ -58,7 +43,7 @@ describe("weeklySummary", () => {
 
   it("[AC-DSH-02.3] nothing at all gives no data for every figure", () => {
     const s = weeklySummary(none, today);
-    expect([s.miles.current, s.weightChange.current, s.givingCents.current]).toEqual([undefined, undefined, undefined]);
+    expect([s.miles.current, s.givingCents.current]).toEqual([undefined, undefined]);
   });
 
   it("[AC-DSH-02.1] rejects a date that is not a calendar date", () => {

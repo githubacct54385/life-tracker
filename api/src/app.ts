@@ -24,13 +24,11 @@ import type { GiftService } from "./services/giftService.js";
 import { maintenanceRoutes } from "./handlers/maintenanceHandler.js";
 import { groceryRoutes } from "./handlers/groceryHandler.js";
 import { homeworkRoutes } from "./handlers/homeworkHandler.js";
-import { weightRoutes } from "./handlers/weightHandler.js";
 import type { OdometerService } from "./services/odometerService.js";
 import type { DocumentService } from "./services/documentService.js";
 import type { MaintenanceService } from "./services/maintenanceService.js";
 import type { GroceryService } from "./services/groceryService.js";
 import type { HomeworkService } from "./services/homeworkService.js";
-import type { WeightService } from "./services/weightService.js";
 import { unavailablePartOf } from "./http/unavailable.js";
 import { errorCodeOf, errorTypeOf, type Logger } from "./telemetry/logger.js";
 
@@ -39,7 +37,6 @@ export interface AppDeps {
   checkDatabase: () => Promise<boolean>;
   odometer: OdometerService;
   gifts: GiftService;
-  weight: WeightService;
   maintenance: MaintenanceService;
   /** Documents attached to car services (MIL-07). Without it the document routes answer 404. */
   documents?: DocumentService;
@@ -145,7 +142,6 @@ export function createApp(deps: AppDeps): Hono<{ Bindings: AppBindings }> {
   app.route("/health", healthRoutes(deps));
   app.route("/odometer", odometerRoutes(deps));
   app.route("/gifts", giftRoutes(deps));
-  app.route("/weight", weightRoutes(deps));
   app.route("/maintenance", maintenanceRoutes(deps));
   if (deps.groceries) app.route("/groceries", groceryRoutes({ logger: deps.logger, groceries: deps.groceries }));
   if (deps.homework) app.route("/homework", homeworkRoutes({ logger: deps.logger, homework: deps.homework }));

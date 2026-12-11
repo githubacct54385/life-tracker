@@ -30,7 +30,7 @@ Test names carry the AC ID. See [AGENTS.md](AGENTS.md) for the format and the `s
 |---|---|
 | Parsers | Mileage XLSX and CSV (Date and Start Miles columns, text dates, trailing empty rows, malformed rows reported with row numbers, re-import creates no duplicates) All fixtures are built in code with invented values. |
 | Mileage | weekly check-ins, late readings, missing weeks, sanity warnings (ADR-0008) |
-| Calculations | Weight moving average, giving totals by "for" month and special contributions |
+| Calculations | Giving totals by "for" month and special contributions |
 | Security logic | `ownerGuard` decision (pure function of header and setting), custom-header check, logger allow-list and redaction |
 | Schemas | zod request and response schemas, upload type and size checks |
 | UI | Components with Testing Library: forms, warnings that need confirmation, empty states, navigation switching at the three breakpoints (given a width prop or media-query stub) |
@@ -52,10 +52,10 @@ Test names carry the AC ID. See [AGENTS.md](AGENTS.md) for the format and the `s
 | Area | Examples |
 |---|---|
 | Migrations | Apply from empty; apply twice is a no-op; changing an applied file is refused; destructive statements are flagged (AC-FND-03.1, AC-FND-06.4) |
-| Repositories | Every query, against the real schema. Unique indexes reject duplicates (one weight per day). A failed multi-row write rolls back fully |
+| Repositories | Every query, against the real schema. Unique indexes reject duplicates (one place name per person). A failed multi-row write rolls back fully |
 | Least privilege | The app role can read and write app tables and cannot alter the schema (AC-FND-03.2) |
 | Handlers | Call the handler with a fake request and synthetic identity headers: no identity gives 401, non-owner 403, missing owner setting denies everything, missing custom header is rejected, upload size and type limits, an import commit is all or nothing |
-| Logging | Capture all log output during a request that handles fake data and fail if a fake gift amount, weight, workout, or odometer value appears (AC-OPS-01.3) |
+| Logging | Capture all log output during a request that handles fake data and fail if a fake gift amount or odometer value appears (AC-OPS-01.3) |
 | Pages | Real pages rendered against `demoApi`, so no network: the mileage import flow, forms |
 | Contract | One shared suite runs against `client.ts` (HTTP mocked at the network edge) and `demoApi.ts`. Both must pass, so the demo cannot drift (AC-DEM-01.5) |
 
@@ -85,7 +85,7 @@ A full-stack test fails if the API answers 5xx or the page logs a console error 
 - **Screenshots** of the changed screens are attached to the pull request by the workflow (the `Screens:` line), as before.
 - A feature with nothing to see (tooling, docs, CI) is exempt and gets a short manual check instead. The standard is not retroactive: an existing feature gets its tests when it is next changed.
 
-**Full-stack journeys.** Odometer (log, the warning and its confirmation, edit, delete), weight (log, replace, delete), regular gifts and special contributions, car maintenance (the place drop-down, a service at home, the future-date rule), car-service documents (a photo is redrawn and served privately from R2, a PDF, a 36 MB PDF streamed through the real Worker, the full-screen viewer, Recent documents and Download, a refused file, delete), the mileage spreadsheet import (and re-importing adds nothing), and the dashboard showing what was saved (AC-OPS-04.3).
+**Full-stack journeys.** Odometer (log, the warning and its confirmation, edit, delete), regular gifts and special contributions, car maintenance (the place drop-down, a service at home, the future-date rule), car-service documents (a photo is redrawn and served privately from R2, a PDF, a 36 MB PDF streamed through the real Worker, the full-screen viewer, Recent documents and Download, a refused file, delete), the mileage spreadsheet import (and re-importing adds nothing), and the dashboard showing what was saved (AC-OPS-04.3).
 
 **Screen checks.** Layout (no sideways scrolling, navigation at the three widths), accessibility (axe, keyboard, 44 px), and the screens' own detail at the three widths. Behaviour is proven in unit tests and in the full-stack journeys, not here.
 

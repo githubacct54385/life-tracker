@@ -13,7 +13,7 @@ For the technical list, run `pnpm tests:list`. For what only a person can check,
 - The site loads, and a visitor who is not signed in gets nothing from the data. <!-- AC-FND-01.2 AC-MIG-04.2 AC-MIG-04.3 AC-MIG-04.6 -->
 - A signed-in person who is not the owner is refused everywhere. An expired or tampered sign-in is refused. <!-- AC-MIG-04.2 AC-MIG-04.3 AC-MIG-04.6 -->
 - Navigation fits each screen: bottom tabs on a phone, a side rail on a tablet, a sidebar on a desktop, in light and dark themes. <!-- AC-FND-04.1 AC-FND-04.2 AC-FND-04.3 AC-FND-04.4 AC-FND-04.5 -->
-- On a phone, a tablet and a desktop, the menu has the same five entries (Home, Giving, Health, Car, More), and Settings, Groceries and Homework are found under More, which stays highlighted. <!-- AC-FND-04.1 -->
+- On a phone, a tablet and a desktop, the menu has the same five entries (Home, Giving, Groceries, Car, More), and Settings and Homework are found under More, which stays highlighted. <!-- AC-FND-04.1 -->
 - The app can be installed on a phone, and the opening screen still loads with no signal, with a message. Private data is never kept for offline use, except the grocery list. <!-- AC-FND-05.2 AC-FND-05.3 -->
 - Saving a reading uses the time zone chosen in Settings. <!-- AC-SET-01.5 -->
 - Most of the tests below run against the real server and a real database, not pretend ones. <!-- AC-OPS-04.3 -->
@@ -33,15 +33,15 @@ For the technical list, run `pnpm tests:list`. For what only a person can check,
 ## Try it without signing in, the demo (DEM-01, SET-10)
 
 - The demo page shows its ribbon, talks to no server, and fits every screen size. <!-- AC-DEM-01.1 AC-DEM-01.2 AC-DEM-01.4 -->
-- The demo shows the real Home, Giving, Health and Car screens on made-up data, with a ribbon on every screen that says nothing can be changed and links to Request access. Its menu has exactly those four screens, other addresses (settings, admin, groceries, login) lead back to its Home screen, and none of it talks to a server or scrolls sideways. <!-- AC-SET-10.3 AC-SET-10.15 -->
+- The demo shows the real Home, Giving and Car screens on made-up data, with a ribbon on every screen that says nothing can be changed and links to Request access. Its menu has exactly those three screens, other addresses (settings, admin, groceries, login) lead back to its Home screen, and none of it talks to a server or scrolls sideways. <!-- AC-SET-10.3 AC-SET-10.15 -->
 - Home shows the This week card, and Car shows the service gaps chart and the cost charts, all on made-up data. <!-- AC-SET-10.8 AC-SET-10.12 AC-SET-10.13 -->
 - Pressing a save button in the demo shows the demo note (which can be dismissed with the keyboard), sends nothing, and the data is the same after reloading. <!-- AC-SET-10.14 -->
 - The four demo screens and the note pass the contrast and accessibility scan in light and dark. <!-- AC-SET-10.3 AC-SET-10.14 -->
 
 ## Home (DSH-01, DSH-02)
 
-- Home shows the latest weight, giving and odometer, with quick actions, in one column on a phone and a grid on wider screens. <!-- AC-DSH-01.1 AC-DSH-01.2 AC-DSH-01.3 AC-DSH-01.4 -->
-- A "This week" card on top shows miles, weight change and giving, with "No data" where there is nothing, in one column on a phone and two on wider screens. <!-- AC-DSH-02.6 -->
+- Home shows giving and odometer, with quick actions, in one column on a phone and a grid on wider screens. <!-- AC-DSH-01.1 AC-DSH-01.2 AC-DSH-01.3 AC-DSH-01.4 -->
+- A "This week" card on top shows miles and giving, with "No data" where there is nothing, in one column on a phone and two on wider screens. <!-- AC-DSH-02.6 -->
 
 ## Car: odometer and mileage (MIL-01, MIL-03, MIL-04)
 
@@ -70,10 +70,6 @@ For the technical list, run `pnpm tests:list`. For what only a person can check,
 - A large PDF shows its size first and goes through whole. <!-- AC-MIL-07.10 AC-MIL-07.11 -->
 - A photo opens full screen, and Download saves it under a made-up name. <!-- AC-MIL-07.12 AC-MIL-07.13 -->
 - Several files can be chosen at once, and the list fits a phone. <!-- AC-MIL-07.14 AC-MIL-07.17 AC-MIL-07.18 AC-MIL-07.19 AC-MIL-08.9 -->
-
-## Health (HLT-01)
-
-- Weight: a weight is saved, a second one on the same day asks before replacing, and it can be deleted. The chart has a text version. <!-- AC-HLT-01.1 AC-HLT-01.2 AC-HLT-01.3 -->
 
 ## Giving (GIV-01, GIV-02, GIV-03, GIV-04)
 
@@ -116,14 +112,14 @@ For the technical list, run `pnpm tests:list`. For what only a person can check,
 - The owner cancels an invitation with one tap on the Admin page. It leaves the list, the address can then no longer sign in (it ends at "No access"), another waiting invitation is untouched, and an invitation that does not exist is refused. <!-- AC-SET-08.10 -->
 - With 50 requests waiting, the next one is refused and nothing more is stored. <!-- AC-SET-05.4 -->
 - The request page fits phone, tablet and desktop with no sideways scrolling, with and without the answer showing, can be used with the keyboard alone, has a button big enough to tap, and the page and the Admin list of requests pass the contrast scan in light and dark. <!-- AC-SET-05.8 -->
-- A person's time zone and weight unit follow them to a second device. After changing both on one device, a new browser window signed in as the same person shows them in Settings, while its theme is still its own. A time zone that is not real, a unit that is not lb or kg, and an empty save are refused and change nothing, and another person's settings are different. <!-- AC-SET-08.9 -->
+- A person's time zone follows them to a second device. After changing it on one device, a new browser window signed in as the same person shows it in Settings, while its theme is still its own. A time zone that is not real, a field that is not a setting, and an empty save are refused and change nothing, and another person's settings are different. <!-- AC-SET-08.9 -->
 - Signing in with Microsoft. The login page offers both "Sign in with Google" and "Sign in with Microsoft" with nothing else added. A person with a personal Microsoft account signs in from the button (even when Microsoft writes their address in capitals), reaches the app and saves their own data. Deleting their data ends their session, and the owner can invite them again and they sign in again, twice in a row. Settings, Account says "Signed in as" and their own address in lower case, with no "(owner)". <!-- AC-SET-11.1 AC-SET-11.3 AC-SET-11.5 AC-SET-11.9 -->
 - A work or school account, a token with no email, and an address nobody invited all end at the same "No access" page with the same words, with no session and nobody created. <!-- AC-SET-11.2 -->
 - The same address through Google and through Microsoft is one person: the Microsoft session sees what the Google session saved, and the Admin list has one row. <!-- AC-SET-11.4 -->
 - The login page's two buttons are reached in order with the keyboard, are big enough to tap at phone, tablet and desktop widths, and the page does not scroll sideways. <!-- AC-SET-11.7 -->
 - The public homepage. A visitor at the main address sees "Life Tracker" with "Try the demo", "Sign in" and "Request access", no app navigation, and the only call to the API is the one "who is signed in?" question. The buttons lead to the demo, the login page (which has a link back) and the request page. A visitor who opens an app page such as Car is sent to the login page. A person signed in with the owner's Access login or with Google sees the app at the main address, not the homepage. <!-- AC-SET-10.1 AC-SET-10.4 -->
 - The homepage and the login page fit phone, tablet and desktop with no sideways scrolling, have buttons big enough to tap, can be used with the keyboard alone, and pass the contrast scan in light and dark. <!-- AC-SET-10.6 -->
-- A signed-out visitor who opens a page of the app is sent to the login page, signs in with Google through its one button (the pretend Google), lands in the app as the invited person, saves a weight, and signs out: the app then no longer opens and leads back to the login page. The session cookie is HttpOnly, Secure and SameSite=Lax. <!-- AC-SET-07.1 AC-SET-07.3 AC-SET-07.5 AC-SET-10.2 -->
+- A signed-out visitor who opens a page of the app is sent to the login page, signs in with Google through its one button (the pretend Google), lands in the app as the invited person, saves an odometer reading, and signs out: the app then no longer opens and leads back to the login page. The session cookie is HttpOnly, Secure and SameSite=Lax. <!-- AC-SET-07.1 AC-SET-07.3 AC-SET-07.5 AC-SET-10.2 -->
 - A Google account that was not invited reaches the "No access" page, gets no session and no cookie, sees no data, and is offered the way back to try another account. <!-- AC-SET-07.2 -->
 - The owner signs in with Google in a window that has no Cloudflare Access token at all, as the same admin as before: Settings says "Signed in as" the owner's address with "(owner)", the Admin page is offered, and the Admin list answers by the session alone. <!-- AC-SET-07.10 -->
 - The login page and the "No access" page fit phone, tablet and desktop with no sideways scrolling, make no call to the app's data, can be reached and used with the keyboard, and pass the contrast scan in light and dark. <!-- AC-SET-10.2 -->

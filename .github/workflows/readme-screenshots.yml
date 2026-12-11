@@ -1,7 +1,7 @@
 name: README screenshots
 
 # Keeps the pictures in the README up to date (OPS-06). After a change to the app reaches main, it starts a throwaway Postgres, fills it
-# with the plain-English sample data (the same as staging), takes Home, Car and Health at phone and desktop width, and replaces the images
+# with the plain-English sample data (the same as staging), takes Home, Car and Giving at phone and desktop width, and replaces the images
 # on the `readme-screenshots` release under fixed names, so the links in the README never change. Sample data only: the repository is public.
 # Nothing is committed. It uses the built-in token and no secret. Run it by hand from the Actions tab to make the first set of images.
 

@@ -40,7 +40,7 @@ describe("todayLocal follows the owner's time zone", () => {
   });
 
   it("[AC-SET-01.5] reads the zone from the saved preferences, and a zone the browser does not know falls back to the device's day", () => {
-    localStorage.setItem("life-tracker.preferences", JSON.stringify({ theme: "system", timeZone: "Asia/Tokyo", weightUnit: "lb" }));
+    localStorage.setItem("life-tracker.preferences", JSON.stringify({ theme: "system", timeZone: "Asia/Tokyo" }));
     expect(todayLocal(new Date("2026-11-14T03:30:00Z"))).toBe("2026-11-14");
     localStorage.clear();
     expect(todayLocal(new Date(2026, 10, 13, 9, 0), "Not/AZone")).toBe("2026-11-13");

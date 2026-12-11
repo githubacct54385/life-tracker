@@ -10,7 +10,6 @@ import { createAdminService } from "./services/adminService.js";
 import { createGiftService } from "./services/giftService.js";
 import { createMaintenanceService } from "./services/maintenanceService.js";
 import { createOdometerService } from "./services/odometerService.js";
-import { createWeightService } from "./services/weightService.js";
 import { createPeopleService } from "./services/peopleService.js";
 import { createPersonDataService } from "./services/personDataService.js";
 import { createSignInService } from "./services/signInService.js";
@@ -21,7 +20,6 @@ import { TEST_GOOGLE_SETTINGS } from "./testing/fakeGoogle.js";
 import { fakeGiftRepo } from "./testing/fakeGiftRepository.js";
 import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
 import { fakeRepo } from "./testing/fakeOdometerRepository.js";
-import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
 import { fakePersonData } from "./testing/fakePersonData.js";
 import { fakeUsers } from "./testing/fakeUsers.js";
 
@@ -44,7 +42,6 @@ function setup(now = new Date("2026-12-02T23:30:00Z")) {
     checkDatabase: async () => true,
     odometer: createOdometerService(fakeRepo()),
     gifts: createGiftService(fakeGiftRepo()),
-    weight: createWeightService(fakeWeightRepo()),
     maintenance: createMaintenanceService(fakeMaintenanceRepo()),
     people: createPeopleService(users),
     signIn: createSignInService(users, users, { now: () => now }),

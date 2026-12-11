@@ -11,8 +11,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => readFileSync(path.join(root, file), "utf8");
 
 describe("README screenshot names", () => {
-  it("[AC-OPS-06.2] shows Home, Car and Health at phone and desktop width only, under names that never change", () => {
-    expect(README_SCREENS.map((s) => s.name)).toEqual(["Home", "Car", "Health"]);
+  it("[AC-OPS-06.2] shows Home, Car and Giving at phone and desktop width only, under names that never change", () => {
+    expect(README_SCREENS.map((s) => s.name)).toEqual(["Home", "Car", "Giving"]);
     expect(README_VIEWPORTS.map((v) => v.key)).toEqual(["mobile", "desktop"]);
     expect(readmeAssetName("Home", "mobile")).toBe("readme-home-mobile.png");
     expect(readmeAssetUrl("owner/repo", "readme-car-desktop.png")).toBe(`https://github.com/owner/repo/releases/download/${README_RELEASE_TAG}/readme-car-desktop.png`);

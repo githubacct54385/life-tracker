@@ -13,7 +13,6 @@ import { MileageStatsPage } from "./pages/car/MileageStatsPage";
 import { GivingPage } from "./pages/giving/GivingPage";
 import { LogGiftPage } from "./pages/giving/LogGiftPage";
 import { SpecialContributionsPage } from "./pages/giving/SpecialContributionsPage";
-import { LogWeightPage } from "./pages/health/LogWeightPage";
 
 afterEach(cleanup);
 
@@ -23,7 +22,6 @@ async function emptyApi(): Promise<Api> {
   for (const r of (await api.listAllReadings()).readings) await api.deleteReading(r.id);
   for (const g of (await api.listGifts()).gifts) await api.deleteGift(g.id);
   for (const c of (await api.listSpecialContributions()).contributions) await api.deleteSpecialContribution(c.id);
-  for (const w of (await api.listWeights()).entries) await api.deleteWeight(w.id);
   return api;
 }
 
@@ -45,9 +43,6 @@ describe("empty states say what to do next", () => {
     ["Giving > Log a gift list", <LogGiftPage />, /No gifts yet\./],
     ["Giving > Special contributions list", <SpecialContributionsPage />, /No special contributions yet\./],
     ["Giving home", <GivingPage today="2026-11-18" />, /No giving recorded yet\./],
-    ["Health > Weight chart", <LogWeightPage />, /No weights yet\. Enter today/],
-    ["Health > Weight entries", <LogWeightPage />, /No weights yet\. Enter today.s weight above/],
-    ["Dashboard weight", <DashboardPage today="2026-11-18" />, /No weights yet\. Add today/],
     ["Dashboard miles", <DashboardPage today="2026-11-18" />, /Needs two weekly readings\. Log your odometer/],
   ];
 

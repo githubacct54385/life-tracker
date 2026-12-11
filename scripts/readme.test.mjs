@@ -33,7 +33,7 @@ const section = (heading) => readme.split(new RegExp(`^## ${heading}\\n`, "m"))[
 
 describe("README pitch and links (OPS-06)", () => {
   it("[AC-OPS-06.3] has a features list and a 'what I would point to' list that names the engineering choices", () => {
-    expect(section("What it does")).toMatch(/Car[\s\S]*Health[\s\S]*Giving/);
+    expect(section("What it does")).toMatch(/Car[\s\S]*Giving/);
     const points = section("What I would point to");
     for (const choice of [/fail-closed/i, /dependency-cruiser/, /acceptance-criterion IDs/i, /manual release/i, /private document storage/i]) expect(points).toMatch(choice);
   });
@@ -80,11 +80,11 @@ describe("README pitch and screenshots (OPS-06)", () => {
     expect(pitch).toMatch(/no login/);
   });
 
-  it("[AC-OPS-06.2] a Screenshots section shows Home, Car and Health at phone and desktop width, as release assets that every image describes in words", () => {
+  it("[AC-OPS-06.2] a Screenshots section shows Home, Car and Giving at phone and desktop width, as release assets that every image describes in words", () => {
     const shots = section("Screenshots");
     const images = [...shots.matchAll(/<img src="([^"]+)" alt="([^"]+)"/g)];
     expect(images).toHaveLength(6);
-    for (const screen of ["home", "car", "health"]) {
+    for (const screen of ["home", "car", "giving"]) {
       for (const width of ["mobile", "desktop"]) {
         const found = images.find((m) => m[1].endsWith(`/releases/download/readme-screenshots/readme-${screen}-${width}.png`));
         expect(found, `${screen} ${width}`).toBeDefined();

@@ -9,7 +9,6 @@ import { maintenanceRepository } from "./repositories/maintenanceRepository.js";
 import { connectFreshAppDatabase, disconnectAppDatabase } from "./repositories/odometerTestDatabase.js";
 import { odometerRepository } from "./repositories/odometerRepository.js";
 import { addTestPerson } from "./repositories/personTestDatabase.js";
-import { weightRepository } from "./repositories/weightRepository.js";
 import { giftRepository } from "./repositories/giftRepository.js";
 import { createDocumentService } from "./services/documentService.js";
 import { groceryRepository } from "./repositories/groceryRepository.js";
@@ -20,7 +19,6 @@ import { createGiftService } from "./services/giftService.js";
 import { createMaintenanceService } from "./services/maintenanceService.js";
 import { createOdometerService } from "./services/odometerService.js";
 import { peopleService, type PeopleService } from "./services/peopleService.js";
-import { createWeightService } from "./services/weightService.js";
 import { createLogger } from "./telemetry/logger.js";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens.js";
 import { fakeDocumentStore } from "./testing/fakeDocuments.js";
@@ -36,7 +34,6 @@ const ROUTES = [
   "GET /api/odometer", "POST /api/odometer", "POST /api/odometer/import", "PUT /api/odometer/:id", "DELETE /api/odometer/:id",
   "GET /api/gifts", "POST /api/gifts", "PUT /api/gifts/:id", "DELETE /api/gifts/:id",
   "GET /api/gifts/special", "POST /api/gifts/special", "PUT /api/gifts/special/:id", "DELETE /api/gifts/special/:id",
-  "GET /api/weight", "POST /api/weight", "PUT /api/weight/:id", "DELETE /api/weight/:id",
   "GET /api/groceries", "POST /api/groceries", "PUT /api/groceries/:id", "DELETE /api/groceries/:id", "DELETE /api/groceries",
   "GET /api/maintenance", "POST /api/maintenance", "PUT /api/maintenance/:id", "DELETE /api/maintenance/:id",
   "GET /api/maintenance/places", "PUT /api/maintenance/places/:id", "DELETE /api/maintenance/places/:id",
@@ -68,7 +65,6 @@ describe.skipIf(!server)("one person cannot reach another person's data (real Po
         checkDatabase: async () => true,
         odometer: createOdometerService(odometerRepository, { now: () => new Date("2026-11-13T12:00:00Z") }),
         gifts: createGiftService(giftRepository),
-        weight: createWeightService(weightRepository, { now: () => new Date("2026-11-13T12:00:00Z") }),
         maintenance: createMaintenanceService(maintenanceRepository, { now: () => new Date("2026-11-13T12:00:00Z"), documents }),
         documents,
         groceries: createGroceryService(groceryRepository),
@@ -134,22 +130,12 @@ describe.skipIf(!server)("one person cannot reach another person's data (real Po
   });
 
   it("[AC-SET-08.9][AC-SET-04.8] a person's settings are private: each person has their own, and one person's change never shows to another", async () => {
-    expect((await a("GET", "/api/me/settings")).json).toEqual({ timeZone: null, weightUnit: null });
-    expect((await a("PUT", "/api/me/settings", { timeZone: "America/Chicago", weightUnit: "kg" })).json).toEqual({ timeZone: "America/Chicago", weightUnit: "kg" });
-    expect((await b("GET", "/api/me/settings")).json).toEqual({ timeZone: null, weightUnit: null });
-    expect((await b("PUT", "/api/me/settings", { weightUnit: "lb" })).json).toEqual({ timeZone: null, weightUnit: "lb" });
-    expect((await a("PUT", "/api/me/settings", { timeZone: "Europe/London" })).json).toEqual({ timeZone: "Europe/London", weightUnit: "kg" }); // a value left out is kept
-    expect((await a("GET", "/api/me/settings")).json).toEqual({ timeZone: "Europe/London", weightUnit: "kg" });
-    expect((await b("GET", "/api/me/settings")).json).toEqual({ timeZone: null, weightUnit: "lb" });
-  });
-
-  it("[AC-SET-04.2][AC-SET-04.8][AC-SET-04.10] weight is private, and each person can have an entry for the same day", async () => {
-    const mine = await a("POST", "/api/weight", { pounds: 180 });
-    expect(mine.status).toBe(201);
-    expect((await b("GET", "/api/weight")).json).toEqual(expect.objectContaining({ entries: [] }));
-    await sameAsMissing(b, "PUT", (n) => `/api/weight/${n}`, mine.json.entry.id, { pounds: 150 });
-    await sameAsMissing(b, "DELETE", (n) => `/api/weight/${n}`, mine.json.entry.id);
-    expect(JSON.stringify((await a("GET", "/api/weight")).json)).toContain("180");
+    expect((await a("GET", "/api/me/settings")).json).toEqual({ timeZone: null });
+    expect((await a("PUT", "/api/me/settings", { timeZone: "America/Chicago" })).json).toEqual({ timeZone: "America/Chicago" });
+    expect((await b("GET", "/api/me/settings")).json).toEqual({ timeZone: null });
+    expect((await b("PUT", "/api/me/settings", { timeZone: "Asia/Tokyo" })).json).toEqual({ timeZone: "Asia/Tokyo" });
+    expect((await a("GET", "/api/me/settings")).json).toEqual({ timeZone: "America/Chicago" });
+    expect((await b("GET", "/api/me/settings")).json).toEqual({ timeZone: "Asia/Tokyo" });
   });
 
   it("[AC-SET-04.2][AC-SET-04.8][AC-GRO-01.6] the grocery list is private, the same item id is a separate item for each person, and clearing one list leaves the other", async () => {

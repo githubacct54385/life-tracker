@@ -4,7 +4,6 @@
 
 export interface StagingSeed {
   odometer: { date: string; miles: number }[];
-  weights: { date: string; pounds: string }[];
   gifts: { givenOn: string; forMonth: string; amount: string; method: "check" | "card"; description: string }[];
   specials: { givenOn: string; occasion: string; amount: string; method: "check" | "card" }[];
   places: string[];
@@ -38,14 +37,6 @@ export function buildStagingSeed(today: string): StagingSeed {
   for (let week = 39; week >= 0; week -= 1) {
     miles += 180 + Math.floor(next() * 220);
     odometer.push({ date: addDays(today, -7 * week), miles });
-  }
-
-  // A weight every third day for 120 days, drifting down with a little noise. One reading per date (the table is unique on it).
-  const weights: StagingSeed["weights"] = [];
-  for (let step = 40; step >= 0; step -= 1) {
-    const drift = (40 - step) * 0.07;
-    const pounds = 186 - drift + (next() - 0.5) * 2.4;
-    weights.push({ date: addDays(today, -3 * step), pounds: pounds.toFixed(1) });
   }
 
   // A regular gift for each of the last ten months, given early in that month (one a month late, to show the for-month rule).
@@ -95,5 +86,5 @@ export function buildStagingSeed(today: string): StagingSeed {
     service(2, ["Brakes"], "shop", places[0]!, 27_500, "Sample note"),
   ];
 
-  return { odometer, weights, gifts, specials, places, maintenance };
+  return { odometer, gifts, specials, places, maintenance };
 }

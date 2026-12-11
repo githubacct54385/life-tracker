@@ -1,17 +1,14 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { weeklySummary, type Figure, type GiftRecord, type OdometerReadingRecord, type SpecialContributionRecord, type WeightEntryRecord } from "@life-tracker/shared";
-import { loadPreferences } from "../../settings/preferences";
+import { weeklySummary, type Figure, type GiftRecord, type OdometerReadingRecord, type SpecialContributionRecord } from "@life-tracker/shared";
 import { formatMiles, shortDate } from "../car/readingFormat";
 import { formatCents } from "../giving/giftFormat";
-import { formatWeight } from "../health/weightFormat";
 import { Skeleton } from "../../ui/Skeleton.js";
 import type { Load } from "./load";
 import { FailureText } from "../../ui/FailureText";
 
 interface Props {
   today: string;
-  weights: Load<WeightEntryRecord[]>;
   readings: Load<OdometerReadingRecord[]>;
   giving: Load<{ gifts: GiftRecord[]; special: SpecialContributionRecord[] }>;
 }
@@ -69,15 +66,13 @@ function FigureItem({ id, label, to, load, value }: FigureProps) {
 }
 
 /**
- * "This week" (DSH-02): miles, weight change and giving, each compared with the week before, from the lists Home
+ * "This week" (DSH-02): miles and giving, each compared with the week before, from the lists Home
  * already loaded, so it makes no request of its own (AC-DSH-02.5). A figure with no data says so and never shows a zero.
  */
-export function WeeklySummaryCard({ today, weights, readings, giving }: Props) {
-  const unit = loadPreferences().weightUnit;
+export function WeeklySummaryCard({ today, readings, giving }: Props) {
   const summary = weeklySummary(
     {
       readings: readings.state === "ok" ? readings.value : [],
-      weights: weights.state === "ok" ? weights.value : [],
       gifts: giving.state === "ok" ? giving.value.gifts : [],
       special: giving.state === "ok" ? giving.value.special : [],
     },
@@ -108,21 +103,6 @@ export function WeeklySummaryCard({ today, weights, readings, giving }: Props) {
                   comparison: compare(summary.miles, plural("mile"), formatMiles),
                 }
           }
-        />
-        <FigureItem
-          id="week-weight"
-          label="Weight"
-          to="/health/weight"
-          load={weights}
-          value={() => {
-            const { current, previous } = summary.weightChange;
-            if (current === undefined) return undefined;
-            const words = (change: number) => (Math.abs(change) < 0.05 ? "steady" : `${change < 0 ? "down" : "up"} ${formatWeight(Math.abs(change), unit)}`);
-            return {
-              main: `${words(current).charAt(0).toUpperCase()}${words(current).slice(1)} since last week`,
-              comparison: previous === undefined ? { arrow: "", text: NO_DATA_BEFORE } : { arrow: "", text: `The week before: ${words(previous)}` },
-            };
-          }}
         />
         <FigureItem
           id="week-giving"

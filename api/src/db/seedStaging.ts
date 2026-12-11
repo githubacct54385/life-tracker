@@ -4,9 +4,9 @@ import type { StagingSeed } from "./stagingSeed.js";
 
 // Writes the sample data (stagingSeed.ts) into a database with the ADMIN connection. Never call this from the app (hard rule 10),
 // and the command line refuses any database that is not named lt_staging (stagingGuard.ts). The tables are listed children first.
-const TABLES = ["maintenance_documents", "maintenance_records", "service_places", "weight_entries", "special_contributions", "regular_gifts", "odometer_readings"] as const;
+const TABLES = ["maintenance_documents", "maintenance_records", "service_places", "special_contributions", "regular_gifts", "odometer_readings"] as const;
 
-export type SeedCounts = Record<"odometer" | "weights" | "gifts" | "specials" | "places" | "maintenance", number>;
+export type SeedCounts = Record<"odometer" | "gifts" | "specials" | "places" | "maintenance", number>;
 
 async function rowCount(client: pg.Client): Promise<number> {
   const parts = TABLES.map((table) => `(SELECT count(*) FROM ${table})`).join(" + ");
@@ -37,7 +37,6 @@ export async function seedStaging(connection: string | pg.ClientConfig, seed: St
     }
 
     await client.query("INSERT INTO odometer_readings (reading_date, miles, user_id) SELECT t.*, $3::bigint FROM unnest($1::date[], $2::int[]) AS t", [seed.odometer.map((r) => r.date), seed.odometer.map((r) => r.miles), owner]);
-    await client.query("INSERT INTO weight_entries (entry_date, pounds, user_id) SELECT t.*, $3::bigint FROM unnest($1::date[], $2::numeric[]) AS t", [seed.weights.map((r) => r.date), seed.weights.map((r) => r.pounds), owner]);
     await client.query(
       "INSERT INTO regular_gifts (given_on, for_month, amount, method, description, user_id) SELECT t.*, $6::bigint FROM unnest($1::date[], $2::date[], $3::numeric[], $4::text[], $5::text[]) AS t",
       [seed.gifts.map((r) => r.givenOn), seed.gifts.map((r) => r.forMonth), seed.gifts.map((r) => r.amount), seed.gifts.map((r) => r.method), seed.gifts.map((r) => r.description), owner],
@@ -62,7 +61,6 @@ export async function seedStaging(connection: string | pg.ClientConfig, seed: St
     await client.query("COMMIT");
     return {
       odometer: seed.odometer.length,
-      weights: seed.weights.length,
       gifts: seed.gifts.length,
       specials: seed.specials.length,
       places: seed.places.length,

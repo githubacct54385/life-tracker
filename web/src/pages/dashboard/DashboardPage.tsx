@@ -5,21 +5,17 @@ import {
   givingYearToDate,
   isReadingDue,
   weeklyMiles,
-  weightSummary,
   groceryCounts,
   type GiftRecord,
   type GroceryItem,
   type HomeworkPlan,
   type OdometerReadingRecord,
   type SpecialContributionRecord,
-  type WeightEntryRecord,
 } from "@life-tracker/shared";
 import { useApi } from "../../api/ApiContext";
-import { loadPreferences } from "../../settings/preferences";
 import { formatMiles, shortDate } from "../car/readingFormat";
 import { formatCents, todayLocal } from "../giving/giftFormat";
 import { describeWeekdays, formatFullDate } from "../homework/homeworkFormat";
-import { formatWeight } from "../health/weightFormat";
 import { Icon } from "../../ui/Icon.js";
 import { Skeleton } from "../../ui/Skeleton.js";
 import { Page } from "../Page";
@@ -49,16 +45,13 @@ function Tile<T>({ id, title, load, to, empty, children }: { id: string; title: 
 }
 
 /**
- * Home (DSH-01, DSH-02): everything at a glance, with a "This week" card on top. The latest weight and its trend, last week's miles, workouts this week and
- * year-to-date giving, an "odometer due" banner when this week's reading is missing, and quick actions.
+ * Home (DSH-01, DSH-02): everything at a glance, with a "This week" card on top. Last week's miles and year-to-date giving, an "odometer due" banner when this week's reading is missing, and quick actions.
  * `today` is a prop only so tests can fix the date.
  */
 export function DashboardPage({ today = todayLocal() }: { today?: string }) {
   const api = useApi();
-  const unit = loadPreferences().weightUnit;
   const year = Number(today.slice(0, 4));
 
-  const weights = useLoad<WeightEntryRecord[]>(async () => (await api.listWeights()).entries);
   const readings = useLoad<OdometerReadingRecord[]>(async () => (await api.listAllReadings()).readings);
   const giving = useLoad<{ gifts: GiftRecord[]; special: SpecialContributionRecord[] }>(async () => {
     const [g, s] = await Promise.all([api.listGifts(), api.listSpecialContributions()]);
@@ -95,32 +88,9 @@ export function DashboardPage({ today = todayLocal() }: { today?: string }) {
           </div>
         )}
 
-        <WeeklySummaryCard today={today} weights={weights} readings={readings} giving={giving} />
+        <WeeklySummaryCard today={today} readings={readings} giving={giving} />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Tile
-            id="tile-weight"
-            title="Weight"
-            load={weights}
-            to="/health/weight"
-            empty={(entries) => (entries.length === 0 ? <p className="mt-2 text-muted">No weights yet. Add today&rsquo;s weight.</p> : undefined)}
-          >
-            {(entries) => {
-              const s = weightSummary(entries.map((e) => ({ date: e.date, pounds: e.pounds })))!;
-              const change = s.changePounds;
-              const moved = change === undefined ? null : Math.abs(change) < 0.05 ? "Steady over the last week" : `${change < 0 ? "Down" : "Up"} ${formatWeight(Math.abs(change), unit)} over the last week`;
-              return (
-                <>
-                  <p className="mt-1 text-2xl font-bold">{formatWeight(s.latest.pounds, unit)}</p>
-                  <p className="text-sm text-muted">
-                    7-day trend {formatWeight(s.trendPounds, unit)}
-                    {moved ? `. ${moved}.` : ""}
-                  </p>
-                </>
-              );
-            }}
-          </Tile>
-
           <Tile
             id="tile-miles"
             title="Last week's miles"
@@ -201,10 +171,6 @@ export function DashboardPage({ today = todayLocal() }: { today?: string }) {
             Quick actions
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Link to="/health/weight" className={action}>
-              <Icon name="scale" className="size-5 text-gtext" />
-              Add weight
-            </Link>
             <Link to="/car/log" className={action}>
               <Icon name="gauge" className="size-5 text-gtext" />
               Log odometer

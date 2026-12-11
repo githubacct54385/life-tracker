@@ -23,13 +23,13 @@ I did not check Sentry's current free-tier limits.
 
 ## Privacy control (the important one)
 
-The spec says: *no health, mileage, or giving data in logs or telemetry.* Workers Logs records whatever is written to the console, so this is enforced in code, not just intended.
+The spec says: *no mileage or giving data in logs or telemetry.* Workers Logs records whatever is written to the console, so this is enforced in code, not just intended.
 
 - All logging goes through `api/src/telemetry/logger.ts`. Handlers and services never call `console` directly. A test fails if any Worker source file other than the logger's own sink uses `console` (AC-MIG-06.2).
 - The logger takes an event name and a small allow-list of fields: request ID, route name, status code, duration, row count, and error type. Anything else is dropped and only counted.
-- Never log: gift amounts, notes, descriptions, weights, odometer values, names, email addresses, tokens, or request bodies.
+- Never log: gift amounts, notes, descriptions, odometer values, names, email addresses, tokens, or request bodies.
 - Errors log the error class name only, never the message, which can contain data.
-- A test captures all log output while a request handles fake data and fails if a fake gift amount, weight, workout, or odometer value appears (AC-OPS-01.3).
+- A test captures all log output while a request handles fake data and fails if a fake gift amount or odometer value appears (AC-OPS-01.3).
 - Do not add the Cloudflare Web Analytics script or a browser telemetry SDK. They record page URLs and behavior for little gain.
 
 ## What to watch
@@ -38,7 +38,7 @@ The spec says: *no health, mileage, or giving data in logs or telemetry.* Worker
 |---|---|---|
 | `api.unhandled_error` events | Workers Logs, search the event name | A bug. The `errorType` field says which kind, and `errorCode` holds the Postgres or Node code when there is one (for example `42501` permission denied, `28P01` wrong password, `42P01` missing table, `ECONNREFUSED`). |
 | `api.dependency_unavailable` and `health.part_unavailable` events | Workers Logs, search the event name | A part the Worker depends on was down (OPS-14). The `part` field is one of `database`, `documents` or `signIn`, and `errorType` and `errorCode` say how it failed (for example `ECONNREFUSED`). People see a banner saying which part is not available; these events are how you find out afterwards. The status is 503, not 500. |
-| `account.save_settings` event | Workers Logs, search the event name | A person saved their time zone or weight unit (SET-08). It carries no fields: not the value, not the person. |
+| `account.save_settings` event | Workers Logs, search the event name | A person saved their time zone (SET-08). It carries no fields: not the value, not the person. |
 | `account.delete_data` event | Workers Logs, search the event name | A person permanently deleted their own data (SET-09). It carries no fields: no email, no person id. A person's own deletion is not an admin action, so there is no audit line. |
 | `access_request.received`, `.full`, `.bot_check_failed`, `.unavailable` and `.invalid` events | Workers Logs, search the event name | Someone asked for access (SET-05). They carry no fields: no email, no message, no token. `.full` means 50 requests are waiting; `.unavailable` means the Turnstile secret or site key is not set. |
 | `admin.list_requests`, `admin.approve_request` and `admin.decline_request` events | Workers Logs, search the event name | An admin looked at or answered requests for access (SET-05). No email or message. |

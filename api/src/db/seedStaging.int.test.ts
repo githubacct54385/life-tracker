@@ -30,9 +30,8 @@ describe.skipIf(!server)("staging sample data against the real tables", () => {
     const admin = await migratedWithAdmin();
     const seed = buildStagingSeed(TODAY);
     const counts = await seedStaging(admin, seed, { reset: false });
-    expect(counts).toEqual({ odometer: 40, weights: seed.weights.length, gifts: seed.gifts.length, specials: 2, places: 2, maintenance: 6 });
+    expect(counts).toEqual({ odometer: 40, gifts: seed.gifts.length, specials: 2, places: 2, maintenance: 6 });
     expect(await count(admin, "odometer_readings")).toBe(40);
-    expect(await count(admin, "weight_entries")).toBe(seed.weights.length);
     expect(await count(admin, "regular_gifts")).toBe(seed.gifts.length);
     expect(await count(admin, "special_contributions")).toBe(2);
     expect(await count(admin, "service_places")).toBe(2);
@@ -59,7 +58,7 @@ describe.skipIf(!server)("staging sample data against the real tables", () => {
     await seedStaging(admin, buildStagingSeed(TODAY), { reset: false });
     const owned = await run<{ n: string }>(admin, "SELECT count(*)::text AS n FROM odometer_readings o JOIN users u ON u.id = o.user_id WHERE u.email = 'staging-admin@example.test'");
     expect(owned[0]?.n).toBe("40");
-    for (const table of ["maintenance_records", "service_places", "weight_entries", "regular_gifts", "special_contributions"]) {
+    for (const table of ["maintenance_records", "service_places", "regular_gifts", "special_contributions"]) {
       expect(await run(admin, `SELECT 1 FROM ${table} WHERE user_id IS NULL`), table).toEqual([]);
     }
   });

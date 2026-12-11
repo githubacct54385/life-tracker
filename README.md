@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/githubacct54385/life-tracker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/githubacct54385/life-tracker/actions/workflows/ci.yml?query=branch%3Amain) [![CodeQL](https://github.com/githubacct54385/life-tracker/actions/workflows/github-code-scanning/codeql/badge.svg?branch=main)](https://github.com/githubacct54385/life-tracker/security/code-scanning) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](https://github.com/githubacct54385/life-tracker/blob/main/LICENSE) [![Coverage](https://github.com/githubacct54385/life-tracker/releases/download/badges/coverage.svg) ![Lighthouse](https://github.com/githubacct54385/life-tracker/releases/download/badges/lighthouse.svg)](https://github.com/githubacct54385/life-tracker/releases/tag/badges) [![Release](https://github.com/githubacct54385/life-tracker/releases/download/badges/release.svg)](https://github.com/githubacct54385/life-tracker/releases/latest)
 
-Life Tracker is a web app (an installable PWA) for tracking health, mileage, car maintenance and giving. It is built for its owner and a few invited people, who each keep their own private data. **[Try the demo](https://life-tracker.lifetrackerappweb.workers.dev/demo)**: it needs no login and runs entirely in your browser on made-up data. The code is public, finance is not part of the app, and sign-in is by invitation only.
+Life Tracker is a web app (an installable PWA) for tracking mileage, car maintenance, giving, groceries and homework. It is built for its owner and a few invited people, who each keep their own private data. **[Try the demo](https://life-tracker.lifetrackerappweb.workers.dev/demo)**: it needs no login and runs entirely in your browser on made-up data. The code is public, finance is not part of the app, and sign-in is by invitation only.
 
 **Status:** in daily use by its owner. Running on Cloudflare Workers and Neon Postgres (ADR-0021) with a staging environment (ADR-0025) and a manual, approved release. Sign-in for invited people, with each person's data kept separate, is designed (ADR-0026) and not built yet: today the owner signs in through Cloudflare Access. Stories are tracked in Linear.
 
@@ -14,17 +14,16 @@ Sample data only, made up in code. These pictures are rebuilt automatically when
 |---|---|---|
 | Home | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-home-mobile.png" alt="Home, this week at a glance, phone width" width="180"> | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-home-desktop.png" alt="Home, this week at a glance, desktop width" width="420"> |
 | Car | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-car-mobile.png" alt="Car, maintenance with the cost and gap charts, phone width" width="180"> | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-car-desktop.png" alt="Car, maintenance with the cost and gap charts, desktop width" width="420"> |
-| Health | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-health-mobile.png" alt="Health, weight, phone width" width="180"> | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-health-desktop.png" alt="Health, weight, desktop width" width="420"> |
+| Giving | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-giving-mobile.png" alt="Giving, monthly gifts and totals, phone width" width="180"> | <img src="https://github.com/githubacct54385/life-tracker/releases/download/readme-screenshots/readme-giving-desktop.png" alt="Giving, monthly gifts and totals, desktop width" width="420"> |
 
 ## What it does
 
 - **Car:** log the odometer in seconds, see weekly mileage with graphs and a rolling average, import a mileage spreadsheet, and keep a maintenance log with history and private document storage for receipts. It says when each service is next due (by miles or by date), charts the gaps between visits against the interval you set, and shows what the car costs by month, place and kind of service, with a cost per mile.
-- **Health:** log weight and see the trend.
 - **Giving:** log charitable giving by month, including special contributions, with a history and charts.
-- **Home:** one phone-sized dashboard with the latest weight, last week's miles and giving so far this year, a weekly summary, and any service that is due soon, plus quick actions.
+- **Home:** one phone-sized dashboard with last week's miles and giving so far this year, a weekly summary, and any service that is due soon, plus quick actions.
 - **Groceries:** one shopping list, grouped by store section, tick items off as you find them, and finish the trip to clear it. It keeps working with no signal in the shop and sends your changes when the signal returns.
 - **Everywhere:** installable as a PWA, works at phone, tablet and desktop widths, and has light, dark and system themes. If the database, document storage or sign-in is down, a banner says which part, and the page says so in place instead of failing silently.
-- **Demo:** the Home, Giving, Health and Car screens on made-up data, with all the charts, running entirely in the browser at `/demo`. It is read-only: pressing a save or delete button shows a note and changes nothing.
+- **Demo:** the Home, Giving and Car screens on made-up data, with all the charts, running entirely in the browser at `/demo`. It is read-only: pressing a save or delete button shows a note and changes nothing.
 
 ## What I would point to
 
@@ -140,12 +139,6 @@ erDiagram
         date reading_date
         int miles
     }
-    weight_entries {
-        bigint id PK
-        bigint user_id FK
-        date entry_date "one per person per day"
-        numeric pounds
-    }
     regular_gifts {
         bigint id PK
         bigint user_id FK
@@ -194,7 +187,6 @@ erDiagram
         boolean found
     }
     users ||--o{ odometer_readings : has
-    users ||--o{ weight_entries : has
     users ||--o{ regular_gifts : has
     users ||--o{ special_contributions : has
     users ||--o{ service_places : has

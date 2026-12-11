@@ -60,7 +60,7 @@ else
   read -r -p "   Create it now? [y/N] " answer
   [ "$answer" = "y" ] || { echo "Stopped. Nothing was created."; exit 1; }
   gh repo create "$REPO" --public --source=. --remote=origin --push \
-    --description "Private single-user life tracker (health, mileage, giving). Public code, private data."
+    --description "Private life tracker (mileage, giving, groceries, homework). Public code, private data."
 fi
 git push -u origin main 2>/dev/null || true
 

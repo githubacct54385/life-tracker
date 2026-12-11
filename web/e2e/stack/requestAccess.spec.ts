@@ -48,7 +48,7 @@ test("[AC-SET-05.5][AC-SET-10.5] a signed-out visitor can reach only the request
   const visitor = await browser.newContext({ baseURL: "http://127.0.0.1:8788" });
   const api = visitor.request;
   expect((await api.get("/api/access-requests/form")).status()).toBe(200);
-  for (const path of ["/api/admin/requests", "/api/admin/people", "/api/me", "/api/weight"]) expect((await api.get(path)).status(), path).toBe(401);
+  for (const path of ["/api/admin/requests", "/api/admin/people", "/api/me", "/api/odometer"]) expect((await api.get(path)).status(), path).toBe(401);
   expect((await api.post("/api/admin/requests/1/approve", { headers: guard })).status()).toBe(401);
   expect((await api.post("/api/access-requests", { data: { email: "x@example.test", message: "", token: "e2e-human" } })).status()).toBe(403); // no custom header
   await visitor.close();

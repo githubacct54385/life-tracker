@@ -10,7 +10,6 @@ import { createMaintenanceService } from "./services/maintenanceService.js";
 import { createOdometerService } from "./services/odometerService.js";
 import { createPeopleService } from "./services/peopleService.js";
 import { createSignInService } from "./services/signInService.js";
-import { createWeightService } from "./services/weightService.js";
 import { createLogger } from "./telemetry/logger.js";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens.js";
 import { createFakeGoogle, TEST_GOOGLE_SETTINGS, type FakeSignInOptions } from "./testing/fakeGoogle.js";
@@ -18,7 +17,6 @@ import { fakeUsers } from "./testing/fakeUsers.js";
 import { fakeGiftRepo } from "./testing/fakeGiftRepository.js";
 import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
 import { fakeRepo } from "./testing/fakeOdometerRepository.js";
-import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
 import { fakeGroceryRepo } from "./testing/fakeGroceryRepository.js";
 
 const ORIGIN = "https://staging.example.test";
@@ -41,7 +39,6 @@ async function setup(options: { google?: boolean; globalFetch?: boolean } = {}) 
     checkDatabase: async () => true,
     odometer: createOdometerService(fakeRepo()),
     gifts: createGiftService(fakeGiftRepo()),
-    weight: createWeightService(fakeWeightRepo()),
     maintenance: createMaintenanceService(fakeMaintenanceRepo()),
     groceries: createGroceryService(fakeGroceryRepo()),
     people: createPeopleService(users),
@@ -264,7 +261,7 @@ describe("sign in with Google, through the Worker (SET-07)", () => {
     expect((await call("GET", "/api/odometer", { "cf-access-jwt-assertion": owner })).status).toBe(200);
     const smoke = await issuer.sign(null, { commonName: "smoke-client" });
     const smokeSettings = { ...TEST_SETTINGS, SMOKE_CLIENT_ID: "smoke-client" };
-    const worker = createWorker({ logger: createLogger(() => {}), checkDatabase: async () => true, odometer: createOdometerService(fakeRepo()), gifts: createGiftService(fakeGiftRepo()), weight: createWeightService(fakeWeightRepo()), maintenance: createMaintenanceService(fakeMaintenanceRepo()), people: createPeopleService(fakeUsers()), keys: issuer.keys });
+    const worker = createWorker({ logger: createLogger(() => {}), checkDatabase: async () => true, odometer: createOdometerService(fakeRepo()), gifts: createGiftService(fakeGiftRepo()), maintenance: createMaintenanceService(fakeMaintenanceRepo()), people: createPeopleService(fakeUsers()), keys: issuer.keys });
     const env: Env = { ...smokeSettings, ASSETS: { fetch: async () => new Response("") } };
     expect((await worker.fetch(new Request(`${ORIGIN}/api/odometer`, { headers: { "cf-access-jwt-assertion": smoke } }), env)).status).toBe(200);
     expect((await worker.fetch(new Request(`${ORIGIN}/api/odometer`, { method: "POST", headers: { "cf-access-jwt-assertion": smoke, [REQUEST_GUARD_HEADER]: REQUEST_GUARD_VALUE } }), env)).status).toBe(403);
@@ -310,7 +307,6 @@ describe("the public surface (SET-07, SET-10)", () => {
       checkDatabase: async () => true,
       odometer: createOdometerService(fakeRepo()),
       gifts: createGiftService(fakeGiftRepo()),
-      weight: createWeightService(fakeWeightRepo()),
       maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       groceries: createGroceryService(fakeGroceryRepo()),
       people: createPeopleService(users),

@@ -17,14 +17,12 @@ import { createMaintenanceService } from "./services/maintenanceService.js";
 import { createOdometerService } from "./services/odometerService.js";
 import { peopleService } from "./services/peopleService.js";
 import { signInService } from "./services/signInService.js";
-import { createWeightService } from "./services/weightService.js";
 import { createLogger } from "./telemetry/logger.js";
 import { createTestIssuer, TEST_SETTINGS } from "./testing/accessTokens.js";
 import { TEST_GOOGLE_SETTINGS } from "./testing/fakeGoogle.js";
 import { fakeGiftRepo } from "./testing/fakeGiftRepository.js";
 import { fakeGroceryRepo } from "./testing/fakeGroceryRepository.js";
 import { fakeMaintenanceRepo } from "./testing/fakeMaintenanceRepository.js";
-import { fakeWeightRepo } from "./testing/fakeWeightRepository.js";
 
 const server = inject("postgres");
 const SETTINGS = { ...TEST_SETTINGS, ...TEST_GOOGLE_SETTINGS };
@@ -42,7 +40,6 @@ describe.skipIf(!server)("the Admin routes with a real Postgres (SET-08)", () =>
       checkDatabase: async () => true,
       odometer: createOdometerService(odometerRepository),
       gifts: createGiftService(fakeGiftRepo()),
-      weight: createWeightService(fakeWeightRepo()),
       maintenance: createMaintenanceService(fakeMaintenanceRepo()),
       groceries: createGroceryService(fakeGroceryRepo()),
       people: peopleService,
@@ -119,14 +116,13 @@ describe.skipIf(!server)("the Admin routes with a real Postgres (SET-08)", () =>
     expect((await q("SELECT status FROM users WHERE id = $1", [owner])).rows).toEqual([{ status: "active" }]);
   });
 
-  it("[AC-SET-08.7] no admin route returns anyone's own data: with a person's readings, weights and places in the database, the Admin answers hold only people and invitations", async () => {
+  it("[AC-SET-08.7] no admin route returns anyone's own data: with a person's readings and places in the database, the Admin answers hold only people and invitations", async () => {
     const friend = (await q("SELECT id FROM users WHERE email = 'friend@example.test'")).rows[0].id as string;
     await q("INSERT INTO odometer_readings (reading_date, miles, user_id) VALUES ('2026-11-01', 123456, $1)", [friend]);
-    await q("INSERT INTO weight_entries (entry_date, pounds, user_id) VALUES ('2026-11-01', 201.7, $1)", [friend]);
     await q("INSERT INTO service_places (name, user_id) VALUES ('Private Garage Name', $1)", [friend]);
     for (const [method, url, body] of [["GET", "/api/admin/people"], ["POST", "/api/admin/invites", { email: "another@example.test" }], ["POST", `/api/admin/people/${friend}/remove`], ["POST", `/api/admin/people/${friend}/restore`]] as [string, string, unknown?][]) {
       const text = await (await call(method, url, { owner: true }, body)).text();
-      for (const secret of ["123456", "201.7", "Private Garage Name", "odometer", "weight", "pounds", "miles"]) expect(text, `${method} ${url} ${secret}`).not.toContain(secret);
+      for (const secret of ["123456", "Private Garage Name", "odometer", "miles"]) expect(text, `${method} ${url} ${secret}`).not.toContain(secret);
     }
   });
 

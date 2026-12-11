@@ -71,9 +71,9 @@ test("[AC-SET-08.5][AC-SET-08.6] the owner deletes a person's data for good: a w
   expect(invited.status()).toBe(201);
   const { context, page: friend } = await signedInContext(browser, FRIEND);
   await expect(friend).toHaveURL("/");
-  const saved = await friend.request.post("/api/weight", { data: { pounds: 171.2 }, headers: { [REQUEST_GUARD_HEADER]: REQUEST_GUARD_VALUE } });
+  const saved = await friend.request.post("/api/odometer", { data: { miles: 50_000 }, headers: { [REQUEST_GUARD_HEADER]: REQUEST_GUARD_VALUE } });
   expect(saved.status()).toBe(201);
-  expect(((await (await friend.request.get("/api/weight")).json()) as { entries: unknown[] }).entries).toHaveLength(1);
+  expect(((await (await friend.request.get("/api/odometer?all=1")).json()) as { readings: unknown[] }).readings).toHaveLength(1);
 
   await page.goto("/settings/admin");
   const row = page.getByRole("region", { name: "People" }).getByRole("listitem").filter({ hasText: FRIEND });
@@ -89,7 +89,7 @@ test("[AC-SET-08.5][AC-SET-08.6] the owner deletes a person's data for good: a w
   const target = people.people.find((p) => p.email === FRIEND)!;
   const refused = await page.request.post(`/api/admin/people/${target.id}/delete`, { data: { email: "someone.else@example.test" }, headers: { [REQUEST_GUARD_HEADER]: REQUEST_GUARD_VALUE } });
   expect(refused.status()).toBe(409);
-  expect((await friend.request.get("/api/weight")).status()).toBe(200);
+  expect((await friend.request.get("/api/odometer")).status()).toBe(200);
 
   // An admin cannot be deleted, not even by themselves with the right email.
   const owner = people.people.find((p) => p.role === "admin")!;
@@ -105,7 +105,7 @@ test("[AC-SET-08.5][AC-SET-08.6] the owner deletes a person's data for good: a w
   await expect(page.getByRole("region", { name: "People" }).getByText(FRIEND)).toHaveCount(0);
 
   // Their session names no one now, and signing in again with the same Google account is a refusal: the no-access page.
-  expect((await friend.request.get("/api/weight")).status()).toBe(401);
+  expect((await friend.request.get("/api/odometer")).status()).toBe(401);
   const again = await signedInContext(browser, FRIEND);
   await expect(again.page).toHaveURL("/no-access");
   await again.context.close();

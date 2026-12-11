@@ -8,7 +8,6 @@ import { SpecialContributionsPage } from "./pages/giving/SpecialContributionsPag
 import { CarPage } from "./pages/car/CarPage";
 import { ImportMileagePage } from "./pages/car/ImportMileagePage";
 import { LogOdometerPage } from "./pages/car/LogOdometerPage";
-import { HealthPage } from "./pages/health/HealthPage";
 import { MaintenancePage } from "./pages/car/MaintenancePage";
 import { GroceriesPage } from "./pages/groceries/GroceriesPage";
 import { SettingsPage } from "./settings/SettingsPage";
@@ -23,7 +22,6 @@ import { Skeleton } from "./ui/Skeleton";
 import { useDemoMode } from "./ui/demoNote";
 
 // The two pages that draw a chart load their code only when opened, so the chart library stays out of the first screen (OPS-13).
-const LogWeightPage = lazy(() => import("./pages/health/LogWeightPage").then((m) => ({ default: m.LogWeightPage })));
 // The Homework screens load when they are opened, so they stay out of the first screen (OPS-10 budget).
 const HomeworkPage = lazy(() => import("./pages/homework/HomeworkPage").then((m) => ({ default: m.HomeworkPage })));
 const NewPlanPage = lazy(() => import("./pages/homework/NewPlanPage").then((m) => ({ default: m.NewPlanPage })));
@@ -32,7 +30,7 @@ const PlanPage = lazy(() => import("./pages/homework/PlanPage").then((m) => ({ d
 const MileageStatsPage = lazy(() => import("./pages/car/MileageStatsPage").then((m) => ({ default: m.MileageStatsPage })));
 
 /**
- * Every page of the app. Inside the demo (SET-10) the same routes are used, so the demo shows the real screens, but only Home, Giving, Health
+ * Every page of the app. Inside the demo (SET-10) the same routes are used, so the demo shows the real screens, but only Home, Giving
  * and Car are offered: the sign-in pages, Settings, Admin, Groceries, More and the mileage import are not part of the demo, and their addresses
  * lead back to its Home screen.
  */
@@ -52,8 +50,6 @@ export function App() {
         <Route path="giving" element={<GivingPage />} />
         <Route path="giving/log" element={<LogGiftPage />} />
         <Route path="giving/special" element={<SpecialContributionsPage />} />
-        <Route path="health" element={<HealthPage />} />
-        <Route path="health/weight" element={<Suspense fallback={<Skeleton lines={4} />}><LogWeightPage /></Suspense>} />
         <Route path="car" element={<CarPage />} />
         <Route path="car/log" element={<LogOdometerPage />} />
         <Route path="car/maintenance" element={<MaintenancePage />} />
