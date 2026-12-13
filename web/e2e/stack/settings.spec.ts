@@ -20,7 +20,8 @@ test("[AC-SET-08.9][AC-SET-08.11] a person's time zone and menu follow them to a
   await one.page.getByLabel("Time zone").selectOption("Pacific/Auckland");
   await zoneSaved;
   const menuSaved = one.page.waitForResponse((r) => r.url().endsWith("/api/me/settings") && r.request().method() === "PUT" && r.ok());
-  await one.page.getByRole("radiogroup", { name: "Under More" }).getByRole("radio", { name: "Car" }).click(); // Car goes under More, Homework joins the menu
+  await one.page.getByRole("checkbox", { name: /^Car/ }).uncheck(); // two are left in the menu, so nothing is saved yet
+  await one.page.getByRole("checkbox", { name: /^Homework/ }).check(); // Car goes under More, Homework joins the menu
   await menuSaved;
   await expect(one.page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Home", "Giving", "Groceries", "Homework", "More"]);
   expect(await (await one.page.request.get("/api/me/settings")).json()).toEqual({ timeZone: "Pacific/Auckland", menuItems: ["giving", "groceries", "homework"] });
@@ -33,7 +34,8 @@ test("[AC-SET-08.9][AC-SET-08.11] a person's time zone and menu follow them to a
   await expect(two.page.getByLabel("Time zone")).toHaveValue("Pacific/Auckland");
   await expect(two.page.getByRole("radio", { name: "System" })).toBeChecked();
   await expect(two.page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Home", "Giving", "Groceries", "Homework", "More"]);
-  await expect(two.page.getByRole("radiogroup", { name: "Under More" }).getByRole("radio", { name: "Car" })).toHaveAttribute("aria-checked", "true");
+  await expect(two.page.getByRole("checkbox", { name: /^Car/ })).not.toBeChecked();
+  await expect(two.page.getByRole("checkbox", { name: /^Homework/ })).toBeChecked();
 
   // Refused: a time zone that is not real, a field that is not a setting, and nothing at all. What was saved stays.
   for (const data of [{ timeZone: "Mars/Olympus" }, { weightUnit: "kg" }, { menuItems: ["giving", "car"] }, { menuItems: ["giving", "giving", "car"] }, {}]) expect((await two.page.request.put("/api/me/settings", { data, headers: guard })).status(), JSON.stringify(data)).toBe(400);
