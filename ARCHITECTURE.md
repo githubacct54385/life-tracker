@@ -60,7 +60,7 @@ flowchart TD
 
     subgraph web["Frontend: web/src"]
         main["main.tsx: app start, router, service worker"]
-        pages["pages/: one screen per area (Home, Giving, Groceries, Homework, Car, Settings)"]
+        pages["pages/: one screen per area (Home, Giving, Groceries, Homework, Passes, Car, Settings)"]
         comps["components/: shared UI (tables, charts, forms)"]
         importers["importers/: browser-side readers (mileage spreadsheet)"]
         client["api/client.ts: typed fetch calls, the only place that talks to the API"]
@@ -69,7 +69,7 @@ flowchart TD
     end
 
     subgraph fn["API: api/src (Worker)"]
-        handlers["handlers/: HTTP entry points (odometer, mileage, giving, groceries, homework)"]
+        handlers["handlers/: HTTP entry points (odometer, mileage, giving, groceries, homework, passes)"]
         guard["auth/ownerGuard.ts: validates the Access token, checks the owner identity, fails closed, no bypass"]
         reqguard["auth/requestGuard.ts: requires the custom header on non-GET calls"]
         services["services/: business rules (mileageService, givingService)"]

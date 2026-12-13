@@ -3,12 +3,13 @@ import type { IconName } from "../ui/Icon";
 
 export type Destination = { label: string; path: string; icon: IconName; description: string };
 
-// ADR-0017 as amended by ADR-0021, ADR-0032 and ADR-0033. There is no Money destination.
+// ADR-0017 as amended by ADR-0021, ADR-0032, ADR-0033 and ADR-0034. There is no Money destination.
 export const HOME: Destination = { label: "Home", path: "/", icon: "home", description: "" };
 export const GIVING: Destination = { label: "Giving", path: "/giving", icon: "giving", description: "Gifts and special contributions, with totals" };
 export const GROCERIES: Destination = { label: "Groceries", path: "/groceries", icon: "cart", description: "Your shopping list: add items and tick them off" };
 export const CAR: Destination = { label: "Car", path: "/car", icon: "car", description: "Odometer, mileage stats and maintenance" };
 export const HOMEWORK: Destination = { label: "Homework", path: "/homework", icon: "homework", description: "Plans with daily tasks, and what was done each day" };
+export const PASSES: Destination = { label: "Passes", path: "/passes", icon: "passes", description: "Memberships and season passes: what each visit costs and when you break even" };
 export const MORE: Destination = { label: "More", path: "/more", icon: "more", description: "" };
 export const SETTINGS: Destination = { label: "Settings", path: "/settings", icon: "settings", description: "Appearance, time zone, menu and sign out" };
 
@@ -16,7 +17,7 @@ export const GROCERIES_PATH = GROCERIES.path;
 export const HOMEWORK_PATH = HOMEWORK.path;
 
 /** The items a person can put in the menu (ADR-0033). The ones they leave out are found on the More page. */
-export const MENU_DESTINATIONS: Record<MenuItem, Destination> = { giving: GIVING, groceries: GROCERIES, car: CAR, homework: HOMEWORK };
+export const MENU_DESTINATIONS: Record<MenuItem, Destination> = { giving: GIVING, groceries: GROCERIES, car: CAR, homework: HOMEWORK, passes: PASSES };
 
 /**
  * The main menu at every width: the phone tab bar, the tablet icon rail and the desktop sidebar all list these five, so a person can reach

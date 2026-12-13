@@ -30,14 +30,17 @@ describe("a menu the person chose (ADR-0033)", () => {
   it("[AC-SET-08.11] is Home, the three chosen items in menu order, and More", () => {
     expect(mainNav(["homework", "giving", "car"]).map((d) => d.label)).toEqual(["Home", "Giving", "Car", "Homework", "More"]);
     expect(mainNav(null).map((d) => d.label)).toEqual(["Home", "Giving", "Groceries", "Car", "More"]);
+    expect(mainNav(["passes", "giving", "car"]).map((d) => d.label)).toEqual(["Home", "Giving", "Car", "Passes", "More"]);
   });
 
   it("[AC-SET-08.11] More lists the item that is left out, and nothing else is highlighted when it is open", () => {
-    expect(moreItems(null).map((d) => d.label)).toEqual(["Homework"]);
-    expect(moreItems(["homework", "giving", "car"]).map((d) => d.label)).toEqual(["Groceries"]);
+    expect(moreItems(null).map((d) => d.label)).toEqual(["Homework", "Passes"]);
+    expect(moreItems(["homework", "giving", "car"]).map((d) => d.label)).toEqual(["Groceries", "Passes"]);
+    expect(moreItems(["passes", "giving", "car"]).map((d) => d.label)).toEqual(["Groceries", "Homework"]);
     const menu = ["homework", "giving", "car"] as const;
     expect(mainNav(menu).filter((d) => isActive(d, GROCERIES_PATH, menu)).map((d) => d.label)).toEqual(["More"]);
     expect(mainNav(menu).filter((d) => isActive(d, "/homework/3", menu)).map((d) => d.label)).toEqual(["Homework"]);
     expect(mainNav(menu).filter((d) => isActive(d, SETTINGS.path, menu)).map((d) => d.label)).toEqual(["More"]);
+    expect(mainNav(menu).filter((d) => isActive(d, "/passes/2", menu)).map((d) => d.label)).toEqual(["More"]);
   });
 });

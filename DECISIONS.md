@@ -612,3 +612,19 @@ Nothing else is kept. No health, mileage, giving, document or account data is sa
 - A page of an item under More highlights More, not a menu entry, at every width.
 - Acceptance criterion AC-SET-08.11.
 
+
+## ADR-0034: Passes, and what "no finance" means
+
+**Decision.** Life Tracker gains Passes (PAS-01): memberships and season passes the person pays for, such as a monthly indoor playground or a yearly theme park pass. A pass has a name, a billing (monthly or yearly), a start date, an optional end date and an optional link to the pass it renewed. Each person on it (a nickname the user types) has a tier, a price and an optional walk-up price. The app records the days someone went, the charges (what the card was charged and the day), and extras such as parking and food, and works out cost per visit, a per-person cost per visit and break-even. A monthly pass is assumed to carry on at the last amount until it is ended, and that is worked out when it is read (nothing is written each month). The only reminder is a "Renews soon" badge, 14 days before a renewal. Passes is a fifth item a person can place in the main menu (migration 0030 widens the `menu_items` check), under More by default, and Settings now lets the person tick any three of Giving, Groceries, Car, Homework and Passes. Migration 0029 adds `passes`, `pass_people`, `pass_visits`, `pass_visit_people`, `pass_charges` and `pass_expenses`, all with `user_id` and all in `PERSON_TABLES`.
+
+**What ADR-0021 means now (clarified by the owner, 2026-12-13).** ADR-0021 keeps finance out of this app so that no bank or investment data is held on an internet-hosted app. That rule stands: **no bank, card or investment account, no balance, no transaction import, no budgets.** A person may type in an amount they spent on something this app tracks (a pass, a car service, a gift), because that is the tracked thing's own cost and nothing is read from a bank. Monthly budgeting and spending analysis stay in the separate private app.
+
+**Why.** The owner buys passes and wants to know whether each one was worth it. That needs the price, the dates, the visits and the break-even, and none of it is bank data.
+
+**Consequences.**
+- Money is whole cents typed by the person (`*_cents` integer columns, like maintenance costs). Charge dates are the day the card was charged, typed by the person, never imported.
+- Charges are stored only when the person types or edits one. Assumed charges, the upcoming one, cost per visit and break-even are computed in `shared/src/passes.ts`, used by the API and by the demo, so they cannot differ.
+- A person's label on a pass is a nickname. The form asks for no full names, and the demo uses made-up labels.
+- Migration 0030 replaces a check constraint with a wider one. It deletes nothing, and the code live during a Release only writes ids the new check also allows, so it carries the `-- allow-destructive` marker only because the hygiene check flags any `DROP CONSTRAINT`.
+- The public demo shows made-up passes and is read-only like the rest of it.
+- Acceptance criteria AC-PAS-01.1 to AC-PAS-01.11.

@@ -1,10 +1,10 @@
 import { z } from "zod";
 
 // The main menu (the phone tab bar, the tablet rail and the desktop sidebar) is Home, then the items a person chose, then More (ADR-0033).
-// Home and More are fixed. Of these four items a person picks exactly three for the menu, and the other one is found under More.
+// Home and More are fixed. Of these five items a person picks exactly three for the menu, and the others are found under More.
 
 /** The items a person can place in the menu, in the order the menu shows them. */
-export const MENU_ITEMS = ["giving", "groceries", "car", "homework"] as const;
+export const MENU_ITEMS = ["giving", "groceries", "car", "homework", "passes"] as const;
 export type MenuItem = (typeof MENU_ITEMS)[number];
 
 /** How many of them sit in the menu (the menu is Home, these, and More). */
