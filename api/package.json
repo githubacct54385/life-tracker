@@ -18,18 +18,18 @@
   },
   "devDependencies": {
     "@testcontainers/postgresql": "^12.2.2",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "fast-check": "^4.11.0",
     "testcontainers": "^12.2.2",
     "tsx": "^4.23.15",
     "vitest": "^5.1.2",
-    "wrangler": "^4.171.0"
+    "wrangler": "^4.173.1"
   },
   "dependencies": {
     "@life-tracker/shared": "workspace:*",
     "hono": "^4.13.23",
-    "jose": "^6.3.0",
+    "jose": "^6.3.1",
     "pg": "^8.23.1"
   }
 }
