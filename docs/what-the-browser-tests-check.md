@@ -131,3 +131,4 @@ For the technical list, run `pnpm tests:list`. For what only a person can check,
 - Passes is moved into the menu from Settings (Car goes under More) and stays after a reload. <!-- AC-PAS-01.9 -->
 - The server refuses a visit before the pass started, a price that is not an amount and a pass that is not there. Deleting asks first, then removes the pass. <!-- AC-PAS-01.1 AC-PAS-01.4 -->
 - Every Passes screen fits 360, 768 and 1280 px, every tap target is big enough, they pass the accessibility check in light and dark, and the calendar day and the "who went" ticks work by keyboard. <!-- AC-PAS-01.5 AC-PAS-01.6 AC-PAS-01.9 -->
+- A pass that started in an earlier month can be walked back on the calendar to its start month and no further, and a visit is added there. When the start date was left as today, the calendar says why it stops and links to Change the start date, and after changing it the earlier days open. <!-- AC-PAS-01.1 AC-PAS-01.4 -->

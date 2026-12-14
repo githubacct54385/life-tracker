@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { addDays, weekdayOf, type PassVisit } from "@life-tracker/shared";
 import { formatShortDate } from "./passesFormat";
 
@@ -15,7 +15,7 @@ const nextMonth = (month: string, by: number) => {
  * A month grid for a pass: a dot for each person who went on a day (with the count in words for a screen reader), today outlined, and the chosen day
  * ringed. Tapping a day chooses it. Days before the pass started or after it ended cannot be chosen. Colour is never the only signal.
  */
-export function PassCalendar({ visits, today, firstDay, lastDay, selected, onSelect }: {
+export function PassCalendar({ visits, today, firstDay, lastDay, selected, onSelect, startNote }: {
   visits: PassVisit[];
   today: string;
   /** The first and last day a visit can be recorded (the start date, and today or the end date). */
@@ -23,6 +23,8 @@ export function PassCalendar({ visits, today, firstDay, lastDay, selected, onSel
   lastDay: string;
   selected: string | null;
   onSelect: (day: string) => void;
+  /** Shown under the first month, where the calendar stops, to say why it cannot go further back. */
+  startNote?: ReactNode;
 }) {
   const [month, setMonth] = useState(monthOf(lastDay < today ? lastDay : today));
   const byDay = new Map(visits.map((v) => [v.day, v.personIds.length]));
@@ -63,6 +65,7 @@ export function PassCalendar({ visits, today, firstDay, lastDay, selected, onSel
           );
         })}
       </div>
+      {startNote && monthOf(firstDay) >= month && <p className="mt-2 text-sm">{startNote}</p>}
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Key">
         <li>● One dot for each person who went</li>
         <li>Thick outline: today</li>

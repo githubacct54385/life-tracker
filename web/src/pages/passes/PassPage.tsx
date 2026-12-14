@@ -158,7 +158,7 @@ export function PassPage({ today = todayLocal() }: { today?: string } = {}) {
       )}
 
       <div className="mt-4 md:grid md:grid-cols-[3fr_2fr] md:items-start md:gap-4">
-        <PassCalendar visits={detail.visits} today={today} firstDay={window.first} lastDay={window.last} selected={selected} onSelect={setSelected} />
+        <PassCalendar visits={detail.visits} today={today} firstDay={window.first} lastDay={window.last} selected={selected} onSelect={setSelected} startNote={<>This pass starts on {formatDate(pass.startDate)}, so earlier days cannot be added. Did it start sooner? <Link to={`/passes/${pass.id}/edit`} className="text-gtext underline">Change the start date</Link>.</>} />
         <div className={`${card} mt-3 md:mt-0`} aria-live="polite">
           {!selected ? (
             <p className="text-muted">Tap a day to see who went, or to add a visit you missed.</p>
