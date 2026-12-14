@@ -86,7 +86,7 @@ export function ChargesPage() {
       <p className="mt-2"><Link to={`/passes/${pass.id}`} className={textButton}>Back to {pass.name}</Link></p>
       <ul className="mt-3 space-y-2 text-ink" aria-label="Charges">
         {[...detail.charges].reverse().map((charge) => (
-          <li key={charge.period} className={`rounded-xl border p-3 ${charge.assumed && !charge.upcoming ? "border-2 border-dashed border-ink bg-sunk" : "border-line bg-card"} ${charge.upcoming ? "opacity-80" : ""}`}>
+          <li key={charge.period} className={`rounded-xl border p-3 ${charge.assumed && !charge.upcoming ? "border-2 border-dashed border-ink bg-sunk" : "border-line bg-card"}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <span className="font-bold">{formatDate(charge.chargedOn)}</span>
               <span className="text-lg font-bold">{formatCents(charge.amountCents)}</span>
