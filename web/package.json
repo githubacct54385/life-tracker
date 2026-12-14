@@ -18,25 +18,25 @@
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^8.5.3",
-    "read-excel-file": "^9.3.24",
+    "react-router": "^8.5.4",
+    "read-excel-file": "^9.3.25",
     "recharts": "^3.11.3",
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.14",
+    "@testing-library/user-event": "^14.6.15",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "fake-indexeddb": "^6.2.9",
-    "jose": "^6.3.0",
-    "jsdom": "^31.0.1",
-    "vite": "^8.4.1",
+    "jose": "^6.3.1",
+    "jsdom": "^31.1.0",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2",
-    "write-excel-file": "^4.1.7"
+    "write-excel-file": "^4.1.12"
   }
 }
