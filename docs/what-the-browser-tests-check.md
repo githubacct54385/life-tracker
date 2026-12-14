@@ -123,3 +123,11 @@ For the technical list, run `pnpm tests:list`. For what only a person can check,
 - A Google account that was not invited reaches the "No access" page, gets no session and no cookie, sees no data, and is offered the way back to try another account. <!-- AC-SET-07.2 -->
 - The owner signs in with Google in a window that has no Cloudflare Access token at all, as the same admin as before: Settings says "Signed in as" the owner's address with "(owner)", the Admin page is offered, and the Admin list answers by the session alone. <!-- AC-SET-07.10 -->
 - The login page and the "No access" page fit phone, tablet and desktop with no sideways scrolling, make no call to the app's data, can be reached and used with the keyboard, and pass the contrast scan in light and dark. <!-- AC-SET-10.2 -->
+
+## Passes (PAS-01)
+
+- A yearly pass is added with two people, their tiers, prices and walk-up prices. "We went today" records everyone, and a missed day is added from the calendar for one person. Cost per visit and break-even update after each visit, an expense (parking) is kept apart and counted only when asked, and everything is still there after a reload. <!-- AC-PAS-01.1 AC-PAS-01.4 AC-PAS-01.5 AC-PAS-01.6 AC-PAS-01.8 -->
+- A monthly pass is assumed to carry on at the same amount. Changing the first charge makes every later month follow it, and ending the pass stops the assumed charges and moves it to Ended passes. The list shows when it renews. <!-- AC-PAS-01.2 AC-PAS-01.3 AC-PAS-01.7 -->
+- Passes is moved into the menu from Settings (Car goes under More) and stays after a reload. <!-- AC-PAS-01.9 -->
+- The server refuses a visit before the pass started, a price that is not an amount and a pass that is not there. Deleting asks first, then removes the pass. <!-- AC-PAS-01.1 AC-PAS-01.4 -->
+- Every Passes screen fits 360, 768 and 1280 px, every tap target is big enough, they pass the accessibility check in light and dark, and the calendar day and the "who went" ticks work by keyboard. <!-- AC-PAS-01.5 AC-PAS-01.6 AC-PAS-01.9 -->
