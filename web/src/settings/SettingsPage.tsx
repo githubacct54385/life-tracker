@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
-import { DATA_DELETED_PATH, DEFAULT_MENU_ITEMS, MENU_ITEMS, inMenuOrder, type MenuItem, type PersonRole } from "@life-tracker/shared";
+import { DATA_DELETED_PATH, DEFAULT_MENU_ITEMS, MENU_ITEMS, MENU_ITEM_COUNT, inMenuOrder, type MenuItem, type PersonRole } from "@life-tracker/shared";
 import { Link } from "react-router";
 import { useApi } from "../api/ApiContext";
 import { useGroceryStore } from "../groceries/GroceryStoreContext";
@@ -162,12 +162,21 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
     }
   }
 
-  // The menu holds three of the four items, so a person picks the one that goes under More instead. It is read from the saved choice each time,
-  // so a choice that arrives from the account while this page is open shows at once.
+  // The menu holds three of the five items. A person unticks one (leaving two) and ticks another, and the choice is saved once it is three again.
+  // The saved choice is read each time, so one that arrives from the account while this page is open shows at once.
   useSyncExternalStore(subscribePreferences, preferencesVersion);
-  const inMenu = inMenuOrder(loadPreferences().menuItems ?? DEFAULT_MENU_ITEMS);
-  const underMore = MENU_ITEMS.find((item) => !inMenu.includes(item))!;
-  const chooseUnderMore = (item: MenuItem) => update({ menuItems: MENU_ITEMS.filter((other) => other !== item) });
+  const saved = inMenuOrder(loadPreferences().menuItems ?? DEFAULT_MENU_ITEMS);
+  const [draftMenu, setDraftMenu] = useState<MenuItem[] | null>(null);
+  const inMenu = draftMenu ?? saved;
+  const toggleMenuItem = (item: MenuItem) => {
+    const next = inMenu.includes(item) ? inMenu.filter((other) => other !== item) : [...inMenu, item];
+    if (next.length === MENU_ITEM_COUNT) {
+      setDraftMenu(null);
+      update({ menuItems: inMenuOrder(next) });
+    } else {
+      setDraftMenu(next);
+    }
+  };
 
   return (
     <Page title="Settings">
@@ -211,23 +220,30 @@ export function SettingsPage({ navigate = (url: string) => window.location.assig
 
         <section className={card} aria-labelledby="set-menu">
           <h2 id="set-menu" className={heading}>Menu</h2>
-          <p id="menu-help" className="mb-3 text-sm text-muted">
-            The menu always has Home and More. Pick which one of these goes under More instead of in the menu. It is saved to your account, so you get the same menu on your other devices.
-          </p>
-          <div role="radiogroup" aria-label="Under More" aria-describedby="menu-help" className="grid grid-cols-2 gap-1 rounded-lg bg-sunk p-1 sm:grid-cols-4">
-            {MENU_ITEMS.map((item) => (
-              <button
-                key={item}
-                type="button"
-                role="radio"
-                aria-checked={underMore === item}
-                onClick={() => chooseUnderMore(item)}
-                className={`min-h-11 rounded-md px-3 py-2 text-sm ${underMore === item ? "bg-card font-bold text-gtext shadow-sm" : "text-muted"}`}
-              >
-                {MENU_DESTINATIONS[item].label}
-              </button>
-            ))}
-          </div>
+          <fieldset aria-describedby="menu-help">
+            <legend className="sr-only">Items in the menu</legend>
+            <p id="menu-help" className="mb-3 text-sm text-muted">
+              The menu always has Home and More, and room for {MENU_ITEM_COUNT} more items. Tick the ones you want in the menu; the others are found under More. To swap one, untick it, then tick another. It is saved to your account, so you get the same menu on your other devices.
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {MENU_ITEMS.map((item) => {
+                const checked = inMenu.includes(item);
+                const full = !checked && inMenu.length >= MENU_ITEM_COUNT;
+                return (
+                  <label key={item} className={`flex min-h-11 items-center gap-3 rounded-xl border px-3 ${checked ? "border-g500 bg-sunk font-bold text-gtext" : "border-line text-ink"} ${full ? "opacity-60" : ""}`}>
+                    <input type="checkbox" className="size-5" checked={checked} disabled={full} onChange={() => toggleMenuItem(item)} />
+                    {MENU_DESTINATIONS[item].label}
+                    <span className="ml-auto text-sm font-normal text-muted">{checked ? "In the menu" : "Under More"}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+          {inMenu.length < MENU_ITEM_COUNT && (
+            <p role="status" className="mt-3 text-sm text-ink">
+              Pick {MENU_ITEM_COUNT - inMenu.length} more for the menu. Until then the menu stays as it was.
+            </p>
+          )}
         </section>
 
         <AdminEntry role={role} />

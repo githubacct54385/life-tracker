@@ -20,7 +20,7 @@ A web app (installable on a phone) for tracking mileage, charitable giving, groc
 ## 3. Non-goals
 
 - Open sign-up, or sharing data between people. A person can store data only if the owner invited them or approved their request. Nobody sees another person's data, and the owner does not either (an admin sees only the list of people and when each last signed in).
-- **Finance and transaction tracking.** Bank transactions, accounts, budgets, and spending analysis are out of scope. They live in a separate private repository, because the owner does not want transaction data on an internet-hosted app at all (ADR-0021).
+- **Finance and transaction tracking.** Bank transactions, accounts, balances, budgets, and spending analysis are out of scope. A person can type in what they spent on something the app tracks, such as a pass (ADR-0034). They live in a separate private repository, because the owner does not want transaction data on an internet-hosted app at all (ADR-0021).
 - Storing raw uploaded files.
 - Native iOS app.
 
@@ -75,7 +75,7 @@ Out of scope as of 2026-12 (ADR-0032). Weight tracking, the Health page and its 
 |---|---|
 | Sign out | MVP |
 | Owner time zone | MVP |
-| Choose which of Giving, Groceries, Car and Homework sits under More instead of in the main menu (the other three stay in it, with Home and More). Saved to the account, so every device shows the same menu (SET-08, ADR-0033) | MVP |
+| Choose which three of Giving, Groceries, Car, Homework and Passes sit in the main menu (the others are under More, and Home and More are always there). Saved to the account, so every device shows the same menu (SET-08, ADR-0033, ADR-0034) | MVP |
 | Export all my data | Next |
 | Delete all my data (a person deletes their own data, SET-09) | MVP for the multi-person work |
 | Light and dark theme | MVP |
@@ -183,6 +183,23 @@ A plan with daily tasks for a child's homework packet, marked by the parent on t
 | Calendar: the first thing on a plan is a month calendar with a "N out of M days done" summary and each day's count (for example 2/2). Done, partly done, missed, today, future and break days each look different without relying on colour. Opening a day shows its tasks to fill in, which makes up a missed day (HWK-05) | MVP |
 | Reminders | Not planned |
 
+### 6.8c Passes
+
+Memberships and season passes, with what each visit costs (PAS-01, ADR-0034). Only amounts the person types in. Nothing is read from a bank. People on a pass are nicknames.
+
+| Feature | Priority |
+|---|---|
+| Add a pass: a name, monthly or yearly, a start date, an optional end date, an optional link to the pass it renewed, and for each person a tier, a price and an optional walk-up price (AC-PAS-01.1) | MVP |
+| Charges: a monthly pass is assumed to carry on at the last amount until it is ended. Each charge can be changed (amount and the day the card was charged), and later months follow a changed amount. Ending a pass with its end date stops the assumed charges (AC-PAS-01.2, AC-PAS-01.3) | MVP |
+| Visits: "We went today" records everyone, and any day from the start date to today can be added, changed (who went) or removed from the calendar. One visit per day (AC-PAS-01.4) | MVP |
+| Cost per visit in big text, kept up to date as visits are added, overall and for each person, during the pass and after it ends (AC-PAS-01.5) | MVP |
+| Break-even: how much is left before the pass has paid for itself at walk-up prices, and about how many more visits that is, overall and per person. Needs a walk-up price (AC-PAS-01.6) | MVP |
+| A "Renews soon" badge on the list, 14 days before a renewal. There are no notifications (AC-PAS-01.7) | MVP |
+| Other expenses (parking, food), on a visit or on the whole pass, kept apart from the pass cost and counted in cost per visit only when the person chooses (AC-PAS-01.8) | MVP |
+| Passes can be placed in the main menu or under More, from Settings (AC-PAS-01.9) | MVP |
+| Active and ended passes listed separately; renewing a pass starts a new one with the same people and prices, linked to the old one | MVP |
+| Pause a pass, reminders by email or notification, charts over time, sharing a pass with another person | Not planned |
+
 ### 6.9 Demo mode
 
 - Reachable without login (for example `/demo`), clearly marked "Demo, fake data".
@@ -212,7 +229,7 @@ Decision: ship 1 and 2 first (an iPhone Reminder every Friday morning linking to
 
 ### 6.11 Viewports
 
-Three breakpoints: **mobile** (under 640 px, the default, bottom tabs), **tablet** (640 to 1023 px, left icon rail), **desktop** (1024 px and up, left sidebar). Destinations: Home, then three of Giving, Groceries, Car and Homework (Giving, Groceries and Car until the person chooses), then More, the same five at every width. The item left out, and Settings, are inside More (ADR-0017 as amended by ADR-0021, ADR-0030, ADR-0032 and ADR-0033). See wireframes-suite.html.
+Three breakpoints: **mobile** (under 640 px, the default, bottom tabs), **tablet** (640 to 1023 px, left icon rail), **desktop** (1024 px and up, left sidebar). Destinations: Home, then three of Giving, Groceries, Car, Homework and Passes (Giving, Groceries and Car until the person chooses), then More, the same five at every width. The items left out, and Settings, are inside More (ADR-0017 as amended by ADR-0021, ADR-0030, ADR-0032, ADR-0033 and ADR-0034). See wireframes-suite.html.
 
 ## 7. Security, privacy, and delivery requirements
 

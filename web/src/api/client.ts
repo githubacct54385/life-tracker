@@ -13,6 +13,9 @@ import {
   groceryItemSchema,
   markResultSchema,
   planDetailSchema,
+  passDetailSchema,
+  passListResponseSchema,
+  expenseSchema,
   planListResponseSchema,
   planSchema,
   taskSchema,
@@ -37,7 +40,7 @@ import {
   unavailableResponseSchema,
 } from "@life-tracker/shared";
 import { loadPreferences } from "../settings/preferences";
-import type { Api } from "./types";
+import type { Api, SavePassResult } from "./types";
 import { reportUnavailable } from "./availabilityStatus";
 import { setWaking } from "./wakeStatus";
 
@@ -134,6 +137,14 @@ export function createClient(
     if (response.status === 404) return { status: "not_found" } as const;
     if (response.status === 409) return { status: "cannot_remove_admin" } as const;
     return { status: "changed", person: adminPersonSchema.parse(await response.json()) } as const;
+  }
+
+  /** The answer to saving a pass: saved, or the reason it was not (400 and 409 are answers, not failures). */
+  async function savedPass(response: Response): Promise<SavePassResult> {
+    if (response.ok) return { status: "saved", detail: passDetailSchema.parse(await response.json()) };
+    const { error } = await errorOf(response);
+    if (error === "invalid_renewal" || error === "visits_outside_dates" || error === "pass_limit") return { status: error };
+    throw new ApiError(response.status);
   }
 
   return {
@@ -259,6 +270,48 @@ export function createClient(
       const { error } = await errorOf(response);
       if (error === "bad_choice" || error === "future_day" || error === "not_a_plan_day") return { status: error };
       throw new ApiError(response.status);
+    },
+    async listPasses() {
+      return passListResponseSchema.parse(await request("/api/passes"));
+    },
+    // 400 and 409 answers say why a pass was not saved; they are answers, not failures.
+    async createPass(pass) {
+      return savedPass(await send("/api/passes", jsonBody("POST", pass), [400, 409]));
+    },
+    async updatePass(id, pass) {
+      return savedPass(await send(`/api/passes/${id}`, jsonBody("PUT", pass), [400, 409]));
+    },
+    async deletePass(id) {
+      await send(`/api/passes/${id}`, { method: "DELETE" });
+    },
+    async getPass(id) {
+      return passDetailSchema.parse(await request(`/api/passes/${id}`));
+    },
+    async setPassVisit(id, day, personIds) {
+      const response = await send(`/api/passes/${id}/visits/${day}`, jsonBody("PUT", { personIds }), [400]);
+      if (response.status === 204) return "ok";
+      const { error } = await errorOf(response);
+      if (error === "outside_dates" || error === "unknown_person") return error;
+      throw new ApiError(response.status);
+    },
+    async removePassVisit(id, day) {
+      await send(`/api/passes/${id}/visits/${day}`, { method: "DELETE" });
+    },
+    async setPassCharge(id, period, charge) {
+      await send(`/api/passes/${id}/charges/${period}`, jsonBody("PUT", charge));
+    },
+    async resetPassCharge(id, period) {
+      await send(`/api/passes/${id}/charges/${period}`, { method: "DELETE" });
+    },
+    async addPassExpense(id, expense) {
+      const response = await send(`/api/passes/${id}/expenses`, jsonBody("POST", expense), [400, 409]);
+      if (response.status === 201) return { status: "added", expense: expenseSchema.parse(await response.json()) };
+      const { error } = await errorOf(response);
+      if (error === "expense_limit" || error === "no_such_visit") return { status: error };
+      throw new ApiError(response.status);
+    },
+    async removePassExpense(id, expenseId) {
+      await send(`/api/passes/${id}/expenses/${expenseId}`, { method: "DELETE" });
     },
     async listMaintenance() {
       return maintenanceListResponseSchema.parse(await request("/api/maintenance"));

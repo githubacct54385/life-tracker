@@ -1,5 +1,6 @@
 import { announceDemoNote, DemoReadOnlyError } from "../ui/demoNote";
 import { rollingSeed } from "./rollingSeed";
+import { createDemoPasses } from "./demoPasses";
 import {
   adminPeopleResponseSchema,
   adminAccessRequestsResponseSchema,
@@ -210,6 +211,7 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
   let special = seed?.special ?? seedSpecial();
   let nextSpecialId = 3;
   let groceries = seed ? [] : seedGroceries(); // the public demo has no grocery list (SET-10)
+  const passes = createDemoPasses(() => localDate(now())); // made-up passes, also in the public demo (AC-PAS-01.11)
   const homework = seedHomework(localDate(now())); // a made-up plan, also in the public demo (AC-HWK-01.8)
   let places: ServicePlace[] = seed?.places ?? [{ id: 1, name: "Joe's Garage" }];
   let nextPlaceId = 2;
@@ -391,6 +393,8 @@ export function createDemoApi(options: { now?: () => Date; role?: "admin" | "use
     async clearGroceries() {
       groceries = [];
     },
+
+    ...passes,
 
     async listHomeworkPlans() {
       const today = localDate(now());
@@ -715,7 +719,7 @@ export const DEMO_WRITES = [
   "logReading", "editReading", "deleteReading", "importReadings", "logGift", "editGift", "deleteGift",
   "logSpecialContribution", "editSpecialContribution", "deleteSpecialContribution", "addGrocery", "editGrocery", "deleteGrocery", "clearGroceries",
   "logMaintenance", "editMaintenance", "deleteMaintenance", "renameServicePlace",
-  "deleteServicePlace", "saveServiceInterval", "createHomeworkPlan", "copyHomeworkPlan", "deleteHomeworkPlan", "renameHomeworkPlan", "addHomeworkTask", "renameHomeworkTask", "removeHomeworkTask", "reorderHomeworkTasks", "setHomeworkOffDay", "setHomeworkMark", "deleteServiceInterval", "uploadDocument", "deleteDocument", "invitePerson", "cancelInvite", "removeAccess",
+  "deleteServicePlace", "saveServiceInterval", "createHomeworkPlan", "copyHomeworkPlan", "deleteHomeworkPlan", "renameHomeworkPlan", "addHomeworkTask", "renameHomeworkTask", "removeHomeworkTask", "reorderHomeworkTasks", "setHomeworkOffDay", "setHomeworkMark", "createPass", "updatePass", "deletePass", "setPassVisit", "removePassVisit", "setPassCharge", "resetPassCharge", "addPassExpense", "removePassExpense", "deleteServiceInterval", "uploadDocument", "deleteDocument", "invitePerson", "cancelInvite", "removeAccess",
   "restoreAccess", "deletePersonData", "deleteMyData", "decideAccessRequest", "saveSettings",
 ] as const satisfies ReadonlyArray<keyof Api>;
 

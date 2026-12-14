@@ -26,6 +26,11 @@ import { useDemoMode } from "./ui/demoNote";
 const HomeworkPage = lazy(() => import("./pages/homework/HomeworkPage").then((m) => ({ default: m.HomeworkPage })));
 const NewPlanPage = lazy(() => import("./pages/homework/NewPlanPage").then((m) => ({ default: m.NewPlanPage })));
 const CopyPlanPage = lazy(() => import("./pages/homework/CopyPlanPage").then((m) => ({ default: m.CopyPlanPage })));
+const PassesPage = lazy(() => import("./pages/passes/PassesPage").then((m) => ({ default: m.PassesPage })));
+const PassFormPage = lazy(() => import("./pages/passes/PassFormPage").then((m) => ({ default: m.PassFormPage })));
+const PassPage = lazy(() => import("./pages/passes/PassPage").then((m) => ({ default: m.PassPage })));
+const ChargesPage = lazy(() => import("./pages/passes/ChargesPage").then((m) => ({ default: m.ChargesPage })));
+const ExpensesPage = lazy(() => import("./pages/passes/ExpensesPage").then((m) => ({ default: m.ExpensesPage })));
 const PlanPage = lazy(() => import("./pages/homework/PlanPage").then((m) => ({ default: m.PlanPage })));
 const MileageStatsPage = lazy(() => import("./pages/car/MileageStatsPage").then((m) => ({ default: m.MileageStatsPage })));
 
@@ -58,6 +63,12 @@ export function App() {
         <Route path="homework" element={<Suspense fallback={<Skeleton lines={4} />}><HomeworkPage /></Suspense>} />
         <Route path="homework/new" element={<Suspense fallback={<Skeleton lines={4} />}><NewPlanPage /></Suspense>} />
         <Route path="homework/:id/copy" element={<Suspense fallback={<Skeleton lines={4} />}><CopyPlanPage /></Suspense>} />
+        <Route path="passes" element={<Suspense fallback={<Skeleton lines={4} />}><PassesPage /></Suspense>} />
+        <Route path="passes/new" element={<Suspense fallback={<Skeleton lines={4} />}><PassFormPage /></Suspense>} />
+        <Route path="passes/:id/edit" element={<Suspense fallback={<Skeleton lines={4} />}><PassFormPage /></Suspense>} />
+        <Route path="passes/:id/charges" element={<Suspense fallback={<Skeleton lines={4} />}><ChargesPage /></Suspense>} />
+        <Route path="passes/:id/expenses" element={<Suspense fallback={<Skeleton lines={4} />}><ExpensesPage /></Suspense>} />
+        <Route path="passes/:id" element={<Suspense fallback={<Skeleton lines={4} />}><PassPage /></Suspense>} />
         <Route path="homework/:id" element={<Suspense fallback={<Skeleton lines={4} />}><PlanPage /></Suspense>} />
         {!demo && <Route path="groceries" element={<GroceriesPage />} />}
         {!demo && <Route path="more" element={<MorePage />} />}

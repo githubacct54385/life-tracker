@@ -24,11 +24,13 @@ import type { GiftService } from "./services/giftService.js";
 import { maintenanceRoutes } from "./handlers/maintenanceHandler.js";
 import { groceryRoutes } from "./handlers/groceryHandler.js";
 import { homeworkRoutes } from "./handlers/homeworkHandler.js";
+import { passesRoutes } from "./handlers/passesHandler.js";
 import type { OdometerService } from "./services/odometerService.js";
 import type { DocumentService } from "./services/documentService.js";
 import type { MaintenanceService } from "./services/maintenanceService.js";
 import type { GroceryService } from "./services/groceryService.js";
 import type { HomeworkService } from "./services/homeworkService.js";
+import type { PassesService } from "./services/passesService.js";
 import { unavailablePartOf } from "./http/unavailable.js";
 import { errorCodeOf, errorTypeOf, type Logger } from "./telemetry/logger.js";
 
@@ -44,6 +46,8 @@ export interface AppDeps {
   groceries?: GroceryService;
   /** Homework plans (HWK-01). Without it the homework routes answer 404. */
   homework?: HomeworkService;
+  /** Passes (PAS-01). Without it the passes routes answer 404. */
+  passes?: PassesService;
   /** Who is making the request, and the scope that limits every query to that person (SET-04). */
   people: PeopleService;
   /** Where to get Access's public keys. Defaults to the published ones; tests pass their own. */
@@ -145,6 +149,7 @@ export function createApp(deps: AppDeps): Hono<{ Bindings: AppBindings }> {
   app.route("/maintenance", maintenanceRoutes(deps));
   if (deps.groceries) app.route("/groceries", groceryRoutes({ logger: deps.logger, groceries: deps.groceries }));
   if (deps.homework) app.route("/homework", homeworkRoutes({ logger: deps.logger, homework: deps.homework }));
+  if (deps.passes) app.route("/passes", passesRoutes({ logger: deps.logger, passes: deps.passes }));
 
   app.notFound((c) => c.json({ error: "not_found" }, 404));
   app.onError((error, c) => {

@@ -1,4 +1,4 @@
-import type { AddTaskRequest, CopyPlanRequest, CreatePlanRequest, HomeworkMark, HomeworkPlan, HomeworkTask, MarkRequest, PlanDetail, PlanListResponse, CancelInviteResult, SaveSettingsRequest, Settings, AccessChangeResult, AccessForm, AccessRequestDecision, AdminAccessRequestsResponse, RequestAccessResult, DeleteDataResult, DeleteMyDataResult, AddGroceryRequest, AdminPeopleResponse, InvitePersonResult, MeResponse, AvailabilityResponse, DocumentListResponse, EditGroceryRequest, GroceryItem, GroceryListResponse, MaintenanceDocument, MaintenanceListResponse, MaintenanceRecord, PlaceListResponse, SaveMaintenanceRequest, SaveServiceIntervalRequest, ServiceInterval, ServiceIntervalListResponse, ServicePlace, GiftListResponse, GiftRecord, HealthResponse, ImportMileageResult, ImportRow, ReadingListResponse, SaveGiftRequest, SaveReadingResult, SaveSpecialContributionRequest, SpecialContributionListResponse, SpecialContributionRecord } from "@life-tracker/shared";
+import type { AddExpenseRequest, ChargeRequest, PassDetail, PassExpense, PassListResponse, SavePassRequest, AddTaskRequest, CopyPlanRequest, CreatePlanRequest, HomeworkMark, HomeworkPlan, HomeworkTask, MarkRequest, PlanDetail, PlanListResponse, CancelInviteResult, SaveSettingsRequest, Settings, AccessChangeResult, AccessForm, AccessRequestDecision, AdminAccessRequestsResponse, RequestAccessResult, DeleteDataResult, DeleteMyDataResult, AddGroceryRequest, AdminPeopleResponse, InvitePersonResult, MeResponse, AvailabilityResponse, DocumentListResponse, EditGroceryRequest, GroceryItem, GroceryListResponse, MaintenanceDocument, MaintenanceListResponse, MaintenanceRecord, PlaceListResponse, SaveMaintenanceRequest, SaveServiceIntervalRequest, ServiceInterval, ServiceIntervalListResponse, ServicePlace, GiftListResponse, GiftRecord, HealthResponse, ImportMileageResult, ImportRow, ReadingListResponse, SaveGiftRequest, SaveReadingResult, SaveSpecialContributionRequest, SpecialContributionListResponse, SpecialContributionRecord } from "@life-tracker/shared";
 
 /** What happens to an uploaded document (MIL-07). The server decides; nothing is stored unless the status is "saved". */
 export type UploadDocumentResult = { status: "saved"; document: MaintenanceDocument } | { status: "too_large" | "unsupported_type" | "limit_reached" | "too_much" | "not_found" };
@@ -14,6 +14,11 @@ export type AddHomeworkTaskResult = { status: "added"; task: HomeworkTask } | { 
 export type RemoveHomeworkTaskResult = "removed" | "task_has_marks" | "last_task";
 export type SetOffDayResult = "ok" | "not_a_plan_day" | "day_has_marks";
 export type SetHomeworkMarkResult = { status: "ok"; mark: HomeworkMark | null } | { status: "bad_choice" | "future_day" | "not_a_plan_day" };
+
+/** What happens to a saved pass (PAS-01). Only "saved" stores anything. */
+export type SavePassResult = { status: "saved"; detail: PassDetail } | { status: "invalid_renewal" | "visits_outside_dates" | "pass_limit" };
+export type SetPassVisitResult = "ok" | "outside_dates" | "unknown_person";
+export type AddPassExpenseResult = { status: "added"; expense: PassExpense } | { status: "expense_limit" | "no_such_visit" };
 
 /**
  * The one interface the UI uses to reach data (ADR-0014). `client.ts` implements it over HTTP and
@@ -83,6 +88,24 @@ export interface Api {
   setHomeworkOffDay(planId: number, day: string, off: boolean): Promise<SetOffDayResult>;
   /** Saves one mark; a blank value clears it. Future days, break days and values that are not on a choice board are refused. */
   setHomeworkMark(planId: number, mark: MarkRequest): Promise<SetHomeworkMarkResult>;
+  /** The person's passes: active ones first, then ended ones, each with its cost per visit (PAS-01). */
+  listPasses(): Promise<PassListResponse>;
+  /** Makes a pass with its people. A bad link to an earlier pass, or too many passes, comes back as a status and nothing is saved. */
+  createPass(pass: SavePassRequest): Promise<SavePassResult>;
+  /** Changes a pass. People sent with their id are kept with their visits; people left out are removed with theirs. Another person's pass is "not found" (an ApiError). */
+  updatePass(id: number, pass: SavePassRequest): Promise<SavePassResult>;
+  deletePass(id: number): Promise<void>;
+  /** One pass with its visits, its charges (assumed ones included) and its expenses. Another person's pass is "not found" (an ApiError). */
+  getPass(id: number): Promise<PassDetail>;
+  /** Records who went on a day, replacing what was there. A day before the start, after today (or the end) is refused. */
+  setPassVisit(id: number, day: string, personIds: number[]): Promise<SetPassVisitResult>;
+  removePassVisit(id: number, day: string): Promise<void>;
+  /** Types in what a charge was and the day the card was charged. */
+  setPassCharge(id: number, period: number, charge: ChargeRequest): Promise<void>;
+  /** Goes back to the assumed charge. */
+  resetPassCharge(id: number, period: number): Promise<void>;
+  addPassExpense(id: number, expense: AddExpenseRequest): Promise<AddPassExpenseResult>;
+  removePassExpense(id: number, expenseId: number): Promise<void>;
   /** Car services, newest first (MIL-05). */
   listMaintenance(): Promise<MaintenanceListResponse>;
   /** The shops used before, for the drop-down. */

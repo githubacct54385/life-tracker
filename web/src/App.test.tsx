@@ -157,7 +157,9 @@ describe("app shell navigation", () => {
   it("[AC-SET-08.11] changing the menu in Settings changes it at once, without reloading", async () => {
     const nav = await open(360, "/settings");
     expect(labels(nav)).toEqual(["Home", "Giving", "Groceries", "Car", "More"]);
-    await userEvent.click(within(screen.getByRole("radiogroup", { name: "Under More" })).getByRole("radio", { name: "Giving" }));
-    expect(labels(nav)).toEqual(["Home", "Groceries", "Car", "Homework", "More"]);
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Giving/ }));
+    expect(labels(nav)).toEqual(["Home", "Giving", "Groceries", "Car", "More"]); // two are left, so the menu stays as it was until a third is picked
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Passes/ }));
+    expect(labels(nav)).toEqual(["Home", "Groceries", "Car", "Passes", "More"]);
   });
 });

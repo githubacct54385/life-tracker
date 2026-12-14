@@ -324,21 +324,28 @@ describe("settings kept on the account (SET-08)", () => {
     expect(loadPreferences()).toMatchObject({ theme: "dark", timeZone: "Europe/London" });
   });
 
-  it("[AC-SET-08.11] the menu choice starts with Homework under More, and choosing another item saves the three left in the menu to the account", async () => {
+  it("[AC-SET-08.11][AC-PAS-01.9] the menu starts with Giving, Groceries and Car, and swapping one for Passes saves the three in the menu to the account", async () => {
     const saveSettings = vi.fn(async () => ({ timeZone: null, menuItems: null }));
     open(saveSettings);
-    const group = screen.getByRole("radiogroup", { name: "Under More" });
-    expect(within(group).getByRole("radio", { name: "Homework" }).getAttribute("aria-checked")).toBe("true");
-    await userEvent.click(within(group).getByRole("radio", { name: "Groceries" }));
-    expect(saveSettings).toHaveBeenLastCalledWith({ menuItems: ["giving", "car", "homework"] });
-    expect(within(group).getByRole("radio", { name: "Groceries" }).getAttribute("aria-checked")).toBe("true");
-    expect(within(group).getByRole("radio", { name: "Homework" }).getAttribute("aria-checked")).toBe("false");
-    expect(loadPreferences().menuItems).toEqual(["giving", "car", "homework"]);
+    const box = (name: string) => screen.getByRole("checkbox", { name: new RegExp(`^${name}`) }) as HTMLInputElement;
+    expect(["Giving", "Groceries", "Car"].map((n) => box(n).checked)).toEqual([true, true, true]);
+    expect(["Homework", "Passes"].map((n) => box(n).checked)).toEqual([false, false]);
+    // With three ticked, the others cannot be ticked until one is unticked.
+    expect(box("Passes").disabled).toBe(true);
+    await userEvent.click(box("Groceries"));
+    expect(saveSettings).not.toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toContain("Pick 1 more");
+    await userEvent.click(box("Passes"));
+    expect(saveSettings).toHaveBeenLastCalledWith({ menuItems: ["giving", "car", "passes"] });
+    expect(loadPreferences().menuItems).toEqual(["giving", "car", "passes"]);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(box("Groceries").checked).toBe(false);
   });
 
   it("[AC-SET-08.11] says it is saved on this device only when the menu choice could not reach the account, and keeps the choice", async () => {
     open(async () => Promise.reject(new Error("down")));
-    await userEvent.click(within(screen.getByRole("radiogroup", { name: "Under More" })).getByRole("radio", { name: "Car" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Car/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Homework/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("saved on this device");
     expect(loadPreferences().menuItems).toEqual(["giving", "groceries", "homework"]);
   });

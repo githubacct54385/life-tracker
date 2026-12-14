@@ -30,6 +30,12 @@ const server = inject("postgres");
 
 /** One row for a person in each table. A table that is added to PERSON_TABLES must be added here too, and the first test fails until it is. */
 const SEEDS: Record<(typeof PERSON_TABLES)[number], string> = {
+  passes: "INSERT INTO passes (user_id, name, billing, start_date) VALUES ($1, 'Sample pass', 'monthly', '2026-11-01')",
+  pass_people: "INSERT INTO pass_people (pass_id, user_id, position, name, tier, price_cents, walk_up_cents) SELECT id, user_id, 0, 'Me', 'Standard', 4500, 1200 FROM passes WHERE user_id = $1::bigint",
+  pass_visits: "INSERT INTO pass_visits (pass_id, user_id, day) SELECT id, user_id, '2026-11-08' FROM passes WHERE user_id = $1::bigint",
+  pass_visit_people: "INSERT INTO pass_visit_people (pass_id, user_id, day, person_id) SELECT v.pass_id, v.user_id, v.day, p.id FROM pass_visits v JOIN pass_people p ON p.pass_id = v.pass_id WHERE v.user_id = $1::bigint",
+  pass_charges: "INSERT INTO pass_charges (pass_id, user_id, period, charged_on, amount_cents) SELECT id, user_id, 0, '2026-11-01', 4500 FROM passes WHERE user_id = $1::bigint",
+  pass_expenses: "INSERT INTO pass_expenses (pass_id, user_id, label, amount_cents, spent_on) SELECT id, user_id, 'Parking', 500, '2026-11-08' FROM passes WHERE user_id = $1::bigint",
   homework_plans: "INSERT INTO homework_plans (user_id, name, start_date, due_date, weekday_mask) VALUES ($1, 'Sample packet', '2026-12-07', '2026-12-18', 62)",
   homework_tasks: "INSERT INTO homework_tasks (plan_id, user_id, position, title, kind) SELECT id, user_id, 0, 'Book log', 'title' FROM homework_plans WHERE user_id = $1::bigint",
   homework_off_days: "INSERT INTO homework_off_days (plan_id, user_id, day) SELECT id, user_id, '2026-12-09' FROM homework_plans WHERE user_id = $1::bigint",

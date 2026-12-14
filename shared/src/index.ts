@@ -25,4 +25,6 @@ export * from "./settings.js";
 export * from "./homework.js";
 export * from "./homeworkProgress.js";
 export * from "./homeworkRequests.js";
+export * from "./passes.js";
+export * from "./passesRequests.js";
 export * from "./navItems.js";

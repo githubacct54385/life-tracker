@@ -4,7 +4,7 @@ Instructions for AI coding agents (and humans) working on Life Tracker. Read thi
 
 ## What this is
 
-A web app (installable PWA) for health, mileage, and giving, used by the owner and by a few people the owner invites, each with their own private data (ADR-0026). **Finance and transaction tracking are not part of this app** (ADR-0021); never add them. The code is public. Each person's data is private to them. Sign-in is by invitation only. Read these before building anything:
+A web app (installable PWA) for health, mileage, and giving, used by the owner and by a few people the owner invites, each with their own private data (ADR-0026). **Finance and transaction tracking are not part of this app** (ADR-0021): no bank, card or investment accounts, balances, transaction imports or budgets. A person may type in what they spent on something the app tracks, such as a pass (ADR-0034). The code is public. Each person's data is private to them. Sign-in is by invitation only. Read these before building anything:
 
 - [SPEC.md](SPEC.md): features, priorities, security requirements
 - [ARCHITECTURE.md](ARCHITECTURE.md): layers, dependency rules, sequence diagrams
@@ -85,7 +85,7 @@ Every screen must work at three breakpoints. Mobile is the default and is design
 | Tablet | 640 to 1023 px | Left icon rail (see wireframes-suite.html) |
 | Desktop | 1024 px and wider | Left sidebar |
 
-- Destinations: Home, Giving, Health, Car, More, the same five at every width (phone tab bar, tablet rail and desktop sidebar). Settings, Groceries and Homework are inside More. A new feature goes in More (or a tab), never only in one layout. There is no Money destination (ADR-0021). See ADR-0017 and ADR-0030.
+- Destinations: Home, Giving, Health, Car, More, the same five at every width (phone tab bar, tablet rail and desktop sidebar). Settings and the items a person leaves out of the menu (Groceries, Homework and Passes) are inside More. A new feature goes in More (or a tab), never only in one layout. There is no Money destination (ADR-0021). See ADR-0017 and ADR-0030.
 - Write mobile styles first, then add wider layouts.
 - No horizontal scrolling at 360, 768, and 1280 px.
 - The mileage spreadsheet import is allowed on all viewports. (The Apple Health import and all workout tracking were removed: ADR-0031.)
@@ -101,7 +101,7 @@ Every user story in Linear has acceptance criteria (AC) with a unique ID. The ID
 
 **ID format:** `AC-<AREA>-<NN>.<n>`, for example `AC-MIL-03.2`.
 
-- Area codes: MIG, FND, DEM, MIL, GIV, HLT, DSH, SET, GRO, HWK, OPS. (FIN is retired.)
+- Area codes: MIG, FND, DEM, MIL, GIV, HLT, DSH, SET, GRO, HWK, PAS, OPS. (FIN is retired.)
 - `<AREA>-<NN>` is the story key. It is also the prefix of the Linear issue title, for example `MIL-03: Mileage stats and graphs`.
 - IDs are permanent. Never reuse or renumber one. Mark a removed criterion `(retired): reason` in its Linear issue, and add the word `retired` after its ID in `docs/ac-ids.txt`.
 - When you add a criterion, take the next free number for that story, add it to the Linear issue, and add its ID to `docs/ac-ids.txt` in the same pull request.

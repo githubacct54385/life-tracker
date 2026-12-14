@@ -3,6 +3,13 @@
 // Deleting a person's data (SET-08, SET-09) walks this list, and an integration test fails if a table is added to the
 // database without being listed here, so a new table cannot quietly hold data that deletion would miss.
 export const PERSON_TABLES = [
+  // Passes (PAS-01): visits, who went, charges, expenses and people go before the pass itself.
+  "pass_visit_people",
+  "pass_visits",
+  "pass_charges",
+  "pass_expenses",
+  "pass_people",
+  "passes",
   // Homework (HWK-01): the marks, breaks and tasks of a plan go before the plan itself.
   "homework_marks",
   "homework_off_days",
