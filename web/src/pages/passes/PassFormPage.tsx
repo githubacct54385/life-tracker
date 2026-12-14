@@ -138,6 +138,7 @@ export function PassFormPage({ today = todayLocal() }: { today?: string } = {}) 
           <div>
             <label className={label} htmlFor="pass-start">Start date</label>
             <input id="pass-start" type="date" className={inputClass} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            <p className="text-sm text-muted">The first day you had the pass. It starts as today, so change it if you started earlier. Visits can be added from this day on.</p>
           </div>
           <div>
             <label className={label} htmlFor="pass-end">End date (optional)</label>

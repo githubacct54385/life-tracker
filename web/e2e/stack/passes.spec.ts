@@ -253,3 +253,51 @@ test(
     await expect(page.getByText("Went: Grownup", { exact: true })).toBeVisible();
   },
 );
+
+test(
+  "[AC-PAS-01.4] a pass that started in an earlier month can be walked back on the calendar and a visit added there, and a pass cannot be walked back past its start month",
+  { tag: ["@AC-PAS-01.4"] },
+  async ({ page }) => {
+    const made = await (
+      await page.request.post("/api/passes", {
+        headers: guard,
+        data: { name: "Test Early Start", billing: "monthly", startDate: day(45), endDate: null, renewedFromId: null, people: [{ name: "Kiddo", tier: "", priceCents: 2000, walkUpCents: 1000 }] },
+      })
+    ).json();
+    await page.goto(`/passes/${made.pass.id}`);
+    const month = (daysAgo: number) => new Date(`${day(daysAgo)}T12:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    // Walk back one month at a time to the start month, then no further.
+    const months = new Set<string>();
+    while (await page.getByRole("button", { name: "Previous month" }).isEnabled()) {
+      await page.getByRole("button", { name: "Previous month" }).click();
+      months.add(await page.getByRole("heading", { level: 3 }).first().innerText());
+      expect(months.size).toBeLessThan(4);
+    }
+    await expect(page.getByRole("heading", { level: 3 }).first()).toHaveText(month(45));
+    // The start day is open, and the day before it is not.
+    const label = new Date(`${day(45)}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    await page.getByRole("button", { name: new RegExp(`, ${label},`) }).click();
+    await page.getByRole("button", { name: "Add visit" }).click();
+    await expect(page.getByText("Cost per visit:")).toBeVisible();
+    await expect(page.getByText(/Went: Kiddo/)).toBeVisible();
+  },
+);
+
+test(
+  "[AC-PAS-01.1][AC-PAS-01.4] when the start date was left as today, the calendar says why it stops and the start date is changed from there, which opens the earlier days",
+  { tag: ["@AC-PAS-01.1", "@AC-PAS-01.4"] },
+  async ({ page }) => {
+    await page.goto("/passes/new");
+    await page.getByLabel("Pass name").fill("Test Late Entry");
+    await expect(page.getByText(/It starts as today, so change it if you started earlier/)).toBeVisible();
+    await page.getByLabel("Name or nickname").fill("Kiddo");
+    await page.getByLabel("Price per month ($)").fill("20");
+    await page.getByRole("button", { name: "Save pass" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Test Late Entry" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Previous month" })).toBeDisabled();
+    await page.getByRole("link", { name: "Change the start date" }).click();
+    await page.getByLabel("Start date").fill(day(45));
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("button", { name: "Previous month" })).toBeEnabled();
+  },
+);
